@@ -27,6 +27,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +53,14 @@ fun SpotifyPlaylistBottomSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        // The Spotify settings page may still own focus when this picker is opened.
+        // Clear it before showing the sheet so the IME cannot cover/collapse the picker.
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
     val selectedIds = remember { mutableStateListOf<String>() }
 
     val displayItems = remember(state.likedSongsCount, state.playlists) {
@@ -89,7 +99,6 @@ fun SpotifyPlaylistBottomSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
         ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -104,6 +113,7 @@ fun SpotifyPlaylistBottomSheet(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f)
+                    .imePadding()
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(AppTheme.colorScheme.surface)
                     .clickable(
