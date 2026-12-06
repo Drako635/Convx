@@ -5,24 +5,25 @@ import com.convx.music.ui.component.SymbolIcon
 import com.convx.music.ui.ios.compat.AppTheme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import com.convx.music.ui.ios.compat.rememberIosModalSheetState
 import com.convx.music.ui.ios.compat.Checkbox
 import com.convx.music.ui.ios.compat.HorizontalDivider
 import com.convx.music.ui.ios.compat.Icon
 import com.convx.music.ui.ios.compat.IconButton
-import com.convx.music.ui.ios.compat.ModalBottomSheet
 import com.convx.music.ui.ios.compat.OutlinedTextField
 import com.convx.music.ui.ios.compat.Surface
 import com.convx.music.ui.ios.compat.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -42,7 +43,6 @@ import com.convx.music.ui.component.leadingItemShape
 import com.convx.music.ui.component.middleItemShape
 import com.convx.music.viewmodels.SpotifyImportViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpotifyPlaylistBottomSheet(
     onDismiss: () -> Unit,
@@ -81,17 +81,31 @@ fun SpotifyPlaylistBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    // Use a dedicated dialog presenter here instead of the shared Cupertino sheet.
+    // The shared presenter can interpret taps in the playlist list as a sheet dismissal
+    // on some Android window/input configurations, which makes multi-select impossible.
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = rememberIosModalSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = AppTheme.colorScheme.surface,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.85f)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.32f))
+                    .clickable(onClick = onDismiss)
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(AppTheme.colorScheme.surface)
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
