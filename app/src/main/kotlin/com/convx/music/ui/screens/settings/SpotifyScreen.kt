@@ -244,13 +244,9 @@ fun SpotifyScreen(
     importProgress?.let { progress ->
         val isFinished = progress.isFinished || progress.percent >= 1f
         DefaultDialog(
-            onDismiss = {
-                if (isFinished) {
-                    viewModel.dismissImportProgress()
-                } else {
-                    viewModel.cancelImport()
-                }
-            },
+            // Closing the progress dialog hides it without cancelling the import.
+            // Cancellation remains available through the explicit Cancel button.
+            onDismiss = { viewModel.dismissImportProgress() },
             title = {
                 Text(
                     text = if (isFinished) {
