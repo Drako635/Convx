@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="spotify_import_background">Importing in background</string>
+    <string name="spotify_import_show_progress">Show progress</string>
+    <string name="spotify_import_hide">Hide</string>
     <string name="explore">Explore</string>
     <string name="tab_explore">Explore</string>
     <string name="discover">Discover</string>
