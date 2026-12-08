@@ -74,7 +74,14 @@ fun SpotifyScreen(
 
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var showPlaylistsSheet by remember { mutableStateOf(false) }
+    var showImportProgressDialog by remember { mutableStateOf(false) }
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
+
+    // Open once per new import. Hiding the dialog does not cancel the job or
+    // reopen the dialog on every progress update.
+    LaunchedEffect(importProgress != null) {
+        if (importProgress != null) showImportProgressDialog = true
+    }
 
     val refreshEnabled = state.isAuthenticated && !state.isLoading
     val rotationAngle by if (state.isLoading) {
@@ -227,6 +234,45 @@ fun SpotifyScreen(
             )
         }
 
+        if (importProgress != null && !showImportProgressDialog) {
+            val progress = importProgress!!
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = AppTheme.colorScheme.surfaceContainer,
+                onClick = { showImportProgressDialog = true },
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (progress.isFinished) "Importación completada" else "Importando en segundo plano",
+                            style = AppTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        TextButton(onClick = { showImportProgressDialog = true }) {
+                            Text("Ver progreso")
+                        }
+                    }
+                    Text(
+                        text = progress.playlistName,
+                        style = AppTheme.typography.bodySmall,
+                        color = AppTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress.percent },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(36.dp))
     
     }
@@ -241,12 +287,11 @@ fun SpotifyScreen(
         )
     }
 
-    importProgress?.let { progress ->
+    importProgress?.takeIf { showImportProgressDialog }?.let { progress ->
         val isFinished = progress.isFinished || progress.percent >= 1f
         DefaultDialog(
-            // Closing the progress dialog hides it without cancelling the import.
-            // Cancellation remains available through the explicit Cancel button.
-            onDismiss = { viewModel.dismissImportProgress() },
+            // Closing the progress dialog only hides it; the import continues.
+            onDismiss = { showImportProgressDialog = false },
             title = {
                 Text(
                     text = if (isFinished) {
@@ -259,13 +304,22 @@ fun SpotifyScreen(
             buttons = {
                 if (isFinished) {
                     Button(
-                        onClick = { viewModel.dismissImportProgress() },
+                        onClick = {
+                            showImportProgressDialog = false
+                            viewModel.dismissImportProgress()
+                        },
                         shape = CircleShape
                     ) {
                         Text(stringResource(android.R.string.ok))
                     }
                 } else {
-                    TextButton(onClick = { viewModel.cancelImport() }) {
+                    TextButton(onClick = { showImportProgressDialog = false }) {
+                        Text("Ocultar")
+                    }
+                    TextButton(onClick = {
+                        showImportProgressDialog = false
+                        viewModel.cancelImport()
+                    }) {
                         Text(stringResource(android.R.string.cancel))
                     }
                 }
