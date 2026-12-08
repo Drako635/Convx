@@ -392,15 +392,26 @@ private fun ArtRow(
 fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewModel: LibraryPlaylistsViewModel = koinViewModel()) {
     val allPlaylists by viewModel.allPlaylists.collectAsStateWithLifecycle()
     val localOnly = com.convx.music.LocalLocalOnlyMode.current
-    val playlists = allPlaylists
     val ytmSync by rememberPreference(com.convx.music.constants.YtmSyncKey, true)
     androidx.compose.runtime.LaunchedEffect(ytmSync, localOnly) { if (ytmSync && !localOnly) viewModel.sync() }
     var viewType by rememberEnumPreference(PlaylistViewTypeKey, LibraryViewType.LIST)
     var sortType by rememberEnumPreference(PlaylistSortTypeKey, PlaylistSortType.CREATE_DATE)
     var descending by rememberPreference(PlaylistSortDescendingKey, true)
     var newPlaylist by remember { mutableStateOf(false) }
+    var source by remember { mutableStateOf("youtube") }
     val colors = IosTheme.colors
-    val liked = stringResource(R.string.liked_songs)
+
+    // Spotify imports have stable IDs. YouTube playlists carry a browseId.
+    // Local is restricted to records explicitly marked local; ordinary Convx-created
+    // playlists are not silently reclassified as device playlists.
+    val spotifyPlaylists = allPlaylists.filter { it.id.startsWith("SPOTIFY_") }
+    val youtubePlaylists = allPlaylists.filter { it.browseId != null && !it.id.startsWith("SPOTIFY_") }
+    val localPlaylists = allPlaylists.filter { it.isLocal && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
+    val playlists = when (source) {
+        "spotify" -> spotifyPlaylists
+        "local" -> localPlaylists
+        else -> youtubePlaylists
+    }
 
     AppleSubpage(
         title = stringResource(R.string.filter_playlists),
@@ -422,19 +433,62 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
             )
         },
     ) {
-        if (playlists.isEmpty()) {
-            item(key = "empty_playlists", contentType = "placeholder") {
-                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    IosGlyph(sf("SFMusicNoteList"), colors.secondaryLabel, 44.dp)
-                    Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.no_playlists), color = colors.label, style = SfStyle(22.sp, 28.sp, FontWeight.Bold))
-                    com.convx.music.ui.ios.compat.TextButton(onClick = { newPlaylist = true }) {
-                        Text(stringResource(R.string.create_playlist), color = IosTheme.tint)
+        item(key = "playlist_sources", contentType = "source_tabs") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    Triple("spotify", "Spotify", spotifyPlaylists.size),
+                    Triple("youtube", "YouTube", youtubePlaylists.size),
+                    Triple("local", "Local", localPlaylists.size),
+                ).forEach { (key, label, count) ->
+                    val selected = source == key
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(if (selected) IosTheme.tint.copy(alpha = 0.16f) else colors.secondarySystemFill)
+                            .clickable { source = key }
+                            .padding(horizontal = 8.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        when (key) {
+                            "spotify" -> AsyncImage(model = R.drawable.spotify, contentDescription = null, modifier = Modifier.size(17.dp))
+                            "youtube" -> AsyncImage(model = R.drawable.youtube_music, contentDescription = null, modifier = Modifier.size(17.dp))
+                            else -> IosGlyph(sf("SFFolder"), if (selected) IosTheme.tint else colors.secondaryLabel, 16.dp)
+                        }
+                        Spacer(Modifier.width(5.dp))
+                        Text(label, style = SfStyle(13.sp, 17.sp, FontWeight.SemiBold), color = if (selected) IosTheme.tint else colors.label, maxLines = 1)
+                        Spacer(Modifier.width(4.dp))
+                        Text(count.toString(), style = SfStyle(12.sp, 16.sp), color = colors.secondaryLabel)
                     }
                 }
             }
         }
-        if (viewType == LibraryViewType.LIST) {
+        if (playlists.isEmpty()) {
+            item(key = "empty_playlists_$source", contentType = "placeholder") {
+                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    IosGlyph(sf("SFMusicNoteList"), colors.secondaryLabel, 44.dp)
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        when (source) {
+                            "spotify" -> "No hay playlists importadas de Spotify"
+                            "local" -> "No hay playlists locales disponibles"
+                            else -> stringResource(R.string.no_playlists)
+                        },
+                        color = colors.label,
+                        style = SfStyle(18.sp, 24.sp, FontWeight.Bold),
+                    )
+                    if (source == "youtube") {
+                        com.convx.music.ui.ios.compat.TextButton(onClick = { newPlaylist = true }) {
+                            Text(stringResource(R.string.create_playlist), color = IosTheme.tint)
+                        }
+                    }
+                }
+            }
+        } else if (viewType == LibraryViewType.LIST) {
             items(playlists, key = { it.id }, contentType = { "row" }) { playlist ->
                 LibraryItemMenu(
                     item = playlist,
@@ -448,6 +502,13 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                         rowHeight = 76.dp,
                         title = playlist.name,
                         subtitle = pluralStringResource(R.plurals.n_song, playlist.songCount, playlist.songCount),
+                        trailing = {
+                            when (source) {
+                                "spotify" -> AsyncImage(model = R.drawable.spotify, contentDescription = "Spotify", modifier = Modifier.size(19.dp))
+                                "youtube" -> AsyncImage(model = R.drawable.youtube_music, contentDescription = "YouTube Music", modifier = Modifier.size(19.dp))
+                                else -> Unit
+                            }
+                        },
                     )
                 }
             }
