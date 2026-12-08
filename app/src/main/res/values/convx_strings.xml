@@ -74,8 +74,8 @@
     <string name="v2_menu_share_lyrics">Share Lyrics</string>
     <string name="v2_route_more">Audio options…</string>
     <string name="v2_menu_more">More…</string>
-    <string name="save_downloads_to_music">Save downloads to Music folder</string>
-    <string name="save_downloads_to_music_desc">Also keep each download as an M4A file in Music/Convx, playable in any app</string>
+    <string name="save_downloads_to_music">Prefer AAC for private downloads</string>
+    <string name="save_downloads_to_music_desc">Choose AAC when available. Completed audio is always stored privately inside Kord, in its hidden music folder.</string>
     <string name="audio_quality_settings">Audio Quality Settings</string>
     <string name="queue_playing_next">Playing Next</string>
     <string name="queue_playing_from">From %1$s</string>
