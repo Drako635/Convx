@@ -43,11 +43,9 @@ import com.convx.music.ui.component.shapes.ContinuousCapsule
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.launch
 import zone.ien.hig.CupertinoModalBottomSheet
 import zone.ien.hig.CupertinoSheetState
 import zone.ien.hig.PresentationDetent
@@ -140,9 +138,11 @@ fun ModalBottomSheet(
 ) {
     PresentingSheetEffect()
     val colors = IosTheme.colors
-    val scope = rememberCoroutineScope()
     Dialog(
-        onDismissRequest = { scope.launch { sheetState.hide() } },
+        // A platform back press dismisses the hosting Dialog immediately. Update the
+        // caller's visibility state here instead of only starting a hide animation;
+        // otherwise the Dialog can remain as an empty transparent window over the page.
+        onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
