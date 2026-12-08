@@ -397,9 +397,7 @@ class DownloadUtil(
                                     return@launch
                                 }
                                 registerDuplicate(download.request.id)
-                                if (appContext.dataStore.get(SaveDownloadsToMusicFolderKey, true)) {
-                                    exportToMusicFolder(download.request.id)
-                                }
+                                exportToMusicFolder(download.request.id)
                             }
                             Download.STATE_FAILED,
                             Download.STATE_STOPPED,
@@ -485,7 +483,7 @@ class DownloadUtil(
         }
         database.query { upsert(better) }
         downloadCache.removeResource(songId)
-        if (appContext.dataStore.get(SaveDownloadsToMusicFolderKey, true)) exportToMusicFolder(songId, key)
+        exportToMusicFolder(songId, key)
     }
 
     private suspend fun exportToMusicFolder(songId: String, cacheKey: String = songId) {
