@@ -229,8 +229,8 @@ fun SpotifyPlaylistBottomSheet(
                 AnimatedActionButton(
                     text = stringResource(R.string.import_action),
                     onClick = {
+                        // Keep the playlist/import tab open while the import runs.
                         viewModel.startImport(selectedIds.toList())
-                        onDismiss()
                     },
                     modifier = Modifier.widthIn(min = 120.dp),
                     enabled = selectedIds.isNotEmpty() && !state.isLoading
