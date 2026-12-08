@@ -527,23 +527,7 @@ fun LibraryPlaylistsScreen(
                                 modifier = Modifier.animateItem()
                             )
                         }
-                        if (showDivider) {
-                            item(key = "local_divider", contentType = CONTENT_TYPE_HEADER) { LocalSectionDivider() }
-                        }
-                        items(
-                            items = devicePlaylists,
-                            key = { "local_${it.id}" },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { playlist ->
-                            LibraryPlaylistListItem(
-                                navController = navController,
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                playlist = playlist,
-                                loadPlaylist = loadPlaylistForMenu,
-                                modifier = Modifier.animateItem()
-                            )
-                        }
+                        // Device-local playlists are managed from the Library > Local section.
                     }
                 }
 
@@ -750,27 +734,7 @@ fun LibraryPlaylistsScreen(
                                 modifier = Modifier.animateItem()
                             )
                         }
-                        if (showDivider) {
-                            item(
-                                key = "local_divider",
-                                span = { GridItemSpan(maxLineSpan) },
-                                contentType = CONTENT_TYPE_HEADER,
-                            ) { LocalSectionDivider() }
-                        }
-                        items(
-                            items = devicePlaylists,
-                            key = { "local_${it.id}" },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { playlist ->
-                            LibraryPlaylistGridItem(
-                                navController = navController,
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                playlist = playlist,
-                                loadPlaylist = loadPlaylistForMenu,
-                                modifier = Modifier.animateItem()
-                            )
-                        }
+                        // Device-local playlists are managed from the Library > Local section.
                     }
                 }
 
