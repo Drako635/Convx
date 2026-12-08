@@ -583,6 +583,11 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.convx.music.cast.CastOptionsProvider" />
+        <service
+            android:name=".viewmodels.SpotifyImportNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
     </application>
 
 </manifest>
