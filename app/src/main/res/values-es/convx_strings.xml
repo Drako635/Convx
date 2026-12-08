@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="spotify_import_background">Importando en segundo plano</string>
+    <string name="spotify_import_show_progress">Ver progreso</string>
+    <string name="spotify_import_hide">Ocultar</string>
     <string name="explore">Explorar</string>
     <string name="local_history">Local</string>
     <string name="remote_history">Remoto</string>
