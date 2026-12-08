@@ -252,12 +252,12 @@ fun SpotifyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = if (progress.isFinished) "Importación completada" else "Importando en segundo plano",
+                            text = if (progress.isFinished) stringResource(R.string.spotify_import_complete) else stringResource(R.string.spotify_import_background),
                             style = AppTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         TextButton(onClick = { showImportProgressDialog = true }) {
-                            Text("Ver progreso")
+                            Text(stringResource(R.string.spotify_import_show_progress))
                         }
                     }
                     Text(
@@ -314,7 +314,7 @@ fun SpotifyScreen(
                     }
                 } else {
                     TextButton(onClick = { showImportProgressDialog = false }) {
-                        Text("Ocultar")
+                        Text(stringResource(R.string.spotify_import_hide))
                     }
                     TextButton(onClick = {
                         showImportProgressDialog = false
