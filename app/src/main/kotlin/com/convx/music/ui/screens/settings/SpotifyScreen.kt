@@ -77,10 +77,16 @@ fun SpotifyScreen(
     var showImportProgressDialog by remember { mutableStateOf(false) }
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
 
-    // Open once per new import. Hiding the dialog does not cancel the job or
-    // reopen the dialog on every progress update.
-    LaunchedEffect(importProgress != null) {
-        if (importProgress != null) showImportProgressDialog = true
+    // The playlist selector and the progress alert are separate Dialog windows.
+    // Do not show both at once: presenting the progress alert during the first
+    // import update can dismiss the selector on Android. Defer it until the
+    // selector closes; the ViewModel import keeps running meanwhile.
+    LaunchedEffect(importProgress != null, showPlaylistsSheet) {
+        if (showPlaylistsSheet) {
+            showImportProgressDialog = false
+        } else if (importProgress != null) {
+            showImportProgressDialog = true
+        }
     }
 
     val refreshEnabled = state.isAuthenticated && !state.isLoading
