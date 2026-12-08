@@ -29,6 +29,7 @@ import com.convx.music.utils.SyncUtils
 import com.convx.music.utils.dataStore
 import com.convx.music.utils.reportException
 import com.convx.music.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -82,7 +83,10 @@ data class SpotifyImportProgress(
     val currentSongIndex: Int,
     val totalSongs: Int,
     val percent: Float,
-    val isFinished: Boolean = false
+    val isFinished: Boolean = false,
+    val currentPlaylistIndex: Int = 1,
+    val totalPlaylists: Int = 1,
+    val overallPercent: Float = percent,
 )
 
 private data class PlaylistImportData(
@@ -96,6 +100,7 @@ class SpotifyImportViewModel(
     private val context: Context,
     private val database: MusicDatabase,
     private val syncUtils: SyncUtils,
+    private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SpotifyImportUiState(isLoading = true))
@@ -463,6 +468,8 @@ class SpotifyImportViewModel(
     private suspend fun matchSongs(
         importData: PlaylistImportData,
         totalSongs: Int,
+        playlistIndex: Int,
+        totalPlaylists: Int,
     ): List<MediaMetadata> = coroutineScope {
         val completedCount = AtomicInteger(0)
         val semaphore = Semaphore(4)
@@ -497,14 +504,23 @@ class SpotifyImportViewModel(
                         reportException(e)
                     } finally {
                         val completed = completedCount.incrementAndGet()
-                        _importProgress.update {
-                            SpotifyImportProgress(
-                                playlistName = importData.title,
-                                currentSongIndex = completed,
-                                totalSongs = totalSongs,
-                                percent = completed.toFloat() / totalSongs,
-                            )
-                        }
+                        val percent = completed.toFloat() / totalSongs
+                        val progress = SpotifyImportProgress(
+                            playlistName = importData.title,
+                            currentSongIndex = completed,
+                            totalSongs = totalSongs,
+                            percent = percent,
+                            currentPlaylistIndex = playlistIndex,
+                            totalPlaylists = totalPlaylists,
+                            overallPercent = ((playlistIndex - 1) + percent) / totalPlaylists,
+                        )
+                        _importProgress.value = progress
+                        SpotifyImportNotificationService.update(
+                            context,
+                            "Importing playlist $playlistIndex of $totalPlaylists",
+                            "${progress.playlistName} • ${progress.currentSongIndex}/${progress.totalSongs} songs",
+                            (progress.overallPercent * 100).toInt(),
+                        )
                     }
                     matchedSong
                 }
@@ -514,11 +530,15 @@ class SpotifyImportViewModel(
 
     fun startImport(selectedIds: List<String>) {
         importJob?.cancel()
-        importJob = viewModelScope.launch(Dispatchers.IO) {
+        if (selectedIds.isEmpty()) return
+        importJob = applicationScope.launch(Dispatchers.IO) {
             _importProgress.update { null }
+            SpotifyImportNotificationService.start(context)
 
             try {
-                for (id in selectedIds) {
+                for ((index, id) in selectedIds.withIndex()) {
+                    val playlistIndex = index + 1
+                    val totalPlaylists = selectedIds.size
                     val importData = loadImportData(id) ?: continue
 
                     val totalSongs = importData.songs.size
@@ -529,27 +549,43 @@ class SpotifyImportViewModel(
                             clearPlaylist(importData.localPlaylistId)
                         }
 
-                        _importProgress.update {
-                            SpotifyImportProgress(
-                                playlistName = importData.title,
-                                currentSongIndex = 0,
-                                totalSongs = 0,
-                                percent = 1.0f
-                            )
-                        }
+                        val progress = SpotifyImportProgress(
+                            playlistName = importData.title,
+                            currentSongIndex = 0,
+                            totalSongs = 0,
+                            percent = 1.0f,
+                            currentPlaylistIndex = playlistIndex,
+                            totalPlaylists = totalPlaylists,
+                            overallPercent = playlistIndex.toFloat() / totalPlaylists,
+                        )
+                        _importProgress.value = progress
+                        SpotifyImportNotificationService.update(
+                            context,
+                            "Importing playlist $playlistIndex of $totalPlaylists",
+                            "${progress.playlistName} • complete",
+                            (progress.overallPercent * 100).toInt(),
+                        )
                         continue
                     }
 
-                    _importProgress.update {
-                        SpotifyImportProgress(
-                            playlistName = importData.title,
-                            currentSongIndex = 0,
-                            totalSongs = totalSongs,
-                            percent = 0.0f
-                        )
-                    }
+                    val initialProgress = SpotifyImportProgress(
+                        playlistName = importData.title,
+                        currentSongIndex = 0,
+                        totalSongs = totalSongs,
+                        percent = 0.0f,
+                        currentPlaylistIndex = playlistIndex,
+                        totalPlaylists = totalPlaylists,
+                        overallPercent = (playlistIndex - 1).toFloat() / totalPlaylists,
+                    )
+                    _importProgress.value = initialProgress
+                    SpotifyImportNotificationService.update(
+                        context,
+                        "Importing playlist $playlistIndex of $totalPlaylists",
+                        "${initialProgress.playlistName} • preparing songs…",
+                        (initialProgress.overallPercent * 100).toInt(),
+                    )
 
-                    val matchedMedia = matchSongs(importData, totalSongs)
+                    val matchedMedia = matchSongs(importData, totalSongs, playlistIndex, totalPlaylists)
 
                     var hasRemoteCopy = false
                     database.withTransaction {
@@ -580,18 +616,27 @@ class SpotifyImportViewModel(
                     }
                 }
                 _importProgress.update { old ->
-                    old?.copy(isFinished = true) ?: SpotifyImportProgress(
+                    old?.copy(isFinished = true, overallPercent = 1f) ?: SpotifyImportProgress(
                         playlistName = "",
                         currentSongIndex = 0,
                         totalSongs = 0,
                         percent = 1.0f,
-                        isFinished = true
+                        isFinished = true,
+                        currentPlaylistIndex = selectedIds.size,
+                        totalPlaylists = selectedIds.size,
+                        overallPercent = 1f,
                     )
                 }
+                SpotifyImportNotificationService.finish(context, success = true)
             } catch (e: Exception) {
                 if (e !is kotlinx.coroutines.CancellationException) {
                     reportException(e)
                     _uiState.update { it.copy(errorMessage = e.message ?: "Failed to import playlists") }
+                    SpotifyImportNotificationService.finish(
+                        context,
+                        success = false,
+                        detail = e.message ?: "Failed to import playlists",
+                    )
                 }
             } finally {
                 if (_importProgress.value?.isFinished != true) {
@@ -604,6 +649,7 @@ class SpotifyImportViewModel(
     fun cancelImport() {
         importJob?.cancel()
         importJob = null
+        SpotifyImportNotificationService.stop(context)
         _importProgress.update { null }
     }
 
