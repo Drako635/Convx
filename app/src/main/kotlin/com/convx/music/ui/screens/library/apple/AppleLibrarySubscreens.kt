@@ -402,16 +402,10 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     val colors = IosTheme.colors
 
     // Spotify imports have stable IDs. YouTube playlists carry a browseId.
-    // Local is restricted to records explicitly marked local; ordinary Convx-created
-    // playlists are not silently reclassified as device playlists.
+    // Local playlists are managed together with device songs in Library > Local.
     val spotifyPlaylists = allPlaylists.filter { it.id.startsWith("SPOTIFY_") }
     val youtubePlaylists = allPlaylists.filter { it.browseId != null && !it.id.startsWith("SPOTIFY_") }
-    val localPlaylists = allPlaylists.filter { it.isLocal && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
-    val playlists = when (source) {
-        "spotify" -> spotifyPlaylists
-        "local" -> localPlaylists
-        else -> youtubePlaylists
-    }
+    val playlists = if (source == "spotify") spotifyPlaylists else youtubePlaylists
 
     AppleSubpage(
         title = stringResource(R.string.filter_playlists),
@@ -441,7 +435,6 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                 listOf(
                     Triple("spotify", "Spotify", spotifyPlaylists.size),
                     Triple("youtube", "YouTube", youtubePlaylists.size),
-                    Triple("local", "Local", localPlaylists.size),
                 ).forEach { (key, label, count) ->
                     val selected = source == key
                     Row(
@@ -475,7 +468,6 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                     Text(
                         when (source) {
                             "spotify" -> "No hay playlists importadas de Spotify"
-                            "local" -> "No hay playlists locales disponibles"
                             else -> stringResource(R.string.no_playlists)
                         },
                         color = colors.label,
@@ -671,9 +663,19 @@ fun AppleSongsPage(navController: NavController, onBack: () -> Unit, viewModel: 
 
 /** Songs saved on this phone: the same list, behind a permission prompt when needed. */
 @Composable
-fun AppleLocalSongsPage(navController: NavController, onBack: () -> Unit, viewModel: AppleLocalSongsViewModel = koinViewModel()) {
+fun AppleLocalSongsPage(
+    navController: NavController,
+    onBack: () -> Unit,
+    viewModel: AppleLocalSongsViewModel = koinViewModel(),
+    playlistViewModel: LibraryPlaylistsViewModel = koinViewModel(),
+) {
     val context = LocalContext.current
     val songs by viewModel.songs.collectAsStateWithLifecycle()
+    val allPlaylists by playlistViewModel.allPlaylists.collectAsStateWithLifecycle()
+    val localPlaylists = remember(allPlaylists) {
+        allPlaylists.filter { it.isLocal && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
+            .distinctBy { it.id }
+    }
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
     var granted by remember { mutableStateOf(com.convx.music.ui.component.hasLocalAudioPermission(context)) }
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { ok ->
@@ -691,9 +693,37 @@ fun AppleLocalSongsPage(navController: NavController, onBack: () -> Unit, viewMo
         onSort = { type, desc -> sortType = type; viewModel.sort(type, desc) },
         navController = navController,
         onBack = onBack,
-        header = if (granted) ({
-            com.convx.music.ui.screens.library.LocalMusicFoldersEntry(count = null, navController = navController)
-        }) else null,
+        header = {
+            Column {
+                if (granted) {
+                    com.convx.music.ui.screens.library.LocalMusicFoldersEntry(count = null, navController = navController)
+                }
+                if (localPlaylists.isNotEmpty()) {
+                    Text(
+                        text = "Playlists locales",
+                        style = SfStyle(20.sp, 26.sp, FontWeight.Bold),
+                        color = IosTheme.colors.label,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
+                    )
+                    localPlaylists.forEach { playlist ->
+                        LibraryItemMenu(
+                            item = playlist,
+                            onOpen = { navController.navigate(localPlaylistRoute(playlist.id, playlist.artworkUrls.firstOrNull())) },
+                            onTogglePin = { playlistViewModel.togglePin(playlist.id) },
+                        ) {
+                            ArtRow(
+                                art = playlist.artworkUrls.firstOrNull(),
+                                artworkId = playlist.id,
+                                artSize = 60.dp,
+                                rowHeight = 76.dp,
+                                title = playlist.name,
+                                subtitle = pluralStringResource(R.plurals.n_song, playlist.songCount, playlist.songCount),
+                            )
+                        }
+                    }
+                }
+            }
+        },
         placeholder = when {
             !granted -> ({ LocalAccessCard(blocked = permission.blocked, onAllow = permission.request) })
             songs.isEmpty() && !scanning -> ({ com.convx.music.ui.component.LocalMusicEmptyState(onScan = { viewModel.scan(context) }) })
@@ -842,11 +872,11 @@ private fun AppleSongList(
             }
         },
     ) {
+        if (header != null) item(key = "folders", contentType = "folders") { header() }
         if (placeholder != null) {
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
             return@AppleSubpage
         }
-        if (header != null) item(key = "folders", contentType = "folders") { header() }
         // Keep play and shuffle actions together above the song list.
         item(key = "buttons", contentType = "buttons") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
