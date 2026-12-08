@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -103,6 +105,14 @@ fun CupertinoModalBottomSheet(
         if (swipeableState.currentValue == CupertinoSheetValue.Hidden) {
             sheetState.show()
         }
+
+        // The dialog can enter composition before swipe anchors are measured.
+        // In that frame show() may return while the state is still Hidden.
+        // Do not treat that initial Hidden value as a user dismissal: wait until
+        // the sheet has actually reached a visible detent before enabling the
+        // dismiss observer below.
+        snapshotFlow { swipeableState.currentValue }
+            .first { it != CupertinoSheetValue.Hidden }
         hasExpanded = true
     }
 
