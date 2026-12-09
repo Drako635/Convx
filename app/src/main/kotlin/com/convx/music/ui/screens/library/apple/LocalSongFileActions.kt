@@ -80,6 +80,33 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
         }
     }
 
+    fun runLegacy(operation: LocalSongFileOperation) {
+        val resolver = context.contentResolver
+        operation.songs.forEach { song ->
+            val uri = Uri.parse(song.id)
+            if (uri.scheme != "content" || !uri.authority.orEmpty().contains("media")) return@forEach
+            when (operation) {
+                is LocalSongFileOperation.Delete -> {
+                    if (resolver.delete(uri, null, null) > 0) database.query { delete(song.song) }
+                }
+                is LocalSongFileOperation.Rename -> {
+                    val title = operation.title.trim().replace(Regex("[\\\\/:*?\\"<>|]"), "_").trim().trimEnd('.')
+                    if (title.isBlank()) return@forEach
+                    val oldName = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    val extension = oldName?.substringAfterLast('.', "").orEmpty()
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, if (extension.isBlank()) title else "$title.$extension")
+                        put(MediaStore.Audio.Media.TITLE, title)
+                    }
+                    if (resolver.update(uri, values, null, null) > 0) {
+                        database.query { update(song.song.copy(title = title)) }
+                    }
+                }
+            }
+        }
+    }
+
     val intentSenderLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
@@ -89,6 +116,10 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && operation is LocalSongFileOperation.Delete) {
                 CoroutineScope(Dispatchers.IO).launch {
                     operation.songs.forEach { song -> database.query { delete(song.song) } }
+                }
+            } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                try { runLegacy(operation) } catch (error: Exception) {
+                    android.widget.Toast.makeText(context, error.localizedMessage ?: "No se pudo completar la operación", android.widget.Toast.LENGTH_LONG).show()
                 }
             } else {
                 runApproved(operation)
@@ -128,10 +159,10 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
             pending = operation
             permissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
-            // Android 10 may require a per-file RecoverableSecurityException confirmation.
+            // Android 10 can require a one-time, per-file system confirmation.
             pending = operation
             try {
-                runApproved(operation)
+                runLegacy(operation)
                 pending = null
             } catch (error: RecoverableSecurityException) {
                 intentSenderLauncher.launch(
