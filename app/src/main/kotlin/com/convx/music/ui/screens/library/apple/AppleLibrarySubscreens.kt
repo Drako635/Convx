@@ -695,8 +695,17 @@ fun AppleLocalSongsPage(
     // Picks up new files every time the page opens with access.
     androidx.compose.runtime.LaunchedEffect(granted) { if (granted) viewModel.scan(context) }
     var sortType by remember { mutableStateOf(SongSortType.NAME) }
+    var showCategories by remember { mutableStateOf(false) }
 
-    AppleSongList(
+    if (showCategories && granted) {
+        AppleLibraryCategoryBrowser(
+            title = "Local",
+            songs = songs,
+            navController = navController,
+            onBack = { showCategories = false },
+            localFileActions = localFileActions,
+        )
+    } else AppleSongList(
         title = stringResource(R.string.filter_local),
         songs = songs,
         sortType = sortType,
@@ -707,6 +716,14 @@ fun AppleLocalSongsPage(
         header = {
             Column {
                 if (granted) {
+                    ArtRow(
+                        art = songs.firstOrNull()?.song?.thumbnailUrl,
+                        artSize = 48.dp,
+                        rowHeight = 64.dp,
+                        title = "Explorar por categorías",
+                        subtitle = "Artistas, álbumes, géneros y canciones",
+                        onClick = { showCategories = true },
+                    )
                     com.convx.music.ui.screens.library.LocalMusicFoldersEntry(count = null, navController = navController)
                 }
                 if (localPlaylists.isNotEmpty()) {
