@@ -38,6 +38,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -332,6 +336,7 @@ private fun ArtRow(
     chevron: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     artworkId: String? = null,
 ) {
     val colors = IosTheme.colors
@@ -340,7 +345,11 @@ private fun ArtRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(rowHeight)
-            .then(if (onClick != null) Modifier.iosRowPress(onClick = onClick) else Modifier)
+            .then(
+                if (onLongClick != null) Modifier.pointerInput(onLongClick, onClick) {
+                    detectTapGestures(onLongPress = { onLongClick() }, onTap = { onClick?.invoke() })
+                } else if (onClick != null) Modifier.iosRowPress(onClick = onClick) else Modifier,
+            )
             .padding(start = 16.dp),
     ) {
         val shape = if (circle) CircleShape else com.convx.music.ui.component.shapes.ContinuousRoundedRectangle(radius)
@@ -677,6 +686,7 @@ fun AppleLocalSongsPage(
             .distinctBy { it.id }
     }
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
+    val localFileActions = rememberLocalSongFileActions()
     var granted by remember { mutableStateOf(com.convx.music.ui.component.hasLocalAudioPermission(context)) }
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { ok ->
         granted = ok
@@ -693,6 +703,7 @@ fun AppleLocalSongsPage(
         onSort = { type, desc -> sortType = type; viewModel.sort(type, desc) },
         navController = navController,
         onBack = onBack,
+        localFileActions = localFileActions,
         header = {
             Column {
                 if (granted) {
@@ -819,9 +830,16 @@ private fun AppleSongList(
     onBack: () -> Unit,
     placeholder: (@Composable () -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
+    localFileActions: LocalSongFileActions? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val state = rememberLazyListState()
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var renameTarget by remember { mutableStateOf<Song?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deleteTargets by remember { mutableStateOf<List<Song>>(emptyList()) }
+    val selectedSongs = remember(songs, selectedIds) { songs.filter { it.id in selectedIds } }
+    BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
     // By title, Apple groups under letter headers.
     val sections = remember(songs, sortType) {
@@ -852,13 +870,26 @@ private fun AppleSongList(
         onBack = onBack,
         state = state,
         trailing = {
-            ToolbarCapsule {
-                Box(Modifier.padding(horizontal = 4.dp)) {
-                    ToolbarButton(SortGlyph, menu = { dismiss ->
-                        CheckRow(stringResource(R.string.apple_sort_title), sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
-                        CheckRow(stringResource(R.string.recently_added), sortType == SongSortType.CREATE_DATE) { onSort(SongSortType.CREATE_DATE, true); dismiss() }
-                        CheckRow(stringResource(R.string.artist), sortType == SongSortType.ARTIST) { onSort(SongSortType.ARTIST, false); dismiss() }
-                    })
+            if (localFileActions != null && selectedIds.isNotEmpty()) {
+                ToolbarCapsule {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${selectedIds.size}", color = ToolbarGlyphColor(), style = SfStyle(15.sp, 20.sp, FontWeight.SemiBold))
+                        ToolbarButton(sf("checkmark.circle"), onClick = {
+                            selectedIds = if (selectedIds.size == songs.size) emptySet() else songs.map { it.id }.toSet()
+                        })
+                        ToolbarButton(sf("trash"), onClick = { deleteTargets = selectedSongs })
+                        ToolbarButton(sf("xmark"), onClick = { selectedIds = emptySet() })
+                    }
+                }
+            } else {
+                ToolbarCapsule {
+                    Box(Modifier.padding(horizontal = 4.dp)) {
+                        ToolbarButton(SortGlyph, menu = { dismiss ->
+                            CheckRow(stringResource(R.string.apple_sort_title), sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
+                            CheckRow(stringResource(R.string.recently_added), sortType == SongSortType.CREATE_DATE) { onSort(SongSortType.CREATE_DATE, true); dismiss() }
+                            CheckRow(stringResource(R.string.artist), sortType == SongSortType.ARTIST) { onSort(SongSortType.ARTIST, false); dismiss() }
+                        })
+                    }
                 }
             }
         },
@@ -890,16 +921,120 @@ private fun AppleSongList(
                 val base = offset
                 item(key = "h_$letter", contentType = "header") { LetterHeader(letter) }
                 itemsIndexed(list, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
-                    SongRow(song, navController) { play(base + i) }
+                    if (localFileActions != null) {
+                        LocalSongRow(song, selectedIds.isNotEmpty(), song.id in selectedIds,
+                            onClick = { if (selectedIds.isNotEmpty()) selectedIds = selectedIds.toggle(song.id) else play(base + i) },
+                            onLongClick = { selectedIds = selectedIds + song.id },
+                            onRename = { renameTarget = song; renameText = song.song.title },
+                            onDelete = { deleteTargets = listOf(song) },
+                        )
+                    } else SongRow(song, navController) { play(base + i) }
                 }
                 offset += list.size
             }
         } else {
             itemsIndexed(songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
-                SongRow(song, navController) { play(i) }
+                if (localFileActions != null) {
+                    LocalSongRow(song, selectedIds.isNotEmpty(), song.id in selectedIds,
+                        onClick = { if (selectedIds.isNotEmpty()) selectedIds = selectedIds.toggle(song.id) else play(i) },
+                        onLongClick = { selectedIds = selectedIds + song.id },
+                        onRename = { renameTarget = song; renameText = song.song.title },
+                        onDelete = { deleteTargets = listOf(song) },
+                    )
+                } else SongRow(song, navController) { play(i) }
             }
         }
     }
+
+    if (renameTarget != null && localFileActions != null) {
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Renombrar canción") },
+            text = {
+                TextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = { Text("Nuevo nombre") },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    renameTarget?.let { localFileActions.rename(it, renameText) }
+                    renameTarget = null
+                }, enabled = renameText.isNotBlank()) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancelar") } },
+        )
+    }
+    if (deleteTargets.isNotEmpty() && localFileActions != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTargets = emptyList() },
+            title = { Text(if (deleteTargets.size == 1) "Eliminar canción" else "Eliminar canciones") },
+            text = { Text(if (deleteTargets.size == 1) "¿Querés eliminar este archivo del dispositivo?" else "¿Querés eliminar ${deleteTargets.size} archivos del dispositivo?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (deleteTargets.size == 1) localFileActions.delete(deleteTargets.first())
+                    else localFileActions.deleteMany(deleteTargets)
+                    deleteTargets = emptyList()
+                    selectedIds = emptySet()
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { deleteTargets = emptyList() }) { Text("Cancelar") } },
+        )
+    }
+}
+
+private fun Set<String>.toggle(id: String): Set<String> = if (id in this) this - id else this + id
+
+@Composable
+private fun LocalSongRow(
+    song: Song,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var dots by remember { mutableStateOf(false) }
+    ArtRow(
+        art = song.song.thumbnailUrl,
+        artworkId = song.album?.id ?: song.song.albumId,
+        artSize = 48.dp,
+        rowHeight = 64.dp,
+        title = song.song.title,
+        subtitle = song.artists.joinToString { it.name },
+        chevron = false,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        trailing = {
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(CircleShape)
+                        .background(if (selected) IosTheme.tint else Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
+                    else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
+                        drawContent()
+                        drawCircle(IosTheme.colors.secondaryLabel, style = Stroke(width = 1.5.dp.toPx()))
+                    })
+                }
+            } else {
+                Box {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(36.dp).menuTrigger { dots = true },
+                    ) { IosGlyph(sf("ellipsis"), IosTheme.colors.label, 20.dp) }
+                    DropdownMenu(expanded = dots, onDismissRequest = { dots = false }) {
+                        DropdownMenuItem(text = { Text("Renombrar") }, onClick = { dots = false; onRename() })
+                        DropdownMenuItem(text = { Text("Eliminar") }, onClick = { dots = false; onDelete() })
+                    }
+                }
+            }
+        },
+    )
 }
 
 private fun sectionLetter(title: String): String {
