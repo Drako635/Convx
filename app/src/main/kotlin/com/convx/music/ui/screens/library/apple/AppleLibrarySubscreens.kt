@@ -821,7 +821,7 @@ private fun EmptyNote(text: String) {
  * set, stands in for the buttons and rows (no access yet, nothing found).
  */
 @Composable
-private fun AppleSongList(
+internal fun AppleSongList(
     title: String,
     songs: List<Song>,
     sortType: SongSortType,
@@ -1189,4 +1189,98 @@ internal fun songMenu(song: Song, navController: NavController): SongMenuEntries
         ),
     ).filter { it.items.isNotEmpty() }
     return SongMenuEntries(quick, sections, addToPlaylist)
+}
+
+
+/**
+ * Browse one source (Local, YouTube or Spotify) through the same four library categories.
+ * Songs passed here are already source-filtered by the caller.
+ */
+@Composable
+private fun AppleLibraryCategoryBrowser(
+    title: String,
+    songs: List<Song>,
+    navController: NavController,
+    onBack: () -> Unit,
+    localFileActions: LocalSongFileActions? = null,
+) {
+    var category by remember { mutableStateOf<String?>(null) }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    var sortType by remember { mutableStateOf(SongSortType.NAME) }
+
+    val groups = remember(songs, category) {
+        when (category) {
+            "artists" -> songs.flatMap { song -> song.artists.map { it.name to song } }
+                .groupBy({ it.first }, { it.second })
+            "albums" -> songs.groupBy { it.album?.title ?: it.song.albumName ?: "Álbum desconocido" }
+            "genres" -> songs.flatMap { song ->
+                song.song.genre.orEmpty()
+                    .split(Regex("[;,/|]"))
+                    .map(String::trim)
+                    .filter(String::isNotBlank)
+                    .map { it to song }
+            }.groupBy({ it.first }, { it.second })
+            else -> emptyMap()
+        }.mapValues { (_, tracks) -> tracks.distinctBy(Song::id) }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    if (category == null) {
+        AppleSubpage(title = title, onBack = onBack) {
+            val entries = listOf(
+                Triple("artists", "Artistas", songs.flatMap { it.artists }.distinctBy { it.id }.size),
+                Triple("albums", "Álbumes", songs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
+                Triple("genres", "Géneros", groups.size),
+                Triple("songs", "Canciones (general)", songs.size),
+            )
+            items(entries, key = { it.first }, contentType = { "category" }) { (key, label, count) ->
+                ArtRow(
+                    art = songs.firstOrNull()?.song?.thumbnailUrl,
+                    artSize = 48.dp,
+                    rowHeight = 64.dp,
+                    title = label,
+                    subtitle = count.toString(),
+                    onClick = { category = key },
+                )
+            }
+            if (songs.isEmpty()) {
+                item(key = "empty_categories") { EmptyNote("Todavía no hay canciones en esta sección.") }
+            }
+        }
+    } else if (category == "songs" || selectedGroup != null) {
+        val visibleSongs = if (category == "songs") songs else groups[selectedGroup].orEmpty()
+        AppleSongList(
+            title = selectedGroup ?: "Canciones (general)",
+            songs = visibleSongs,
+            sortType = sortType,
+            onSort = { type, _ -> sortType = type },
+            navController = navController,
+            onBack = { if (selectedGroup != null) selectedGroup = null else category = null },
+            localFileActions = localFileActions,
+        )
+    } else {
+        val label = when (category) {
+            "artists" -> "Artistas"
+            "albums" -> "Álbumes"
+            else -> "Géneros"
+        }
+        AppleSubpage(
+            title = label,
+            onBack = { category = null; selectedGroup = null },
+        ) {
+            if (groups.isEmpty()) {
+                item(key = "empty_groups") { EmptyNote("No hay datos disponibles para esta categoría.") }
+            } else {
+                items(groups.entries.toList(), key = { it.key }, contentType = { "group" }) { (name, tracks) ->
+                    ArtRow(
+                        art = tracks.firstOrNull()?.song?.thumbnailUrl,
+                        artSize = 48.dp,
+                        rowHeight = 64.dp,
+                        title = name,
+                        subtitle = tracks.size.toString(),
+                        onClick = { selectedGroup = name },
+                    )
+                }
+            }
+        }
+    }
 }
