@@ -792,4 +792,5 @@
     <string name="jam_audio_unavailable">Audio unavailable on this device. The party continues.</string>
     <string name="jam_locally_paused">Paused on this device</string>
     <string name="jam_retry_audio">Retry audio</string>
+    <string name="favorite">Favorites</string>
 </resources>
