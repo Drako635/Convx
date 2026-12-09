@@ -150,6 +150,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import com.convx.music.ui.component.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 // Shared subpage header: the large title scrolls beneath the toolbar and fades into its
 // compact title. The toolbar also provides a back button and optional trailing actions.
@@ -420,8 +421,9 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     var showCategories by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(playlists.map { it.id }) {
         sourceSongs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val ids = playlists.flatMap { database.playlistSongIds(it.id) }.distinct()
-            database.getSongsByIdsBlocking(ids)
+            playlists.flatMap { playlist ->
+                database.playlistSongs(playlist.id).first().map { it.song }
+            }.distinctBy { it.id }
         }
     }
 
