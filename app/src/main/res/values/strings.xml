@@ -42,7 +42,7 @@
     <string name="featuring_artist">Featuring %1$s</string>
     <string name="new_playlist">New Playlist</string>
     <string name="new_playlist_ellipsis">New Playlist…</string>
-    <string name="favorite">Favorite</string>
+    <string name="favorite">Favorites</string>
     <string name="play_last">Play Last</string>
     <string name="add_to_playlist_ellipsis">Add to a Playlist…</string>
     <string name="pin_playlist">Pin Playlist</string>
@@ -792,5 +792,4 @@
     <string name="jam_audio_unavailable">Audio unavailable on this device. The party continues.</string>
     <string name="jam_locally_paused">Paused on this device</string>
     <string name="jam_retry_audio">Retry audio</string>
-    <string name="favorite">Favorites</string>
 </resources>
