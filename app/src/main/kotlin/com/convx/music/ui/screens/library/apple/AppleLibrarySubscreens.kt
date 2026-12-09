@@ -704,9 +704,6 @@ fun AppleLocalSongsPage(
         localFileActions = localFileActions,
         header = {
             Column {
-                if (granted) {
-                    com.convx.music.ui.screens.library.LocalMusicFoldersEntry(count = null, navController = navController)
-                }
                 if (localPlaylists.isNotEmpty()) {
                     Text(
                         text = "Playlists locales",
