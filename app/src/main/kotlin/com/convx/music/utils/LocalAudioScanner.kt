@@ -7,6 +7,7 @@ package com.convx.music.utils
 
 import android.content.ContentUris
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -98,6 +99,7 @@ object LocalAudioScanner {
             // Load IDs once to avoid a Room query for every MediaStore row.
             // Fetch full entities only when removing or backfilling a song.
             val existingIds = database.localSongIds().toHashSet()
+            val songsMissingGenre = database.localSongIdsWithoutGenre().toHashSet()
 
             collections.forEach { collection ->
                 context.contentResolver.query(
@@ -154,6 +156,11 @@ object LocalAudioScanner {
 
                         if (songId in existingIds) {
                             backfillExistingSongDates(database, songId, dateAdded, dateModified)
+                            if (songId in songsMissingGenre) {
+                                readEmbeddedGenre(context, contentUri)?.let { genre ->
+                                    runCatching { database.backfillLocalSongGenre(songId, genre) }
+                                }
+                            }
                             skippedExisting++
                             continue
                         }
@@ -170,6 +177,7 @@ object LocalAudioScanner {
                             year = year,
                             dateAdded = dateAdded,
                             dateModified = dateModified,
+                            genre = readEmbeddedGenre(context, contentUri),
                         )
                         if (inserted) {
                             newSongs++
@@ -225,6 +233,7 @@ object LocalAudioScanner {
         year: Int,
         dateAdded: Long,
         dateModified: Long,
+        genre: String?,
     ): Boolean {
         val artistId = "local_artist_${artistName.hashCode()}"
         val albumId = "local_album_${albumName.hashCode()}"
@@ -236,6 +245,7 @@ object LocalAudioScanner {
             thumbnailUrl = albumArtUri,
             albumId = albumId.takeIf { albumName.isNotBlank() },
             albumName = albumName,
+            genre = genre,
             year = year.takeIf { it > 0 },
             dateModified = localDateTimeFromEpochSeconds(dateModified),
             isLocal = true,
@@ -269,6 +279,25 @@ object LocalAudioScanner {
         } catch (e: Exception) {
             Timber.tag("LocalAudioScanner").w(e, "Failed to insert $title")
             false
+        }
+    }
+
+    /**
+     * Reads the embedded genre tag (ID3/Vorbis/MP4/FLAC where Android's retriever supports it).
+     * Never guesses from a filename or artist: missing tags remain unknown.
+     */
+    private fun readEmbeddedGenre(context: Context, contentUri: String): String? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, Uri.parse(contentUri))
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+                ?.split(Regex("[;/,]"))
+                ?.map(String::trim)
+                ?.firstOrNull { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 
