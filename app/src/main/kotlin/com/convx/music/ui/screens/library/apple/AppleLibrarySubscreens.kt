@@ -1279,11 +1279,12 @@ private fun AppleLibraryCategoryBrowser(
                 .groupBy({ it.first }, { it.second })
             "albums" -> enrichedSongs.groupBy { it.album?.title ?: it.song.albumName ?: "Álbum desconocido" }
             "genres" -> enrichedSongs.flatMap { song ->
-                song.song.genre.orEmpty()
+                val names = song.song.genre.orEmpty()
                     .split(Regex("[;,/|]"))
                     .map(String::trim)
                     .filter(String::isNotBlank)
-                    .map { it to song }
+                    .ifEmpty { listOf("Género desconocido") }
+                names.map { it to song }
             }.groupBy({ it.first }, { it.second })
             else -> emptyMap()
         }.mapValues { (_, tracks) -> tracks.distinctBy(Song::id) }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
@@ -1294,7 +1295,7 @@ private fun AppleLibraryCategoryBrowser(
             val entries = listOf(
                 Triple("artists", "Artistas", enrichedSongs.flatMap { it.artists }.distinctBy { it.id }.size),
                 Triple("albums", "Álbumes", enrichedSongs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
-                Triple("genres", "Géneros", enrichedSongs.flatMap { song -> song.song.genre.orEmpty().split(Regex("[;,/|]")).map(String::trim).filter(String::isNotBlank) }.distinct().size),
+                Triple("genres", "Géneros", enrichedSongs.flatMap { song -> song.song.genre.orEmpty().split(Regex("[;,/|]")).map(String::trim).filter(String::isNotBlank).ifEmpty { listOf("Género desconocido") } }.distinct().size),
                 Triple("songs", "Canciones (general)", enrichedSongs.size),
             )
             items(entries, key = { it.first }, contentType = { "category" }) { (key, label, count) ->
