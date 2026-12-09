@@ -361,6 +361,28 @@ class LibraryPlaylistsViewModel(
                 )
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    // Source tabs in the Apple-style playlist page must still show synced YouTube
+    // playlists when Local-only mode is enabled. Keep allPlaylists filtered for
+    // the other library surfaces, and expose this unfiltered stream only there.
+    val allPlaylistsIncludingRemote =
+        context.dataStore.data
+            .map { preferences ->
+                PlaylistLibraryOptions(
+                    sortType = preferences[PlaylistSortTypeKey].toEnum(PlaylistSortType.CREATE_DATE),
+                    descending = preferences[PlaylistSortDescendingKey] ?: true,
+                    hideYoutubeShorts = preferences[HideYoutubeShortsKey] ?: false,
+                    localOnly = false,
+                )
+            }.distinctUntilChanged()
+            .flatMapLatest { options ->
+                observeLibraryPlaylists(
+                    order = options.sortType.toPlaylistOrder(),
+                    descending = options.descending,
+                    hideYoutubeShorts = options.hideYoutubeShorts,
+                    localOnly = false,
+                )
+            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     fun sync() {
         viewModelScope.launch(Dispatchers.IO) { syncUtils.syncSavedPlaylists() }
     }
