@@ -107,6 +107,7 @@ fun LibrarySongsScreen(
     navController: NavController,
     onDeselect: () -> Unit,
     viewModel: LibrarySongsViewModel = koinViewModel(),
+    forceLikedOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
@@ -133,7 +134,11 @@ fun LibrarySongsScreen(
     var storedFilter by rememberEnumPreference(SongFilterKey, SongFilter.LIKED)
     val localOnly = com.convx.music.LocalLocalOnlyMode.current
     // Mirrors what the view model actually queries while local-only mode is on.
-    val filter = if (localOnly) SongFilter.LOCAL else storedFilter
+    val filter = when {
+        localOnly -> SongFilter.LOCAL
+        forceLikedOnly -> SongFilter.LIKED
+        else -> storedFilter
+    }
     // Pull-to-refresh only: no hero artwork on this screen, so heroZoom.scale
     // goes unread and the modifier contributes just the rubber-band stretch.
     val heroZoom = rememberHeroZoom()
@@ -237,7 +242,7 @@ fun LibrarySongsScreen(
                     )
                     // Local-only mode pins the filter to LOCAL in the view model, so
                     // the chips would be inert controls promising something else.
-                    if (!localOnly) {
+                    if (!localOnly && !forceLikedOnly) {
                         ChipsRow(
                             chips =
                             listOf(
