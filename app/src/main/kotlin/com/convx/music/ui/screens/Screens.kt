@@ -47,10 +47,10 @@ sealed class Screens(
         iosIcon = R.drawable.cosmos_search,
     )
 
-    object Radio : Screens(
-        titleId = R.string.radio,
-        route = "radio",
-        icon = R.drawable.radio,
+    object Favorites : Screens(
+        titleId = R.string.favorite,
+        route = "favorites",
+        icon = R.drawable.favorite,
     )
 
     object ListenTogether : Screens(
@@ -94,7 +94,7 @@ sealed class Screens(
     companion object {
         // Keep Listen Together out of the tab pager to avoid showing it during tab switches.
         // Lazy initialization avoids reading singleton routes before their objects initialize.
-        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Radio, Library) }
+        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Favorites, Library) }
 
         /**
          * Local-only mode promotes [Songs] and omits online destinations.
