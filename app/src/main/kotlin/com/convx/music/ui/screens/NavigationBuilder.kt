@@ -55,6 +55,7 @@ import com.convx.music.ui.screens.library.AiDjSetScreen
 import com.convx.music.ui.screens.library.LocalFolderScreen
 import com.convx.music.ui.screens.library.LocalMusicScreen
 import com.convx.music.ui.screens.library.LibraryScreen
+import com.convx.music.ui.screens.library.LibrarySongsScreen
 import com.convx.music.ui.screens.library.LocalSongsScreen
 import com.convx.music.ui.screens.settings.SettingsScreen
 import com.convx.music.ui.screens.playlist.AutoPlaylistScreen
@@ -153,6 +154,14 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable(Screens.Library.route) {
         LibraryScreen(navController)
+    }
+
+    sharedComposable(Screens.Favorites.route) {
+        LibrarySongsScreen(
+            navController = navController,
+            onDeselect = { navController.navigate(Screens.Library.route) },
+            forceLikedOnly = true,
+        )
     }
 
     sharedComposable(Screens.Explore.route) {
