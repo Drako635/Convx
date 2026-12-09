@@ -53,6 +53,13 @@ sealed class Screens(
         icon = R.drawable.favorite,
     )
 
+    // Kept as a registered destination for existing radio links; no longer shown in the tab bar.
+    object Radio : Screens(
+        titleId = R.string.radio,
+        route = "radio",
+        icon = R.drawable.radio,
+    )
+
     object ListenTogether : Screens(
         titleId = R.string.together,
         route = "listen_together",
