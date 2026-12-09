@@ -1294,7 +1294,7 @@ private fun AppleLibraryCategoryBrowser(
             val entries = listOf(
                 Triple("artists", "Artistas", enrichedSongs.flatMap { it.artists }.distinctBy { it.id }.size),
                 Triple("albums", "Álbumes", enrichedSongs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
-                Triple("genres", "Géneros", groups.size),
+                Triple("genres", "Géneros", enrichedSongs.flatMap { song -> song.song.genre.orEmpty().split(Regex("[;,/|]")).map(String::trim).filter(String::isNotBlank) }.distinct().size),
                 Triple("songs", "Canciones (general)", enrichedSongs.size),
             )
             items(entries, key = { it.first }, contentType = { "category" }) { (key, label, count) ->
@@ -1312,7 +1312,7 @@ private fun AppleLibraryCategoryBrowser(
             }
         }
     } else if (category == "songs" || selectedGroup != null) {
-        val visibleSongs = if (category == "songs") songs else groups[selectedGroup].orEmpty()
+        val visibleSongs = if (category == "songs") enrichedSongs else groups[selectedGroup].orEmpty()
         AppleSongList(
             title = selectedGroup ?: "Canciones (general)",
             songs = visibleSongs,
