@@ -587,7 +587,6 @@ class SpotifyImportViewModel(
 
                     val matchedMedia = matchSongs(importData, totalSongs, playlistIndex, totalPlaylists)
 
-                    var hasRemoteCopy = false
                     database.withTransaction {
                         val now = LocalDateTime.now()
                         val entity = saveImportedPlaylistHeader(importData, now)
@@ -608,12 +607,8 @@ class SpotifyImportViewModel(
                             )
                         }
                         update(entity.copy(lastUpdateTime = now))
-                        hasRemoteCopy = entity.browseId != null
                     }
-                    // A playlist that already has a remote copy is left alone so re-importing does not duplicate its songs there.
-                    if (!hasRemoteCopy) {
-                        syncUtils.uploadPlaylistInBackground(importData.localPlaylistId, matchedMedia.map { it.id })
-                    }
+                    // Spotify imports stay as Spotify playlists; do not upload them to YouTube.
                 }
                 _importProgress.update { old ->
                     old?.copy(isFinished = true, overallPercent = 1f) ?: SpotifyImportProgress(
