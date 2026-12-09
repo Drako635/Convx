@@ -523,7 +523,6 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
             }
         }
     }
-    }
 
     if (newPlaylist) CreatePlaylistDialog(onDismiss = { newPlaylist = false })
 }
