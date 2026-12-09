@@ -390,7 +390,7 @@ private fun ArtRow(
 
 @Composable
 fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewModel: LibraryPlaylistsViewModel = koinViewModel()) {
-    val allPlaylists by viewModel.allPlaylists.collectAsStateWithLifecycle()
+    val allPlaylists by viewModel.allPlaylistsIncludingRemote.collectAsStateWithLifecycle()
     val localOnly = com.convx.music.LocalLocalOnlyMode.current
     val ytmSync by rememberPreference(com.convx.music.constants.YtmSyncKey, true)
     androidx.compose.runtime.LaunchedEffect(ytmSync, localOnly) { if (ytmSync && !localOnly) viewModel.sync() }
