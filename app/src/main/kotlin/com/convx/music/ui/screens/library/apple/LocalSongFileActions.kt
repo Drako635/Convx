@@ -85,7 +85,15 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
     ) { result ->
         val operation = pending
         pending = null
-        if (result.resultCode == Activity.RESULT_OK && operation != null) runApproved(operation)
+        if (result.resultCode == Activity.RESULT_OK && operation != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && operation is LocalSongFileOperation.Delete) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    operation.songs.forEach { song -> database.query { delete(song.song) } }
+                }
+            } else {
+                runApproved(operation)
+            }
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
