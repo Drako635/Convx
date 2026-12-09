@@ -58,7 +58,7 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
                     }
                     is LocalSongFileOperation.Rename -> {
                         val newTitle = operation.title.trim()
-                        if (newTitle.isBlank()) continue
+                        if (newTitle.isBlank()) return@forEach
                         val oldName = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
                             ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
                         val extension = oldName?.substringAfterLast('.', "").orEmpty()
@@ -66,7 +66,7 @@ internal fun rememberLocalSongFileActions(): LocalSongFileActions {
                             .replace(Regex("[\\\\/:*?\\"<>|]"), "_")
                             .trim()
                             .trimEnd('.')
-                        if (safeBase.isBlank()) continue
+                        if (safeBase.isBlank()) return@forEach
                         val displayName = if (extension.isBlank()) safeBase else "$safeBase.$extension"
                         val values = ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
