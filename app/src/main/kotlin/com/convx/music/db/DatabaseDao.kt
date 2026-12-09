@@ -1366,6 +1366,13 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE isLocal = 1")
     suspend fun localSongIds(): List<String>
 
+    /** Local tracks whose embedded genre tag has not been read yet. */
+    @Query("SELECT id FROM song WHERE isLocal = 1 AND (genre IS NULL OR genre = '')")
+    suspend fun localSongIdsWithoutGenre(): List<String>
+
+    @Query("UPDATE song SET genre = :genre WHERE id = :songId AND (genre IS NULL OR genre = '')")
+    suspend fun backfillLocalSongGenre(songId: String, genre: String): Int
+
     @Query("""
         UPDATE song
         SET inLibrary = :dateAdded,
