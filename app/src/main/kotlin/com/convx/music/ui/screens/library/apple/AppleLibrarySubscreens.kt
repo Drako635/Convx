@@ -415,8 +415,24 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     val spotifyPlaylists = allPlaylists.filter { it.id.startsWith("SPOTIFY_") }
     val youtubePlaylists = allPlaylists.filter { !it.isLocal && !it.id.startsWith("SPOTIFY_") }
     val playlists = if (source == "spotify") spotifyPlaylists else youtubePlaylists
+    val database = LocalDatabase.current.get()
+    var sourceSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var showCategories by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(playlists.map { it.id }) {
+        sourceSongs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val ids = playlists.flatMap { database.playlistSongIds(it.id) }.distinct()
+            database.getSongsByIdsBlocking(ids)
+        }
+    }
 
-    AppleSubpage(
+    if (showCategories) {
+        AppleLibraryCategoryBrowser(
+            title = if (source == "spotify") "Spotify" else "YouTube",
+            songs = sourceSongs,
+            navController = navController,
+            onBack = { showCategories = false },
+        )
+    } else AppleSubpage(
         title = stringResource(R.string.filter_playlists),
         onBack = onBack,
         trailing = {
@@ -468,6 +484,16 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                     }
                 }
             }
+        }
+        item(key = "playlist_categories", contentType = "category_entry") {
+            ArtRow(
+                art = sourceSongs.firstOrNull()?.song?.thumbnailUrl,
+                artSize = 48.dp,
+                rowHeight = 64.dp,
+                title = "Explorar por categorías",
+                subtitle = "Artistas, álbumes, géneros y canciones",
+                onClick = { showCategories = true },
+            )
         }
         if (playlists.isEmpty()) {
             item(key = "empty_playlists_$source", contentType = "placeholder") {
@@ -524,6 +550,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                 }
             }
         }
+    }
     }
 
     if (newPlaylist) CreatePlaylistDialog(onDismiss = { newPlaylist = false })
