@@ -998,6 +998,7 @@ private fun LocalSongRow(
     onDelete: () -> Unit,
 ) {
     var dots by remember { mutableStateOf(false) }
+    val unselectedColor = IosTheme.colors.secondaryLabel
     ArtRow(
         art = song.song.thumbnailUrl,
         artworkId = song.album?.id ?: song.song.albumId,
@@ -1018,7 +1019,7 @@ private fun LocalSongRow(
                     if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
                     else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
                         drawContent()
-                        drawCircle(IosTheme.colors.secondaryLabel, style = Stroke(width = 1.5.dp.toPx()))
+                        drawCircle(unselectedColor, style = Stroke(width = 1.5.dp.toPx()))
                     })
                 }
             } else {
