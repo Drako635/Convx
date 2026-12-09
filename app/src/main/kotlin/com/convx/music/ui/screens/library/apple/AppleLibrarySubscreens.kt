@@ -150,8 +150,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import com.convx.music.ui.component.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
-
 // Shared subpage header: the large title scrolls beneath the toolbar and fades into its
 // compact title. The toolbar also provides a back button and optional trailing actions.
 
@@ -416,25 +414,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     val spotifyPlaylists = allPlaylists.filter { it.id.startsWith("SPOTIFY_") }
     val youtubePlaylists = allPlaylists.filter { !it.isLocal && !it.id.startsWith("SPOTIFY_") }
     val playlists = if (source == "spotify") spotifyPlaylists else youtubePlaylists
-    val database = LocalDatabase.current.get()
-    var sourceSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    var showCategories by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(playlists.map { it.id }) {
-        sourceSongs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            playlists.flatMap { playlist ->
-                database.playlistSongs(playlist.id).first().map { it.song }
-            }.distinctBy { it.id }
-        }
-    }
-
-    if (showCategories) {
-        AppleLibraryCategoryBrowser(
-            title = if (source == "spotify") "Spotify" else "YouTube",
-            songs = sourceSongs,
-            navController = navController,
-            onBack = { showCategories = false },
-        )
-    } else AppleSubpage(
+    AppleSubpage(
         title = stringResource(R.string.filter_playlists),
         onBack = onBack,
         trailing = {
@@ -486,16 +466,6 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                     }
                 }
             }
-        }
-        item(key = "playlist_categories", contentType = "category_entry") {
-            ArtRow(
-                art = sourceSongs.firstOrNull()?.song?.thumbnailUrl,
-                artSize = 48.dp,
-                rowHeight = 64.dp,
-                title = "Explorar por categorías",
-                subtitle = "Artistas, álbumes, géneros y canciones",
-                onClick = { showCategories = true },
-            )
         }
         if (playlists.isEmpty()) {
             item(key = "empty_playlists_$source", contentType = "placeholder") {
@@ -724,17 +694,8 @@ fun AppleLocalSongsPage(
     // Picks up new files every time the page opens with access.
     androidx.compose.runtime.LaunchedEffect(granted) { if (granted) viewModel.scan(context) }
     var sortType by remember { mutableStateOf(SongSortType.NAME) }
-    var showCategories by remember { mutableStateOf(false) }
 
-    if (showCategories && granted) {
-        AppleLibraryCategoryBrowser(
-            title = "Local",
-            songs = songs,
-            navController = navController,
-            onBack = { showCategories = false },
-            localFileActions = localFileActions,
-        )
-    } else AppleSongList(
+    AppleSongList(
         title = stringResource(R.string.filter_local),
         songs = songs,
         sortType = sortType,
@@ -745,14 +706,6 @@ fun AppleLocalSongsPage(
         header = {
             Column {
                 if (granted) {
-                    ArtRow(
-                        art = songs.firstOrNull()?.song?.thumbnailUrl,
-                        artSize = 48.dp,
-                        rowHeight = 64.dp,
-                        title = "Explorar por categorías",
-                        subtitle = "Artistas, álbumes, géneros y canciones",
-                        onClick = { showCategories = true },
-                    )
                     com.convx.music.ui.screens.library.LocalMusicFoldersEntry(count = null, navController = navController)
                 }
                 if (localPlaylists.isNotEmpty()) {
@@ -1238,117 +1191,3 @@ internal fun songMenu(song: Song, navController: NavController): SongMenuEntries
 }
 
 
-/**
- * Browse one source (Local, YouTube or Spotify) through the same four library categories.
- * Songs passed here are already source-filtered by the caller.
- */
-@Composable
-private fun AppleLibraryCategoryBrowser(
-    title: String,
-    songs: List<Song>,
-    navController: NavController,
-    onBack: () -> Unit,
-    localFileActions: LocalSongFileActions? = null,
-) {
-    var category by remember { mutableStateOf<String?>(null) }
-    var selectedGroup by remember { mutableStateOf<String?>(null) }
-    var sortType by remember { mutableStateOf(SongSortType.NAME) }
-    var enrichedSongs by remember(songs) { mutableStateOf(songs) }
-    val database = LocalDatabase.current.get()
-
-    // Fill missing genres from MusicBrainz in the background. Embedded tags and
-    // previously stored genres always win; only blank fields are enriched.
-    androidx.compose.runtime.LaunchedEffect(songs.map { it.id to it.song.genre }) {
-        enrichedSongs = songs
-        songs.filter { it.song.genre.isNullOrBlank() }.forEach { song ->
-            val artist = song.artists.firstOrNull()?.name ?: return@forEach
-            val genres = runCatching {
-                com.convx.music.library.genres.MusicBrainzGenreLookup.findGenres(song.song.title, artist)
-            }.getOrDefault(emptyList())
-            if (genres.isNotEmpty()) {
-                val value = genres.take(3).joinToString("; ")
-                database.query { update(song.song.copy(genre = value)) }
-                enrichedSongs = enrichedSongs.map { current ->
-                    if (current.id == song.id) current.copy(song = current.song.copy(genre = value)) else current
-                }
-            }
-        }
-    }
-
-    val groups = remember(enrichedSongs, category) {
-        when (category) {
-            "artists" -> enrichedSongs.flatMap { song -> song.artists.map { it.name to song } }
-                .groupBy({ it.first }, { it.second })
-            "albums" -> enrichedSongs.groupBy { it.album?.title ?: it.song.albumName ?: "Álbum desconocido" }
-            "genres" -> enrichedSongs.flatMap { song ->
-                val names = song.song.genre.orEmpty()
-                    .split(Regex("[;,/|]"))
-                    .map(String::trim)
-                    .filter(String::isNotBlank)
-                    .ifEmpty { listOf("Género desconocido") }
-                names.map { it to song }
-            }.groupBy({ it.first }, { it.second })
-            else -> emptyMap()
-        }.mapValues { (_, tracks) -> tracks.distinctBy(Song::id) }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
-    }
-
-    if (category == null) {
-        AppleSubpage(title = title, onBack = onBack) {
-            val entries = listOf(
-                Triple("artists", "Artistas", enrichedSongs.flatMap { it.artists }.distinctBy { it.id }.size),
-                Triple("albums", "Álbumes", enrichedSongs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
-                Triple("genres", "Géneros", enrichedSongs.flatMap { song -> song.song.genre.orEmpty().split(Regex("[;,/|]")).map(String::trim).filter(String::isNotBlank).ifEmpty { listOf("Género desconocido") } }.distinct().size),
-                Triple("songs", "Canciones (general)", enrichedSongs.size),
-            )
-            items(entries, key = { it.first }, contentType = { "category" }) { (key, label, count) ->
-                ArtRow(
-                    art = enrichedSongs.firstOrNull()?.song?.thumbnailUrl,
-                    artSize = 48.dp,
-                    rowHeight = 64.dp,
-                    title = label,
-                    subtitle = count.toString(),
-                    onClick = { category = key },
-                )
-            }
-            if (enrichedSongs.isEmpty()) {
-                item(key = "empty_categories") { EmptyNote("Todavía no hay canciones en esta sección.") }
-            }
-        }
-    } else if (category == "songs" || selectedGroup != null) {
-        val visibleSongs = if (category == "songs") enrichedSongs else groups[selectedGroup].orEmpty()
-        AppleSongList(
-            title = selectedGroup ?: "Canciones (general)",
-            songs = visibleSongs,
-            sortType = sortType,
-            onSort = { type, _ -> sortType = type },
-            navController = navController,
-            onBack = { if (selectedGroup != null) selectedGroup = null else category = null },
-            localFileActions = localFileActions,
-        )
-    } else {
-        val label = when (category) {
-            "artists" -> "Artistas"
-            "albums" -> "Álbumes"
-            else -> "Géneros"
-        }
-        AppleSubpage(
-            title = label,
-            onBack = { category = null; selectedGroup = null },
-        ) {
-            if (groups.isEmpty()) {
-                item(key = "empty_groups") { EmptyNote("No hay datos disponibles para esta categoría.") }
-            } else {
-                items(groups.entries.toList(), key = { it.key }, contentType = { "group" }) { (name, tracks) ->
-                    ArtRow(
-                        art = tracks.firstOrNull()?.song?.thumbnailUrl,
-                        artSize = 48.dp,
-                        rowHeight = 64.dp,
-                        title = name,
-                        subtitle = tracks.size.toString(),
-                        onClick = { selectedGroup = name },
-                    )
-                }
-            }
-        }
-    }
-}
