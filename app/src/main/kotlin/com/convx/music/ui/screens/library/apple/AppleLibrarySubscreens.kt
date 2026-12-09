@@ -1251,13 +1251,34 @@ private fun AppleLibraryCategoryBrowser(
     var category by remember { mutableStateOf<String?>(null) }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
     var sortType by remember { mutableStateOf(SongSortType.NAME) }
+    var enrichedSongs by remember(songs) { mutableStateOf(songs) }
+    val database = LocalDatabase.current.get()
 
-    val groups = remember(songs, category) {
+    // Fill missing genres from MusicBrainz in the background. Embedded tags and
+    // previously stored genres always win; only blank fields are enriched.
+    androidx.compose.runtime.LaunchedEffect(songs.map { it.id to it.song.genre }) {
+        enrichedSongs = songs
+        songs.filter { it.song.genre.isNullOrBlank() }.forEach { song ->
+            val artist = song.artists.firstOrNull()?.name ?: return@forEach
+            val genres = runCatching {
+                com.convx.music.library.genres.MusicBrainzGenreLookup.findGenres(song.song.title, artist)
+            }.getOrDefault(emptyList())
+            if (genres.isNotEmpty()) {
+                val value = genres.take(3).joinToString("; ")
+                database.query { update(song.song.copy(genre = value)) }
+                enrichedSongs = enrichedSongs.map { current ->
+                    if (current.id == song.id) current.copy(song = current.song.copy(genre = value)) else current
+                }
+            }
+        }
+    }
+
+    val groups = remember(enrichedSongs, category) {
         when (category) {
-            "artists" -> songs.flatMap { song -> song.artists.map { it.name to song } }
+            "artists" -> enrichedSongs.flatMap { song -> song.artists.map { it.name to song } }
                 .groupBy({ it.first }, { it.second })
-            "albums" -> songs.groupBy { it.album?.title ?: it.song.albumName ?: "Álbum desconocido" }
-            "genres" -> songs.flatMap { song ->
+            "albums" -> enrichedSongs.groupBy { it.album?.title ?: it.song.albumName ?: "Álbum desconocido" }
+            "genres" -> enrichedSongs.flatMap { song ->
                 song.song.genre.orEmpty()
                     .split(Regex("[;,/|]"))
                     .map(String::trim)
@@ -1271,14 +1292,14 @@ private fun AppleLibraryCategoryBrowser(
     if (category == null) {
         AppleSubpage(title = title, onBack = onBack) {
             val entries = listOf(
-                Triple("artists", "Artistas", songs.flatMap { it.artists }.distinctBy { it.id }.size),
-                Triple("albums", "Álbumes", songs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
+                Triple("artists", "Artistas", enrichedSongs.flatMap { it.artists }.distinctBy { it.id }.size),
+                Triple("albums", "Álbumes", enrichedSongs.mapNotNull { it.album?.id ?: it.song.albumId }.distinct().size),
                 Triple("genres", "Géneros", groups.size),
-                Triple("songs", "Canciones (general)", songs.size),
+                Triple("songs", "Canciones (general)", enrichedSongs.size),
             )
             items(entries, key = { it.first }, contentType = { "category" }) { (key, label, count) ->
                 ArtRow(
-                    art = songs.firstOrNull()?.song?.thumbnailUrl,
+                    art = enrichedSongs.firstOrNull()?.song?.thumbnailUrl,
                     artSize = 48.dp,
                     rowHeight = 64.dp,
                     title = label,
@@ -1286,7 +1307,7 @@ private fun AppleLibraryCategoryBrowser(
                     onClick = { category = key },
                 )
             }
-            if (songs.isEmpty()) {
+            if (enrichedSongs.isEmpty()) {
                 item(key = "empty_categories") { EmptyNote("Todavía no hay canciones en esta sección.") }
             }
         }
