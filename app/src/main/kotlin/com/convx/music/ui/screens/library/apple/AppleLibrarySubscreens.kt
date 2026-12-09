@@ -404,7 +404,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
     // Spotify imports have stable IDs. YouTube playlists carry a browseId.
     // Local playlists are managed together with device songs in Library > Local.
     val spotifyPlaylists = allPlaylists.filter { it.id.startsWith("SPOTIFY_") }
-    val youtubePlaylists = allPlaylists.filter { it.browseId != null && !it.id.startsWith("SPOTIFY_") }
+    val youtubePlaylists = allPlaylists.filter { !it.isLocal && !it.id.startsWith("SPOTIFY_") }
     val playlists = if (source == "spotify") spotifyPlaylists else youtubePlaylists
 
     AppleSubpage(
