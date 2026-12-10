@@ -5,6 +5,16 @@
 
 package com.convx.music.ui.screens.library.apple
 
+import android.app.Activity
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import com.convx.music.ui.component.sf
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -170,6 +180,18 @@ fun AppleLibraryScreen(
     val syncUtils: SyncUtils = koinInject()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     var selectedFilter by remember { mutableStateOf("all") }
+    var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showDeleteLocalConfirmation by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val deleteLocalMediaLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            viewModel.removeLocalSongs(selectedLocalSongIds.toList())
+            selectedLocalSongIds = emptySet()
+            viewModel.scanDevice()
+        }
+    }
     val needsAccess = selectedFilter == "local" && !permission.granted
     LaunchedEffect(selectedFilter, permission.granted) {
         if (selectedFilter == "local" && permission.granted) viewModel.scanDevice()
@@ -260,6 +282,36 @@ fun AppleLibraryScreen(
             }
         }
 
+        if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty()) {
+            item(key = "local_selection_actions", contentType = "selection_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "${selectedLocalSongIds.size} seleccionada(s)",
+                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        color = IosTheme.colors.label,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Cancelar",
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { selectedLocalSongIds = emptySet() }.padding(9.dp),
+                            color = IosTheme.colors.secondaryLabel,
+                            style = SfStyle(14.sp, 18.sp),
+                        )
+                        Text(
+                            text = "Eliminar",
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFD92D20)).clickable { showDeleteLocalConfirmation = true }.padding(horizontal = 13.dp, vertical = 9.dp),
+                            color = Color.White,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
+                    }
+                }
+            }
+        }
+
         if (needsAccess) {
             item(key = "library_access", contentType = "placeholder") {
                 LocalAccessCard(permission.blocked, permission.request)
@@ -281,11 +333,19 @@ fun AppleLibraryScreen(
                         showDownloadIcon = false,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                val queue = localSongs.map(Song::toMediaItem)
-                                val index = localSongs.indexOfFirst { it.song.id == song.song.id }.coerceAtLeast(0)
-                                playerConnection?.playQueue(ListQueue(title = "Local", items = queue, startIndex = index))
-                            },
+                            .background(if (song.song.id in selectedLocalSongIds) IosTheme.colors.tertiarySystemFill else Color.Transparent)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedLocalSongIds.isNotEmpty()) {
+                                        selectedLocalSongIds = if (song.song.id in selectedLocalSongIds) selectedLocalSongIds - song.song.id else selectedLocalSongIds + song.song.id
+                                    } else {
+                                        val queue = localSongs.map(Song::toMediaItem)
+                                        val index = localSongs.indexOfFirst { it.song.id == song.song.id }.coerceAtLeast(0)
+                                        playerConnection?.playQueue(ListQueue(title = "Local", items = queue, startIndex = index))
+                                    }
+                                },
+                                onLongClick = { selectedLocalSongIds = selectedLocalSongIds + song.song.id },
+                            ),
                     )
                 }
             }
@@ -340,6 +400,30 @@ fun AppleLibraryScreen(
                 )
             }
         }
+    }
+
+    if (showDeleteLocalConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteLocalConfirmation = false },
+            title = { Text("Eliminar canciones") },
+            text = { Text("¿Eliminar ${selectedLocalSongIds.size} canción(es) del dispositivo? Esta acción también las quitará de la biblioteca local.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteLocalConfirmation = false
+                    val uris = selectedLocalSongIds.map { Uri.parse(it) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && uris.isNotEmpty()) {
+                        val request = MediaStore.createDeleteRequest(context.contentResolver, uris)
+                        deleteLocalMediaLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                    } else {
+                        uris.forEach { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+                        viewModel.removeLocalSongs(selectedLocalSongIds.toList())
+                        selectedLocalSongIds = emptySet()
+                        viewModel.scanDevice()
+                    }
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteLocalConfirmation = false }) { Text("Cancelar") } },
+        )
     }
 }
 
