@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -156,20 +160,25 @@ fun AppleLibraryScreen(
     onOpen: (AppleLibraryDestination) -> Unit,
     viewModel: AppleLibraryViewModel = koinViewModel(),
 ) {
-    val pinned by viewModel.pinned.collectAsStateWithLifecycle()
-    val recent by viewModel.recentlyAdded.collectAsStateWithLifecycle()
+    val playlists by viewModel.libraryPlaylists.collectAsStateWithLifecycle()
     val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
-    // Online library needs no storage permission; only local-only mode is gated on it.
     val needsAccess = localOnly && !permission.granted
     LaunchedEffect(permission.granted) { if (permission.granted) viewModel.scanDevice() }
     val colors = IosTheme.colors
+    var selectedFilter by remember { mutableStateOf("all") }
 
-    val open: (LocalItem) -> Unit = { item ->
-        when (item) {
-            is Album -> navController.navigate(albumRoute(item.id, item.thumbnailUrl))
-            is Playlist -> navController.navigate(localPlaylistRoute(item.id, item.thumbnails.firstOrNull()))
-            else -> Unit
+    val open: (Playlist) -> Unit = { item ->
+        navController.navigate(localPlaylistRoute(item.id, item.thumbnails.firstOrNull()))
+    }
+    val visiblePlaylists = remember(playlists, selectedFilter) {
+        playlists.filter { item ->
+            when (selectedFilter) {
+                "youtube" -> item.playlist.browseId != null
+                "local" -> item.playlist.browseId == null && !item.id.startsWith("SPOTIFY_PLAYLIST_")
+                "spotify" -> item.id.startsWith("SPOTIFY_PLAYLIST_")
+                else -> true
+            }
         }
     }
 
@@ -184,46 +193,106 @@ fun AppleLibraryScreen(
             .background(colors.systemBackground),
         contentPadding = pageInsets,
     ) {
-        // Reference: 13pt between the large title and the first row.
         item(key = "top_gap", contentType = "gap") { Spacer(Modifier.height(firstItemGap)) }
-        if (!needsAccess && pinned.isNotEmpty()) {
-            item(key = "pinned", contentType = "pinned") {
-                PinnedGrid(pinned, onOpen = open, onReorder = viewModel::reorderPinned)
-            }
-        }
 
-        items(Rows.filter { !localOnly || it.destination in DeviceLibraryDestinations }, key = { it.destination }, contentType = { "row" }) { row ->
-            CategoryRow(stringResource(row.label), row.icon) { onOpen(row.destination) }
+        item(key = "playlist_filters", contentType = "filters") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 8.dp, end = 16.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (selectedFilter != "all") {
+                    FilterChip("×", selected = false) { selectedFilter = "all" }
+                }
+                FilterChip("Playlists", selected = selectedFilter == "youtube") {
+                    selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
+                }
+                FilterChip("Por ti", selected = selectedFilter == "local") {
+                    selectedFilter = if (selectedFilter == "local") "all" else "local"
+                }
+                FilterChip("De Spotify", selected = selectedFilter == "spotify") {
+                    selectedFilter = if (selectedFilter == "spotify") "all" else "spotify"
+                }
+            }
         }
 
         if (needsAccess) {
-            item(key = "library_access", contentType = "placeholder") { LocalAccessCard(permission.blocked, permission.request) }
-        } else if (recent.isNotEmpty()) {
-            item(key = "recent_title", contentType = "title") {
-                Text(
-                    text = stringResource(R.string.recently_added),
-                    style = SfStyle(22.sp, 28.sp, FontWeight.Bold, (-0.26).sp),
-                    color = colors.label,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
-                )
+            item(key = "library_access", contentType = "placeholder") {
+                LocalAccessCard(permission.blocked, permission.request)
             }
-            items(recent.chunked(2), key = { "recent_" + it.first().id }, contentType = { "recent_row" }) { pair ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
+        } else if (visiblePlaylists.isNotEmpty()) {
+            items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                LibraryItemMenu(
+                    item = playlist,
+                    onOpen = { open(playlist) },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    pair.forEach { item ->
-                        LibraryItemMenu(item, onOpen = { open(item) }, modifier = Modifier.weight(1f)) {
-                            RecentTile(item)
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    PlaylistLibraryRow(playlist)
                 }
             }
         } else {
             item(key = "library_empty", contentType = "placeholder") {
                 com.convx.music.ui.component.LocalMusicEmptyState(onScan = viewModel::scanDevice)
             }
+        }
+    }
+}
+
+@Composable
+private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = IosTheme.colors
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) IosTheme.tint else colors.tertiarySystemFill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = SfStyle(13.sp, 17.sp, FontWeight.Medium),
+            color = if (selected) Color.White else colors.label,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistLibraryRow(item: Playlist) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(66.dp)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Cover(
+            item.thumbnails.firstOrNull(),
+            7.dp,
+            Modifier.size(56.dp).sharedArtworkSource(item.id, item.thumbnails.firstOrNull()),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = item.title,
+                style = SfStyle(14.sp, 18.sp, FontWeight.Medium),
+                color = IosTheme.colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.n_song, item.songCount, item.songCount),
+                style = SfStyle(12.sp, 16.sp),
+                color = IosTheme.colors.secondaryLabel,
+                maxLines = 1,
+            )
         }
     }
 }
