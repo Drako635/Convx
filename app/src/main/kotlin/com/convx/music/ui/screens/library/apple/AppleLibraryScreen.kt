@@ -138,6 +138,8 @@ import com.convx.music.ui.utils.albumRoute
 import com.convx.music.ui.utils.localPlaylistRoute
 import com.convx.music.ui.utils.sharedArtworkSource
 import com.convx.music.ui.theme.SfProFontFamily
+import com.convx.music.utils.SyncUtils
+import com.convx.music.ui.component.LocalMusicPermissionPrompt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -161,10 +163,13 @@ fun AppleLibraryScreen(
     viewModel: AppleLibraryViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.libraryPlaylists.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val syncUtils: SyncUtils = koinInject()
     val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     val needsAccess = localOnly && !permission.granted
     LaunchedEffect(permission.granted) { if (permission.granted) viewModel.scanDevice() }
+    LaunchedEffect(Unit) { syncUtils.syncSavedPlaylists() }
     val colors = IosTheme.colors
     var selectedFilter by remember { mutableStateOf("all") }
 
@@ -196,6 +201,7 @@ fun AppleLibraryScreen(
         item(key = "top_gap", contentType = "gap") { Spacer(Modifier.height(firstItemGap)) }
 
         item(key = "playlist_filters", contentType = "filters") {
+            Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -216,6 +222,37 @@ fun AppleLibraryScreen(
                 FilterChip("youtube", "YouTube Music", selected = selectedFilter == "youtube") {
                     selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
                 }
+            }
+            if (selectedFilter == "local") {
+                if (!permission.granted) {
+                    LocalMusicPermissionPrompt(permission = permission, modifier = Modifier.padding(horizontal = 8.dp))
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.tertiarySystemFill)
+                            .clickable(enabled = !isScanning) { viewModel.scanDevice() }
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (isScanning) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text("Scanning device…", style = SfStyle(14.sp, 18.sp), color = colors.label)
+                        } else {
+                            PlaylistSourceIcon("local", Color(0xFF4DA3FF))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scan device", style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
+                        }
+                    }
+                }
+            }
             }
         }
 
