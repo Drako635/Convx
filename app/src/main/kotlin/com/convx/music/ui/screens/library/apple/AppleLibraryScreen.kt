@@ -175,8 +175,8 @@ fun AppleLibraryScreen(
         playlists.filter { item ->
             when (selectedFilter) {
                 "youtube" -> item.playlist.browseId != null
-                "local" -> item.playlist.browseId == null && !item.id.startsWith("SPOTIFY_PLAYLIST_")
-                "spotify" -> item.id.startsWith("SPOTIFY_PLAYLIST_")
+                "local" -> item.playlist.isLocal
+                "spotify" -> !item.playlist.isLocal && item.playlist.browseId == null
                 else -> true
             }
         }
@@ -205,15 +205,15 @@ fun AppleLibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (selectedFilter != "all") {
-                    FilterChip("×", selected = false) { selectedFilter = "all" }
+                    FilterChip("clear", "×", selected = false) { selectedFilter = "all" }
                 }
-                FilterChip("Local", selected = selectedFilter == "local") {
+                FilterChip("local", "Local", selected = selectedFilter == "local") {
                     selectedFilter = if (selectedFilter == "local") "all" else "local"
                 }
-                FilterChip("Spotify", selected = selectedFilter == "spotify") {
+                FilterChip("spotify", "Spotify", selected = selectedFilter == "spotify") {
                     selectedFilter = if (selectedFilter == "spotify") "all" else "spotify"
                 }
-                FilterChip("YouTube Music", selected = selectedFilter == "youtube") {
+                FilterChip("youtube", "YouTube Music", selected = selectedFilter == "youtube") {
                     selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
                 }
             }
@@ -235,29 +235,68 @@ fun AppleLibraryScreen(
             }
         } else {
             item(key = "library_empty", contentType = "placeholder") {
-                com.convx.music.ui.component.LocalMusicEmptyState(onScan = viewModel::scanDevice)
+                Text(
+                    text = "No hay playlists de este origen",
+                    style = SfStyle(15.sp, 20.sp),
+                    color = IosTheme.colors.secondaryLabel,
+                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun FilterChip(source: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = IosTheme.colors
-    Box(
+    val brand = when (source) {
+        "local" -> Color(0xFF4DA3FF)
+        "spotify" -> Color(0xFF1DB954)
+        "youtube" -> Color(0xFFFF0033)
+        else -> colors.label
+    }
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) IosTheme.tint else colors.tertiarySystemFill)
+            .background(if (selected) brand else colors.tertiarySystemFill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (source != "clear") PlaylistSourceIcon(source, if (selected) Color.White else brand)
         Text(
             text = label,
             style = SfStyle(13.sp, 17.sp, FontWeight.Medium),
             color = if (selected) Color.White else colors.label,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun PlaylistSourceIcon(source: String, tint: Color) {
+    when (source) {
+        "local" -> IosGlyph(sf("SFIphone"), tint = tint, box = 16.dp)
+        "spotify" -> androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
+            drawCircle(tint)
+            val arcColor = Color(0xFF101010)
+            val stroke = size.minDimension * 0.095f
+            drawArc(arcColor, 205f, 130f, false, androidx.compose.ui.geometry.Offset(size.width * .20f, size.height * .25f), androidx.compose.ui.geometry.Size(size.width * .60f, size.height * .38f), style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(arcColor, 205f, 125f, false, androidx.compose.ui.geometry.Offset(size.width * .25f, size.height * .40f), androidx.compose.ui.geometry.Size(size.width * .50f, size.height * .30f), style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(arcColor, 205f, 120f, false, androidx.compose.ui.geometry.Offset(size.width * .30f, size.height * .54f), androidx.compose.ui.geometry.Size(size.width * .40f, size.height * .22f), style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+        "youtube" -> androidx.compose.foundation.Canvas(Modifier.size(width = 18.dp, height = 14.dp)) {
+            drawRoundRect(tint, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * .22f))
+            val path = Path().apply {
+                moveTo(size.width * .42f, size.height * .25f)
+                lineTo(size.width * .72f, size.height * .5f)
+                lineTo(size.width * .42f, size.height * .75f)
+                close()
+            }
+            drawPath(path, Color.White)
+        }
     }
 }
 
