@@ -40,7 +40,6 @@ fun LibraryScreen(navController: NavController) {
                         AppleLibraryDestination.Albums -> filterType = LibraryFilter.ALBUMS
                         AppleLibraryDestination.Songs -> filterType = LibraryFilter.SONGS
                         AppleLibraryDestination.Local -> filterType = LibraryFilter.LOCAL
-                        AppleLibraryDestination.Liked -> navController.navigate("auto_playlist/liked")
                         AppleLibraryDestination.Top -> navController.navigate("top_playlist/50")
                         AppleLibraryDestination.History -> navController.navigate("history")
                     }
