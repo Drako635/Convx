@@ -184,6 +184,10 @@ interface DatabaseDao {
     @Query("SELECT COUNT(1) FROM song WHERE isFavorite")
     fun favoriteSongsCount(): Flow<Int>
 
+    /** Writes the star-favourite flag and invalidates favourite-song observers. */
+    @Query("UPDATE song SET isFavorite = :isFavorite WHERE id = :songId")
+    suspend fun setSongFavorite(songId: String, isFavorite: Boolean): Int
+
     @Query("SELECT title FROM song WHERE id = :songId")
     suspend fun songTitle(songId: String): String?
 

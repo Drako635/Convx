@@ -1342,7 +1342,7 @@ private fun PlayerV2Content(
                                             onClick = {
                                                 currentSong?.song?.let { playingSong ->
                                                     database.query {
-                                                        update(playingSong.copy(isFavorite = !playingSong.isFavorite))
+                                                        setSongFavorite(playingSong.id, !playingSong.isFavorite)
                                                     }
                                                 }
                                             },

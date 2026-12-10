@@ -352,7 +352,7 @@ fun SongMenu(
             IconButton(
                 onClick = {
                     database.query {
-                        update(song.song.copy(isFavorite = !song.song.isFavorite))
+                        setSongFavorite(song.song.id, !song.song.isFavorite)
                     }
                 },
             ) {
