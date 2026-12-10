@@ -281,7 +281,7 @@ fun AppleLibraryScreen(
         }
 
         if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty()) {
-            stickyHeader(key = "local_selection_actions") {
+            item(key = "local_selection_actions", contentType = "selection_actions") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
