@@ -55,6 +55,11 @@ class AppleLibraryViewModel(
     private val playlists = combine(database.playlists(PlaylistSortType.CREATE_DATE, true), localOnly) { list, local ->
         list.filter { !local || it.playlist.browseId == null }.distinctBy { it.id }
     }
+
+    /** All saved playlists (device, YouTube and imported Spotify) for the unified Library view. */
+    val libraryPlaylists: StateFlow<List<Playlist>> = playlists
+        .map { list -> list.filterIsInstance<Playlist>() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val localAlbums = context.dataStore.data
         .map { Triple(it[AlbumSortTypeKey].toEnum(AlbumSortType.NAME), it[AlbumSortDescendingKey] ?: false, it[LocalOnlyModeKey] ?: false) }
