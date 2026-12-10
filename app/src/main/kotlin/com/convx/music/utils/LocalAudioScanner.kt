@@ -177,7 +177,10 @@ object LocalAudioScanner {
                             year = year,
                             dateAdded = dateAdded,
                             dateModified = dateModified,
-                            genre = readEmbeddedGenre(context, contentUri),
+                            // Avoid synchronous MediaMetadataRetriever work during discovery; a damaged file
+                            // can block the whole scan and make the UI appear stuck.
+                            // Genre enrichment is kept out of the device scan pass.
+                            genre = null,
                         )
                         if (inserted) {
                             newSongs++
