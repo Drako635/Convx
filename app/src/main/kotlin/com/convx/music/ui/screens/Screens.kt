@@ -48,7 +48,7 @@ sealed class Screens(
     )
 
     object Favorites : Screens(
-        titleId = R.string.favorite,
+        titleId = R.string.my_favorites,
         route = "favorites",
         icon = R.drawable.favorite,
     )
