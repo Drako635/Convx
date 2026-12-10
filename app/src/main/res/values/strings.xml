@@ -43,6 +43,7 @@
     <string name="new_playlist">New Playlist</string>
     <string name="new_playlist_ellipsis">New Playlist…</string>
     <string name="favorite">Favorites</string>
+    <string name="my_favorites">My Favorites</string>
     <string name="play_last">Play Last</string>
     <string name="add_to_playlist_ellipsis">Add to a Playlist…</string>
     <string name="pin_playlist">Pin Playlist</string>
