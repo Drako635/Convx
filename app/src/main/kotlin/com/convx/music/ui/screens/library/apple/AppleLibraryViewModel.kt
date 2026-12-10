@@ -89,6 +89,13 @@ class AppleLibraryViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Device audio only, independent of the app-wide Local Only preference. */
+    val deviceSongs = context.dataStore.data
+        .map { it[SongSortTypeKey].toEnum(SongSortType.NAME) to (it[SongSortDescendingKey] ?: false) }
+        .distinctUntilChanged()
+        .flatMapLatest { (sort, descending) -> database.localSongs(sort, descending) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Pinned albums and playlists together, in pin order (Apple's grid order). */
     val pinned: StateFlow<List<LocalItem>> = combine(database.pinnedAlbums(), playlists, localOnly) { albums, lists, local ->
         (albums.filter { !local || it.album.isLocal }.map { it to it.album.pinnedAt } +
