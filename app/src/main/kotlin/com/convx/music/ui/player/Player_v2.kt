@@ -71,6 +71,7 @@ import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import androidx.media3.common.C
 import com.convx.music.LocalPlayerConnection
+import com.convx.music.LocalDatabase
 import com.convx.music.playback.PlayerConnection
 import com.convx.music.constants.PlayerBackgroundStyle
 import com.convx.music.constants.PlayerBackgroundStyleKey
@@ -321,11 +322,16 @@ private fun PlayerV2Content(
         )
     }
     val currentSong by ui.currentSong
+    val database = LocalDatabase.current.get()
     // Keep the previous like state until the database row for the new track arrives.
     val resolvedLike = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.liked }
     var lastResolvedLike by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val shownLike = resolvedLike ?: lastResolvedLike
     SideEffect { if (resolvedLike != null) lastResolvedLike = resolvedLike }
+    val resolvedFavorite = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.isFavorite }
+    var lastResolvedFavorite by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val shownFavorite = resolvedFavorite ?: lastResolvedFavorite
+    SideEffect { if (resolvedFavorite != null) lastResolvedFavorite = resolvedFavorite }
     val currentLyrics by ui.currentLyrics
     val menuState = LocalMenuState.current
     var showV2Options by remember { mutableStateOf(false) }
@@ -1333,18 +1339,22 @@ private fun PlayerV2Content(
                                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                                     ) {
                                         IconButton(
-                                            onClick = playerConnection::toggleLike,
+                                            onClick = {
+                                                currentSong?.song?.let { playingSong ->
+                                                    database.query {
+                                                        update(playingSong.copy(isFavorite = !playingSong.isFavorite))
+                                                    }
+                                                }
+                                            },
                                             modifier = Modifier.size(40.dp),
                                         ) {
-                                            LikeGlyphSwap(shownLike) { isLiked, songId ->
-                                                PlayerGlyph(
-                                                    slot = if (isLiked) PlayerIconSlot.V2_LIKED else PlayerIconSlot.V2_LIKE,
-                                                    fallback = if (isLiked) R.drawable.flamingo_favorited else R.drawable.flamingo_favorite,
-                                                    tint = adaptivePrimary,
-                                                    modifier = Modifier.size(28.dp).likePop(isLiked, songId),
-                                                    contentDescription = "Like",
-                                                )
-                                            }
+                                            val isFavorite = shownFavorite?.second == true
+                                            SymbolIcon(
+                                                symbol = if (isFavorite) sf("star.fill") else sf("star"),
+                                                contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                                tint = adaptivePrimary,
+                                                size = 26.dp,
+                                            )
                                         }
 
                                         IconButton(
