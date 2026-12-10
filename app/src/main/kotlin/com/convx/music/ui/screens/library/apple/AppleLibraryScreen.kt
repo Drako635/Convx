@@ -140,6 +140,7 @@ import com.convx.music.ui.utils.sharedArtworkSource
 import com.convx.music.ui.theme.SfProFontFamily
 import com.convx.music.utils.SyncUtils
 import com.convx.music.ui.component.LocalMusicPermissionPrompt
+import com.convx.music.ui.component.SongListItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -163,6 +164,8 @@ fun AppleLibraryScreen(
     viewModel: AppleLibraryViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.libraryPlaylists.collectAsStateWithLifecycle()
+    val localSongs by viewModel.localSongs.collectAsStateWithLifecycle()
+    val playerConnection = LocalPlayerConnection.current
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val syncUtils: SyncUtils = koinInject()
     val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
@@ -259,6 +262,61 @@ fun AppleLibraryScreen(
         if (needsAccess) {
             item(key = "library_access", contentType = "placeholder") {
                 LocalAccessCard(permission.blocked, permission.request)
+            }
+        } else if (selectedFilter == "local") {
+            if (localSongs.isNotEmpty()) {
+                item(key = "local_songs_header", contentType = "section_header") {
+                    Text(
+                        text = "Canciones locales (${localSongs.size})",
+                        style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
+                        color = IosTheme.colors.label,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
+                    )
+                }
+                items(localSongs, key = { "local_song_" + it.song.id }, contentType = { "local_song" }) { song ->
+                    SongListItem(
+                        song = song,
+                        showLikedIcon = false,
+                        showDownloadIcon = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val queue = localSongs.map(Song::toMediaItem)
+                                val index = localSongs.indexOfFirst { it.song.id == song.song.id }.coerceAtLeast(0)
+                                playerConnection?.playQueue(ListQueue(title = "Local", items = queue, startIndex = index))
+                            },
+                    )
+                }
+            }
+            if (visiblePlaylists.isNotEmpty()) {
+                item(key = "local_playlists_header", contentType = "section_header") {
+                    Text(
+                        text = "Playlists locales",
+                        style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
+                        color = IosTheme.colors.label,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
+                    )
+                }
+                items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                    LibraryItemMenu(
+                        item = playlist,
+                        onOpen = { open(playlist) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        PlaylistLibraryRow(playlist)
+                    }
+                }
+            }
+            if (localSongs.isEmpty() && visiblePlaylists.isEmpty()) {
+                item(key = "library_empty", contentType = "placeholder") {
+                    Text(
+                        text = if (isScanning) "Buscando canciones en el dispositivo…" else "No se encontraron canciones locales",
+                        style = SfStyle(15.sp, 20.sp),
+                        color = IosTheme.colors.secondaryLabel,
+                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         } else if (visiblePlaylists.isNotEmpty()) {
             items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
