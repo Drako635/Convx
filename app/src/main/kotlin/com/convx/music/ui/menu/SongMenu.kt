@@ -352,9 +352,7 @@ fun SongMenu(
             IconButton(
                 onClick = {
                     coroutineScope.launch {
-                        database.query {
-                            setSongFavorite(song.song.id, !song.song.isFavorite)
-                        }
+                        database.setSongFavorite(song.song.id, !song.song.isFavorite)
                     }
                 },
             ) {

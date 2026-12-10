@@ -1344,9 +1344,7 @@ private fun PlayerV2Content(
                                             onClick = {
                                                 currentSong?.song?.let { playingSong ->
                                                     favoriteCoroutineScope.launch {
-                                                        database.query {
-                                                            setSongFavorite(playingSong.id, !playingSong.isFavorite)
-                                                        }
+                                                        database.setSongFavorite(playingSong.id, !playingSong.isFavorite)
                                                     }
                                                 }
                                             },
