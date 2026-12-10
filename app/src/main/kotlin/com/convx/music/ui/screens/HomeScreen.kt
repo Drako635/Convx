@@ -147,6 +147,7 @@ import com.music.innertube.pages.MoodAndGenres
 import com.music.innertube.utils.parseCookieString
 import com.music.innertube.YouTube
 import com.convx.music.constants.InnerTubeCookieKey
+import com.convx.music.constants.SpotifySessionKey
 import com.convx.music.constants.HomeSignInCardDismissedKey
 import com.convx.music.ui.ios.foundation.IosTheme
 import com.convx.music.constants.ListThumbnailSize
@@ -331,6 +332,7 @@ fun HomeScreen(
 
     val accountImageUrl = homeState.accountImageUrl
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
+    val spotifySession by rememberPreference(SpotifySessionKey, "")
     val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, true)
 
     val shouldShowWrappedCard = homeState.showWrappedCard
@@ -340,6 +342,8 @@ fun HomeScreen(
     val isLoggedIn = remember(innerTubeCookie) {
         "SAPISID" in parseCookieString(innerTubeCookie)
     }
+    val isSpotifyConnected = spotifySession.isNotBlank()
+    val bothMusicAccountsConnected = isLoggedIn && isSpotifyConnected
     val url = if (isLoggedIn) accountImageUrl else null
     val (signInCardDismissed, setSignInCardDismissed) = rememberPreference(HomeSignInCardDismissedKey, false)
 
@@ -576,11 +580,12 @@ fun HomeScreen(
                     // Apple Music's "Transfer music" card, pointed at our one import path:
                     // signing in to YouTube Music. Gone for good once dismissed or signed in.
                     if (
-                        selectedChip == null && !isLoggedIn && !signInCardDismissed
+                        selectedChip == null && !bothMusicAccountsConnected && !signInCardDismissed
                     ) {
                         item(key = "sign_in_card", contentType = "sign_in_card") {
                             HomeSignInCard(
-                                onGetStarted = { navController.navigate("login") },
+                                onYouTube = { navController.navigate("login") },
+                                onSpotify = { navController.navigate("settings/spotify") },
                                 onDismiss = { setSignInCardDismissed(true) },
                                 modifier = Modifier.animateItem(),
                             )
