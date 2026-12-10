@@ -169,13 +169,13 @@ fun AppleLibraryScreen(
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val syncUtils: SyncUtils = koinInject()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
+    var selectedFilter by remember { mutableStateOf("all") }
     val needsAccess = selectedFilter == "local" && !permission.granted
     LaunchedEffect(selectedFilter, permission.granted) {
         if (selectedFilter == "local" && permission.granted) viewModel.scanDevice()
     }
     LaunchedEffect(Unit) { syncUtils.syncSavedPlaylists() }
     val colors = IosTheme.colors
-    var selectedFilter by remember { mutableStateOf("all") }
 
     val open: (Playlist) -> Unit = { item ->
         navController.navigate(localPlaylistRoute(item.id, item.thumbnails.firstOrNull()))
