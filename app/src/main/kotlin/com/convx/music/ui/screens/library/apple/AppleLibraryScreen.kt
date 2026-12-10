@@ -170,8 +170,10 @@ fun AppleLibraryScreen(
     val syncUtils: SyncUtils = koinInject()
     val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
-    val needsAccess = localOnly && !permission.granted
-    LaunchedEffect(permission.granted) { if (permission.granted) viewModel.scanDevice() }
+    val needsAccess = selectedFilter == "local" && !permission.granted
+    LaunchedEffect(selectedFilter, permission.granted) {
+        if (selectedFilter == "local" && permission.granted) viewModel.scanDevice()
+    }
     LaunchedEffect(Unit) { syncUtils.syncSavedPlaylists() }
     val colors = IosTheme.colors
     var selectedFilter by remember { mutableStateOf("all") }
