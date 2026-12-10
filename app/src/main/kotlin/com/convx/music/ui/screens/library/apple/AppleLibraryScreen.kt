@@ -189,7 +189,6 @@ fun AppleLibraryScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.removeLocalSongs(selectedLocalSongIds.toList())
             selectedLocalSongIds = emptySet()
-            viewModel.scanDevice()
         }
     }
     val needsAccess = selectedFilter == "local" && !permission.granted
@@ -418,7 +417,6 @@ fun AppleLibraryScreen(
                         uris.forEach { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
                         viewModel.removeLocalSongs(selectedLocalSongIds.toList())
                         selectedLocalSongIds = emptySet()
-                        viewModel.scanDevice()
                     }
                 }) { Text("Eliminar") }
             },
