@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -210,7 +211,7 @@ internal fun LazyListScope.figmaRail(
  * disc top-right and a full-width tinted "Get Started" capsule underneath.
  */
 @Composable
-internal fun HomeSignInCard(onGetStarted: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeSignInCard(onYouTube: () -> Unit, onSpotify: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = IosTheme.colors
     Column(
         modifier = modifier
@@ -245,23 +246,27 @@ internal fun HomeSignInCard(onGetStarted: () -> Unit, onDismiss: () -> Unit, mod
             }
         }
         Spacer(Modifier.height(14.dp))
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .padding(end = 4.dp)
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(ContinuousRoundedRectangle(12.dp))
-                .background(colors.accent.copy(alpha = 0.12f))
-                .clickable(onClick = onGetStarted),
-        ) {
-            Text(
-                text = stringResource(R.string.get_started),
-                fontSize = 15.sp,
-                letterSpacing = (-0.23).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.accent,
-            )
+        Row(modifier = Modifier.fillMaxWidth().padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.weight(1f).height(46.dp).clip(ContinuousRoundedRectangle(12.dp))
+                    .background(Color(0x1FFF0033)).clickable(onClick = onYouTube).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                androidx.compose.material3.Icon(painter = painterResource(R.drawable.youtube_music), contentDescription = null,
+                    tint = Color(0xFFFF0033), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("YouTube Music", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF4962))
+            }
+            Row(
+                modifier = Modifier.weight(1f).height(46.dp).clip(ContinuousRoundedRectangle(12.dp))
+                    .background(Color(0x1F1DB954)).clickable(onClick = onSpotify).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                androidx.compose.material3.Icon(painter = painterResource(R.drawable.spotify), contentDescription = null,
+                    tint = Color(0xFF1DB954), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Spotify", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1DB954))
+            }
         }
     }
 }
