@@ -164,7 +164,7 @@ fun AppleLibraryScreen(
     viewModel: AppleLibraryViewModel = koinViewModel(),
 ) {
     val playlists by viewModel.libraryPlaylists.collectAsStateWithLifecycle()
-    val localSongs by viewModel.localSongs.collectAsStateWithLifecycle()
+    val localSongs by viewModel.deviceSongs.collectAsStateWithLifecycle()
     val playerConnection = LocalPlayerConnection.current
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val syncUtils: SyncUtils = koinInject()
