@@ -188,6 +188,9 @@ interface DatabaseDao {
     @Query("UPDATE song SET isFavorite = :isFavorite WHERE id = :songId")
     suspend fun setSongFavorite(songId: String, isFavorite: Boolean): Int
 
+    @Query("SELECT isFavorite FROM song WHERE id = :songId LIMIT 1")
+    suspend fun songFavorite(songId: String): Boolean?
+
     @Query("SELECT title FROM song WHERE id = :songId")
     suspend fun songTitle(songId: String): String?
 
