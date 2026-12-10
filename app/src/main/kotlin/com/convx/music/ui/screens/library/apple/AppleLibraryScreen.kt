@@ -231,18 +231,13 @@ fun AppleLibraryScreen(
 private class CategoryRowSpec(val destination: AppleLibraryDestination, val label: Int, val icon: SfSymbol)
 
 private val DeviceLibraryDestinations = setOf(
-    AppleLibraryDestination.Playlists, AppleLibraryDestination.Artists,
-    AppleLibraryDestination.Albums, AppleLibraryDestination.Songs, AppleLibraryDestination.Local,
+    AppleLibraryDestination.Playlists, AppleLibraryDestination.Local,
 )
 
 private val Rows = listOf(
     CategoryRowSpec(AppleLibraryDestination.Playlists, R.string.filter_playlists, sf("SFMusicNoteList")),
-    CategoryRowSpec(AppleLibraryDestination.Artists, R.string.filter_artists, sf("microphone.dynamic.on.stand")),
-    CategoryRowSpec(AppleLibraryDestination.Albums, R.string.filter_albums, sf("SFSquareStack")),
-    CategoryRowSpec(AppleLibraryDestination.Songs, R.string.filter_songs, sf("SFMusicNote")),
     CategoryRowSpec(AppleLibraryDestination.Local, R.string.filter_local, sf("SFIphone")),
     CategoryRowSpec(AppleLibraryDestination.Top, R.string.my_top, sf("SFChartBar")),
-    CategoryRowSpec(AppleLibraryDestination.History, R.string.history, sf("SFClock")),
 )
 
 /** SF Pro at an explicit size — never the theme's font pick. */
