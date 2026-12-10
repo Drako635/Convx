@@ -192,10 +192,11 @@ fun AppleLibraryScreen(
         }
     }
     val needsAccess = selectedFilter == "local" && !permission.granted
-    LaunchedEffect(selectedFilter, permission.granted) {
-        if (selectedFilter == "local" && permission.granted) viewModel.scanDevice()
-    }
+    // Scan only when the user taps the single scan card; never scan silently on entry.
     LaunchedEffect(Unit) { syncUtils.syncSavedPlaylists() }
+    LaunchedEffect(selectedFilter) {
+        if (selectedFilter == "youtube") syncUtils.syncSavedPlaylists()
+    }
     val colors = IosTheme.colors
 
     val open: (Playlist) -> Unit = { item ->
@@ -249,9 +250,7 @@ fun AppleLibraryScreen(
                 }
             }
             if (selectedFilter == "local") {
-                if (!permission.granted) {
-                    LocalMusicPermissionPrompt(permission = permission, modifier = Modifier.padding(horizontal = 8.dp))
-                } else {
+                if (permission.granted) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -273,7 +272,7 @@ fun AppleLibraryScreen(
                         } else {
                             PlaylistSourceIcon("local", Color(0xFF4DA3FF))
                             Spacer(Modifier.width(8.dp))
-                            Text("Scan device", style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
+                            Text("Escanear canciones locales", style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
                         }
                     }
                 }
@@ -282,7 +281,7 @@ fun AppleLibraryScreen(
         }
 
         if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty()) {
-            item(key = "local_selection_actions", contentType = "selection_actions") {
+            stickyHeader(key = "local_selection_actions") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
