@@ -182,12 +182,12 @@ class LibrarySongsViewModel(
                 ),
             )
 
-    /** Starred tracks are independent of YouTube likes/bookmarks. */
+    /** Home's Favorites tab shows tracks the user has liked. */
     val favoriteSongs =
         context.dataStore.data
             .map { preferences ->
                 SongLibraryOptions(
-                    filter = SongFilter.LIBRARY,
+                    filter = SongFilter.LIKED,
                     sortType = preferences[SongSortTypeKey].toEnum(SongSortType.CREATE_DATE),
                     descending = preferences[SongSortDescendingKey] ?: true,
                     hideExplicit = preferences[HideExplicitKey] ?: false,
@@ -196,9 +196,7 @@ class LibrarySongsViewModel(
                 )
             }.distinctUntilChanged()
             .flatMapLatest { options ->
-                // Favorites are an explicit user collection: never hide starred tracks
-                // because of the library's explicit/video visibility filters.
-                database.favoriteSongs(options.sortType, options.descending)
+                database.likedSongs(options.sortType, options.descending)
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun scanLocalFiles() {
