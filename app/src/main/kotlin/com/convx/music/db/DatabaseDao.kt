@@ -191,6 +191,13 @@ interface DatabaseDao {
     @Query("SELECT isFavorite FROM song WHERE id = :songId LIMIT 1")
     suspend fun songFavorite(songId: String): Boolean?
 
+    /** Atomically ensures a streamed track exists before saving its star-favourite flag. */
+    @Transaction
+    suspend fun setMediaMetadataFavorite(metadata: MediaMetadata, isFavorite: Boolean) {
+        insert(metadata)
+        setSongFavorite(metadata.id, isFavorite)
+    }
+
     @Query("SELECT title FROM song WHERE id = :songId")
     suspend fun songTitle(songId: String): String?
 
