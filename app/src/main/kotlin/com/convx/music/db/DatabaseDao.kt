@@ -162,7 +162,7 @@ interface DatabaseDao {
     fun favoriteSongsByRowIdAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE isFavorite ORDER BY createDate")
+    @Query("SELECT * FROM song WHERE isFavorite ORDER BY rowId")
     fun favoriteSongsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction

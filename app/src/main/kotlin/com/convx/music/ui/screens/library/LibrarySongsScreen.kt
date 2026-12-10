@@ -246,7 +246,7 @@ fun LibrarySongsScreen(
                     )
                     // Local-only mode pins the filter to LOCAL in the view model, so
                     // the chips would be inert controls promising something else.
-                    if (!localOnly && !forceLikedOnly) {
+                    if (!localOnly && !forceLikedOnly && !forceFavoritesOnly) {
                         ChipsRow(
                             chips =
                             listOf(
