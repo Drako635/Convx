@@ -196,11 +196,9 @@ class LibrarySongsViewModel(
                 )
             }.distinctUntilChanged()
             .flatMapLatest { options ->
+                // Favorites are an explicit user collection: never hide starred tracks
+                // because of the library's explicit/video visibility filters.
                 database.favoriteSongs(options.sortType, options.descending)
-                    .map { songs ->
-                        songs.filterExplicit(options.hideExplicit)
-                            .filterVideoSongs(options.hideVideoSongs)
-                    }
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun scanLocalFiles() {
