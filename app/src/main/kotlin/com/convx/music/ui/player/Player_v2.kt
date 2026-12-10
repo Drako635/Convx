@@ -332,9 +332,9 @@ private fun PlayerV2Content(
     var lastResolvedLike by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val shownLike = resolvedLike ?: lastResolvedLike
     SideEffect { if (resolvedLike != null) lastResolvedLike = resolvedLike }
-    val resolvedFavorite = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.isFavorite }
+    val resolvedFavorite = currentSong?.song?.takeIf { it.id == mediaMetadata?.id }?.let { it.id to it.isFavorite }
     var lastResolvedFavorite by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val shownFavorite = lastResolvedFavorite?.takeIf { it.first == detailMetadata?.id } ?: resolvedFavorite
+    val shownFavorite = lastResolvedFavorite?.takeIf { it.first == mediaMetadata?.id } ?: resolvedFavorite
     SideEffect {
         if (resolvedFavorite != null && lastResolvedFavorite?.first != resolvedFavorite.first) {
             lastResolvedFavorite = resolvedFavorite
@@ -1348,16 +1348,15 @@ private fun PlayerV2Content(
                                     ) {
                                         IconButton(
                                             onClick = {
-                                                detailMetadata?.let { metadata ->
+                                                mediaMetadata?.let { metadata ->
                                                     favoriteCoroutineScope.launch {
-                                                        // Room's MediaMetadata insert is synchronous, so run it off the UI thread.
-                                                        // Read the persisted flag instead of relying on possibly stale player state.
+                                                        // Use the actual playing track, not the animated detail-metadata snapshot.
+                                                        // Ensure the song row and its favourite flag are written atomically.
                                                         val updatedFavorite = withContext(Dispatchers.IO) {
-                                                            database.insert(metadata)
                                                             val currentFavorite = database.songFavorite(metadata.id) ?: false
                                                             val nextFavorite = !currentFavorite
-                                                            database.setSongFavorite(metadata.id, nextFavorite)
-                                                            nextFavorite
+                                                            database.setMediaMetadataFavorite(metadata, nextFavorite)
+                                                            database.songFavorite(metadata.id) == true
                                                         }
                                                         lastResolvedFavorite = metadata.id to updatedFavorite
                                                     }
