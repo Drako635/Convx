@@ -38,7 +38,7 @@
     <string name="account">Account</string>
     <string name="quick_picks">Quick picks</string>
     <string name="top_picks_for_you">Top Picks for You</string>
-    <string name="home_sign_in_card_body">Bring your YouTube Music library, playlists and mixes here.</string>
+    <string name="home_sign_in_card_body">Bring your YouTube Music and Spotify libraries, playlists and mixes here.</string>
     <string name="featuring_artist">Featuring %1$s</string>
     <string name="new_playlist">New Playlist</string>
     <string name="new_playlist_ellipsis">New Playlist…</string>
