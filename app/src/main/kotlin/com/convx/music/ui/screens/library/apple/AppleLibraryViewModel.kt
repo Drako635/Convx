@@ -26,6 +26,8 @@ import com.convx.music.db.entities.Playlist
 import com.convx.music.utils.SyncUtils
 import com.convx.music.utils.dataStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -57,7 +59,7 @@ class AppleLibraryViewModel(
     }
 
     /** All saved playlists (device, YouTube and imported Spotify) for the unified Library view. */
-    val libraryPlaylists: StateFlow<List<Playlist>> = database.playlists(PlaylistSortType.CREATE_DATE, true)
+    val libraryPlaylists: StateFlow<List<Playlist>> = database.allPlaylistsByCreateDateAsc()
         .map { list -> list.distinctBy { it.id } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -107,15 +109,21 @@ class AppleLibraryViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var scanJob: kotlinx.coroutines.Job? = null
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
     fun scanDevice() {
         if (scanJob?.isActive == true) return
         scanJob = viewModelScope.launch(Dispatchers.IO) {
+            _isScanning.value = true
             try {
                 com.convx.music.utils.LocalAudioScanner.scanAndInsert(context, database)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 com.convx.music.utils.reportException(error)
+            } finally {
+                _isScanning.value = false
             }
         }
     }
