@@ -108,6 +108,7 @@ fun LibrarySongsScreen(
     onDeselect: () -> Unit,
     viewModel: LibrarySongsViewModel = koinViewModel(),
     forceLikedOnly: Boolean = false,
+    forceFavoritesOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
@@ -128,6 +129,7 @@ fun LibrarySongsScreen(
     val (libraryIconsOnly) = rememberPreference(LibraryIconsOnlyKey, defaultValue = true)
 
     val songsSnapshot by viewModel.allSongs.collectAsStateWithLifecycle()
+    val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val scanResult by viewModel.scanResult.collectAsStateWithLifecycle()
 
@@ -135,6 +137,7 @@ fun LibrarySongsScreen(
     val localOnly = com.convx.music.LocalLocalOnlyMode.current
     // Mirrors what the view model actually queries while local-only mode is on.
     val filter = when {
+        forceFavoritesOnly -> storedFilter
         localOnly -> SongFilter.LOCAL
         forceLikedOnly -> SongFilter.LIKED
         else -> storedFilter
@@ -156,7 +159,7 @@ fun LibrarySongsScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (ytmSync) {
+        if (ytmSync && !forceFavoritesOnly) {
             when (filter) {
                 SongFilter.LIKED -> viewModel.syncLikedSongs()
                 SongFilter.LIBRARY -> viewModel.syncLibrarySongs()
@@ -191,7 +194,7 @@ fun LibrarySongsScreen(
         }
     }
 
-    val filteredSongs = remember(
+    val regularFilteredSongs = remember(
         songsSnapshot,
         filter,
         sortType,
@@ -207,6 +210,7 @@ fun LibrarySongsScreen(
             songsSnapshot.hideVideoSongs == (hideVideoSongs || dataSaverEnabled)
         if (snapshotMatchesScreen) songsSnapshot.songs else emptyList()
     }
+    val filteredSongs = if (forceFavoritesOnly) favoriteSongs else regularFilteredSongs
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -428,7 +432,7 @@ fun LibrarySongsScreen(
                     isActive = song.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
                     showIconOnly = libraryIconsOnly,
-                    showLikedIcon = filter != SongFilter.LOCAL,
+                    showLikedIcon = filter != SongFilter.LOCAL && !forceFavoritesOnly,
                     showDownloadIcon = filter != SongFilter.DOWNLOADED && filter != SongFilter.LOCAL,
                     shape = listItemShape(index, filteredSongs.size),
                     trailingContent = {

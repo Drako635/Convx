@@ -182,6 +182,27 @@ class LibrarySongsViewModel(
                 ),
             )
 
+    /** Starred tracks are independent of YouTube likes/bookmarks. */
+    val favoriteSongs =
+        context.dataStore.data
+            .map { preferences ->
+                SongLibraryOptions(
+                    filter = SongFilter.LIBRARY,
+                    sortType = preferences[SongSortTypeKey].toEnum(SongSortType.CREATE_DATE),
+                    descending = preferences[SongSortDescendingKey] ?: true,
+                    hideExplicit = preferences[HideExplicitKey] ?: false,
+                    hideVideoSongs = (preferences[HideVideoSongsKey] ?: false) ||
+                        (preferences[DataSaverEnabledKey] ?: false),
+                )
+            }.distinctUntilChanged()
+            .flatMapLatest { options ->
+                database.favoriteSongs(options.sortType, options.descending)
+                    .map { songs ->
+                        songs.filterExplicit(options.hideExplicit)
+                            .filterVideoSongs(options.hideVideoSongs)
+                    }
+            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     fun scanLocalFiles() {
         viewModelScope.launch(Dispatchers.IO) {
             _isScanning.value = true

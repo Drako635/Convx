@@ -349,6 +349,19 @@ fun SongMenu(
             ) {
                 SymbolIcon(symbol = if (song.song.liked) sf("heart.fill") else sf("heart"), contentDescription = null, tint = if (song.song.liked) AppTheme.colorScheme.error else LocalContentColor.current)
             }
+            IconButton(
+                onClick = {
+                    database.query {
+                        update(song.song.copy(isFavorite = !song.song.isFavorite))
+                    }
+                },
+            ) {
+                SymbolIcon(
+                    symbol = if (song.song.isFavorite) sf("star.fill") else sf("star"),
+                    contentDescription = if (song.song.isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    tint = if (song.song.isFavorite) AppTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
         },
     )
 

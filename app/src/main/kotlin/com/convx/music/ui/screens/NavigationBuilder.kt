@@ -160,7 +160,7 @@ fun NavGraphBuilder.navigationBuilder(
         LibrarySongsScreen(
             navController = navController,
             onDeselect = { navController.navigate(Screens.Library.route) },
-            forceLikedOnly = true,
+            forceFavoritesOnly = true,
         )
     }
 

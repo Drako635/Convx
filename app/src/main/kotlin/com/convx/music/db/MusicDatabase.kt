@@ -88,7 +88,7 @@ class MusicDatabase(
     fun close() = delegate.close()
 }
 
-const val INTERNAL_DATABASE_VERSION = 41
+const val INTERNAL_DATABASE_VERSION = 42
 
 @Database(
     entities = [
@@ -182,6 +182,7 @@ abstract class InternalDatabase : RoomDatabase() {
                         MIGRATION_35_36,
                         MIGRATION_39_40,
                         MIGRATION_40_41,
+                        MIGRATION_41_42,
                     )
                     .apply {
                         if (allowDestructiveMigrationOnDowngrade) {
@@ -404,6 +405,13 @@ val MIGRATION_40_41 =
     object : Migration(40, 41) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `song` ADD COLUMN `genre` TEXT")
+        }
+    }
+
+val MIGRATION_41_42 =
+    object : Migration(41, 42) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `song` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
         }
     }
 

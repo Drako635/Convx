@@ -157,6 +157,33 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE liked")
     fun likedSongIds(): Flow<List<String>>
 
+    @Transaction
+    @Query("SELECT * FROM song WHERE isFavorite ORDER BY rowId")
+    fun favoriteSongsByRowIdAsc(): Flow<List<Song>>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE isFavorite ORDER BY createDate")
+    fun favoriteSongsByCreateDateAsc(): Flow<List<Song>>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE isFavorite ORDER BY title COLLATE NOCASE")
+    fun favoriteSongsByNameAsc(): Flow<List<Song>>
+
+    @Transaction
+    @Query("SELECT * FROM song WHERE isFavorite ORDER BY totalPlayTime")
+    fun favoriteSongsByPlayTimeAsc(): Flow<List<Song>>
+
+    fun favoriteSongs(sortType: SongSortType, descending: Boolean) = when (sortType) {
+        SongSortType.CREATE_DATE -> favoriteSongsByCreateDateAsc()
+        SongSortType.NAME -> favoriteSongsByNameAsc()
+        SongSortType.ARTIST -> favoriteSongsByRowIdAsc().map(::sortSongsByArtistGraph).flowOn(Dispatchers.Default)
+        SongSortType.PLAY_TIME -> favoriteSongsByPlayTimeAsc()
+    }.map { it.reversed(descending) }
+
+    @Transaction
+    @Query("SELECT COUNT(1) FROM song WHERE isFavorite")
+    fun favoriteSongsCount(): Flow<Int>
+
     @Query("SELECT title FROM song WHERE id = :songId")
     suspend fun songTitle(songId: String): String?
 
