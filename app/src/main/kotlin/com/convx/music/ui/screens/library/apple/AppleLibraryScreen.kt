@@ -207,14 +207,14 @@ fun AppleLibraryScreen(
                 if (selectedFilter != "all") {
                     FilterChip("×", selected = false) { selectedFilter = "all" }
                 }
-                FilterChip("Playlists", selected = selectedFilter == "youtube") {
-                    selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
-                }
-                FilterChip("Por ti", selected = selectedFilter == "local") {
+                FilterChip("Local", selected = selectedFilter == "local") {
                     selectedFilter = if (selectedFilter == "local") "all" else "local"
                 }
-                FilterChip("De Spotify", selected = selectedFilter == "spotify") {
+                FilterChip("Spotify", selected = selectedFilter == "spotify") {
                     selectedFilter = if (selectedFilter == "spotify") "all" else "spotify"
+                }
+                FilterChip("YouTube Music", selected = selectedFilter == "youtube") {
+                    selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
                 }
             }
         }
