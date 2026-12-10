@@ -115,6 +115,7 @@ import com.convx.music.constants.SwipeSensitivityKey
 import com.convx.music.constants.SwipeThumbnailKey
 import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
@@ -323,6 +324,7 @@ private fun PlayerV2Content(
     }
     val currentSong by ui.currentSong
     val database = LocalDatabase.current.get()
+    val favoriteCoroutineScope = rememberCoroutineScope()
     // Keep the previous like state until the database row for the new track arrives.
     val resolvedLike = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.liked }
     var lastResolvedLike by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -1341,8 +1343,10 @@ private fun PlayerV2Content(
                                         IconButton(
                                             onClick = {
                                                 currentSong?.song?.let { playingSong ->
-                                                    database.query {
-                                                        setSongFavorite(playingSong.id, !playingSong.isFavorite)
+                                                    favoriteCoroutineScope.launch {
+                                                        database.query {
+                                                            setSongFavorite(playingSong.id, !playingSong.isFavorite)
+                                                        }
                                                     }
                                                 }
                                             },
