@@ -1342,9 +1342,14 @@ private fun PlayerV2Content(
                                     ) {
                                         IconButton(
                                             onClick = {
-                                                currentSong?.song?.let { playingSong ->
+                                                detailMetadata?.let { metadata ->
                                                     favoriteCoroutineScope.launch {
-                                                        database.setSongFavorite(playingSong.id, !playingSong.isFavorite)
+                                                        val currentFavorite = currentSong?.song
+                                                            ?.takeIf { it.id == metadata.id }
+                                                            ?.isFavorite ?: false
+                                                        // Ensure streamed tracks also have a Room row before updating the star flag.
+                                                        database.insert(metadata)
+                                                        database.setSongFavorite(metadata.id, !currentFavorite)
                                                     }
                                                 }
                                             },
