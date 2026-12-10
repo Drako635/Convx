@@ -168,7 +168,6 @@ fun AppleLibraryScreen(
     val playerConnection = LocalPlayerConnection.current
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val syncUtils: SyncUtils = koinInject()
-    val localOnly by viewModel.localOnly.collectAsStateWithLifecycle()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     val needsAccess = selectedFilter == "local" && !permission.granted
     LaunchedEffect(selectedFilter, permission.granted) {
