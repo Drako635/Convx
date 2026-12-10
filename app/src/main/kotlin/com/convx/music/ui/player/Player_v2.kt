@@ -328,18 +328,10 @@ private fun PlayerV2Content(
     val database = LocalDatabase.current.get()
     val favoriteCoroutineScope = rememberCoroutineScope()
     // Keep the previous like state until the database row for the new track arrives.
-    val resolvedLike = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.liked }
+    val resolvedLike = currentSong?.song?.takeIf { it.id == mediaMetadata?.id }?.let { it.id to it.liked }
     var lastResolvedLike by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val shownLike = resolvedLike ?: lastResolvedLike
     SideEffect { if (resolvedLike != null) lastResolvedLike = resolvedLike }
-    val resolvedFavorite = currentSong?.song?.takeIf { it.id == mediaMetadata?.id }?.let { it.id to it.isFavorite }
-    var lastResolvedFavorite by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val shownFavorite = lastResolvedFavorite?.takeIf { it.first == mediaMetadata?.id } ?: resolvedFavorite
-    SideEffect {
-        if (resolvedFavorite != null && lastResolvedFavorite?.first != resolvedFavorite.first) {
-            lastResolvedFavorite = resolvedFavorite
-        }
-    }
     val currentLyrics by ui.currentLyrics
     val menuState = LocalMenuState.current
     var showV2Options by remember { mutableStateOf(false) }
@@ -1347,27 +1339,13 @@ private fun PlayerV2Content(
                                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                                     ) {
                                         IconButton(
-                                            onClick = {
-                                                mediaMetadata?.let { metadata ->
-                                                    favoriteCoroutineScope.launch {
-                                                        // Use the actual playing track, not the animated detail-metadata snapshot.
-                                                        // Ensure the song row and its favourite flag are written atomically.
-                                                        val updatedFavorite = withContext(Dispatchers.IO) {
-                                                            val currentFavorite = database.songFavorite(metadata.id) ?: false
-                                                            val nextFavorite = !currentFavorite
-                                                            database.setMediaMetadataFavorite(metadata, nextFavorite)
-                                                            database.songFavorite(metadata.id) == true
-                                                        }
-                                                        lastResolvedFavorite = metadata.id to updatedFavorite
-                                                    }
-                                                }
-                                            },
+                                            onClick = playerConnection::toggleLike,
                                             modifier = Modifier.size(40.dp),
                                         ) {
-                                            val isFavorite = shownFavorite?.second == true
+                                            val isLiked = shownLike?.second == true
                                             SymbolIcon(
-                                                symbol = if (isFavorite) sf("star.fill") else sf("star"),
-                                                contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                                                symbol = if (isLiked) sf("star.fill") else sf("star"),
+                                                contentDescription = if (isLiked) "Quitar Me gusta" else "Dar Me gusta",
                                                 tint = adaptivePrimary,
                                                 size = 26.dp,
                                             )
