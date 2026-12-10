@@ -114,8 +114,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.convx.music.constants.SwipeSensitivityKey
 import com.convx.music.constants.SwipeThumbnailKey
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
@@ -332,8 +334,12 @@ private fun PlayerV2Content(
     SideEffect { if (resolvedLike != null) lastResolvedLike = resolvedLike }
     val resolvedFavorite = currentSong?.song?.takeIf { it.id == detailMetadata?.id }?.let { it.id to it.isFavorite }
     var lastResolvedFavorite by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val shownFavorite = resolvedFavorite ?: lastResolvedFavorite
-    SideEffect { if (resolvedFavorite != null) lastResolvedFavorite = resolvedFavorite }
+    val shownFavorite = lastResolvedFavorite?.takeIf { it.first == detailMetadata?.id } ?: resolvedFavorite
+    SideEffect {
+        if (resolvedFavorite != null && lastResolvedFavorite?.first != resolvedFavorite.first) {
+            lastResolvedFavorite = resolvedFavorite
+        }
+    }
     val currentLyrics by ui.currentLyrics
     val menuState = LocalMenuState.current
     var showV2Options by remember { mutableStateOf(false) }
@@ -1344,12 +1350,16 @@ private fun PlayerV2Content(
                                             onClick = {
                                                 detailMetadata?.let { metadata ->
                                                     favoriteCoroutineScope.launch {
-                                                        val currentFavorite = currentSong?.song
-                                                            ?.takeIf { it.id == metadata.id }
-                                                            ?.isFavorite ?: false
-                                                        // Ensure streamed tracks also have a Room row before updating the star flag.
-                                                        database.insert(metadata)
-                                                        database.setSongFavorite(metadata.id, !currentFavorite)
+                                                        // Room's MediaMetadata insert is synchronous, so run it off the UI thread.
+                                                        // Read the persisted flag instead of relying on possibly stale player state.
+                                                        val updatedFavorite = withContext(Dispatchers.IO) {
+                                                            database.insert(metadata)
+                                                            val currentFavorite = database.songFavorite(metadata.id) ?: false
+                                                            val nextFavorite = !currentFavorite
+                                                            database.setSongFavorite(metadata.id, nextFavorite)
+                                                            nextFavorite
+                                                        }
+                                                        lastResolvedFavorite = metadata.id to updatedFavorite
                                                     }
                                                 }
                                             },
