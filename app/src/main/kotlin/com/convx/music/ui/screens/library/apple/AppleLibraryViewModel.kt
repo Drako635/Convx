@@ -119,6 +119,13 @@ class AppleLibraryViewModel(
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
 
+    fun removeLocalSongs(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            ids.forEach { id -> database.getSongById(id)?.let { database.delete(it.song) } }
+        }
+    }
+
     fun scanDevice() {
         if (scanJob?.isActive == true) return
         scanJob = viewModelScope.launch(Dispatchers.IO) {
