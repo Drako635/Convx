@@ -156,11 +156,6 @@ object LocalAudioScanner {
 
                         if (songId in existingIds) {
                             backfillExistingSongDates(database, songId, dateAdded, dateModified)
-                            if (songId in songsMissingGenre) {
-                                readEmbeddedGenre(context, contentUri)?.let { genre ->
-                                    runCatching { database.backfillLocalSongGenre(songId, genre) }
-                                }
-                            }
                             skippedExisting++
                             continue
                         }
