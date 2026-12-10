@@ -225,7 +225,7 @@ fun LibrarySongsScreen(
                 key = "title",
                 contentType = CONTENT_TYPE_HEADER,
             ) {
-                LargeScreenTitle(title = stringResource(R.string.songs))
+                LargeScreenTitle(title = stringResource(if (forceFavoritesOnly) R.string.my_favorites else R.string.songs))
             }
 
             item(
@@ -235,7 +235,7 @@ fun LibrarySongsScreen(
                 Row {
                     Spacer(Modifier.width(AppleTokens.Gutter))
                     FilterChip(
-                        label = { Text(stringResource(R.string.songs)) },
+                        label = { Text(stringResource(if (forceFavoritesOnly) R.string.my_favorites else R.string.songs)) },
                         selected = true,
                         colors = FilterChipDefaults.filterChipColors(containerColor = AppTheme.colorScheme.surface),
                         onClick = onDeselect,
