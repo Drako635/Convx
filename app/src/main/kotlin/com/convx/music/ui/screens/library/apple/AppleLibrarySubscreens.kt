@@ -891,19 +891,32 @@ internal fun AppleSongList(
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
             return@AppleSubpage
         }
-        // Selection actions belong to the scrolling list, never the fixed top bar.
+        // Selection controls are rendered as an ordinary item in this same LazyColumn.
+        // They therefore travel with the songs instead of staying in the pinned toolbar.
         if (localFileActions != null && selectedIds.isNotEmpty()) {
             item(key = "local_selection_actions", contentType = "selection_actions") {
+                val allSongIds = songs.map { it.id }.toSet()
+                val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        "${selectedIds.size} seleccionada(s)",
-                        color = IosTheme.colors.secondaryLabel,
-                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "${selectedIds.size} seleccionada(s)",
+                            color = IosTheme.colors.secondaryLabel,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
+                        Text(
+                            if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                            modifier = Modifier.clickable {
+                                selectedIds = if (allSelected) emptySet() else allSongIds
+                            },
+                            color = IosTheme.tint,
+                            style = SfStyle(13.sp, 18.sp, FontWeight.Medium),
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "Cancelar",
