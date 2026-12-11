@@ -529,7 +529,7 @@ fun OnlinePlaylistScreen(
                                         Download.STATE_COMPLETED -> {
                                             SymbolIcon(
                                                 symbol = sf("checkmark.circle.fill"),
-                                                contentDescription = stringResource(R.string.downloaded),
+                                                contentDescription = "Descargada",
                                                 tint = Color(0xFF30D158),
                                                 size = 22.dp
                                             )
@@ -551,7 +551,7 @@ fun OnlinePlaylistScreen(
                                             }) {
                                                 SymbolIcon(
                                                     symbol = sf("arrow.down.circle"),
-                                                    contentDescription = stringResource(R.string.download),
+                                                    contentDescription = "Descargar",
                                                     size = 22.dp
                                                 )
                                             }
