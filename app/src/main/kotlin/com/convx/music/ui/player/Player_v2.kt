@@ -90,6 +90,8 @@ import com.convx.music.ui.component.BlurredBackdropImage
 import com.convx.music.ui.component.DjReadout
 import com.convx.music.ui.component.LocalGlassEffectConfig
 import com.convx.music.ui.component.liquidGlass
+import com.convx.music.ui.component.PLAYER_BLUR_MULTIPLIER
+import com.convx.music.ui.component.isGlassAllowed
 import com.convx.music.ui.component.LocalAppBackdrop
 import com.convx.music.ui.component.LocalPooledGlass
 import com.convx.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
@@ -706,9 +708,27 @@ private fun PlayerV2Content(
     // The wide layout has room for the controls beside the pane, so lyrics and the queue never hide them.
     val controlsShown = controlsVisible || isWidePlayerLayout
 
+    val glassConfig = LocalGlassEffectConfig.current
+    val glassBackdrop = rememberLayerBackdrop()
+    val glassBackgroundActive = playerBackground == PlayerBackgroundStyle.GLASS && isGlassAllowed()
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(
+                if (glassBackgroundActive) {
+                    Modifier
+                        .graphicsLayer()
+                        .layerBackdrop(glassBackdrop)
+                        .graphicsLayer()
+                        .liquidGlass(
+                            config = glassConfig,
+                            applyEdgeEffects = false,
+                            blurRadiusDp = (glassConfig.blurRadius * PLAYER_BLUR_MULTIPLIER)
+                                .coerceAtMost(100f),
+                        )
+                } else Modifier
+            )
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
