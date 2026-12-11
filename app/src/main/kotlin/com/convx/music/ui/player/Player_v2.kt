@@ -105,6 +105,7 @@ import com.convx.music.ui.component.rememberBottomSheetState
 import com.convx.music.ui.component.expandedAnchor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1086,6 +1087,17 @@ private fun PlayerV2Content(
                                                     onOpenQueue = { playerState = PlayerInternalState.QUEUE },
                                                 )
                                             )
+                                            .pointerInput(playerConnection, duration) {
+                                                detectTapGestures(onDoubleTap = { tapOffset ->
+                                                    val delta = if (tapOffset.x < size.width / 2f) -10_000L else 10_000L
+                                                    val rawDuration = playerConnection.player.duration
+                                                    val maxPosition = rawDuration.takeIf { it > 0L && it != C.TIME_UNSET }
+                                                        ?: duration.takeIf { it > 0L }
+                                                        ?: Long.MAX_VALUE
+                                                    val target = (playerConnection.player.currentPosition + delta).coerceIn(0L, maxPosition)
+                                                    playerConnection.player.seekTo(target)
+                                                })
+                                            }
                                     ) {
                                     // Hero Blend is edge-to-edge and full-screen from the top --
                                     // shrinking it on pause would tear it away from that fixed
