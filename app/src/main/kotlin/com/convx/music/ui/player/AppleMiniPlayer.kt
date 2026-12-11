@@ -122,6 +122,7 @@ fun AppleMiniPlayer(
     val swipeThumbnail = swipeThumbnailPref && !isListenTogetherGuest
     
     val layoutDirection = LocalLayoutDirection.current
+    val dismissThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     val coroutineScope = rememberCoroutineScope()
     
     val configuration = LocalConfiguration.current
@@ -167,7 +168,7 @@ fun AppleMiniPlayer(
                 var dragged = 0f
                 detectVerticalDragGestures(
                     onVerticalDrag = { _, amount -> dragged += amount },
-                    onDragEnd = { if (dragged >= with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }) onSwipeDown() },
+                    onDragEnd = { if (dragged >= dismissThresholdPx) onSwipeDown() },
                     onDragCancel = { dragged = 0f },
                 )
             }
