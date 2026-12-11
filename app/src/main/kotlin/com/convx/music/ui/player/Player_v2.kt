@@ -709,45 +709,17 @@ private fun PlayerV2Content(
     val controlsShown = controlsVisible || isWidePlayerLayout
 
     val glassConfig = LocalGlassEffectConfig.current
-    // The full-player Glass must sample this track's artwork, not MainActivity's
-    // app-wide backdrop (which is the Home screen). Record a dedicated artwork layer
-    // and provide it only to this player subtree.
     val glassBackdrop = rememberLayerBackdrop()
-    val glassBackgroundActive = playerBackground == PlayerBackgroundStyle.GLASS
-    val currentArtworkUrl = artworkMetadata?.thumbnailUrl?.resize(1200, 1200)
+    val glassBackgroundActive = playerBackground == PlayerBackgroundStyle.GLASS && isGlassAllowed()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (glassBackgroundActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer()
-                    .layerBackdrop(glassBackdrop)
-            ) {
-                AsyncImage(
-                    model = currentArtworkUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        if (currentArtworkUrl != null) Color.Black.copy(alpha = 0.38f)
-                        else Color.Black
-                    )
-                )
-            }
-        }
-
-        CompositionLocalProvider(
-            LocalAppBackdrop provides if (glassBackgroundActive) glassBackdrop else LocalAppBackdrop.current
-        ) {
-        Box(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .then(
                 if (glassBackgroundActive) {
                     Modifier
+                        .graphicsLayer()
+                        .layerBackdrop(glassBackdrop)
                         .graphicsLayer()
                         .liquidGlass(
                             config = glassConfig,
@@ -769,7 +741,9 @@ private fun PlayerV2Content(
                 }
             }
     ) {
-        // BLUR and GLASS both use the current track's artwork; neither may reveal Home.
+        // BLUR must use the current track's artwork, never the Home screen underneath
+        // the player. The root remains transparent otherwise, which exposed Home's
+        // custom background through the expanded player.
         if (playerBackground == PlayerBackgroundStyle.BLUR) {
             // Keep the player opaque while the track artwork is being decoded; otherwise
             // the Home screen leaks through whenever the blur cache is cold or the URL is null.
@@ -1997,7 +1971,6 @@ private fun PlayerV2Content(
             AudioDeviceMenu(onDismiss = { showAudioDeviceBottomSheet = false })
         }
         }
-        }
     }
 }
 
@@ -2441,7 +2414,6 @@ private fun Modifier.transportPressDisc(
                 radius = size.minDimension / 2f * (0.85f + 0.15f * disc),
                 alpha = disc,
             )
-        }
         }
     }
 }
