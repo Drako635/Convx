@@ -17,15 +17,19 @@ import com.convx.music.models.MediaMetadata
 import java.util.ArrayDeque
 
 fun Player.togglePlayPause() {
-    if (playbackState == Player.STATE_ENDED) {
-        seekTo(currentMediaItemIndex, 0)
-        playWhenReady = true
-        return
-    }
-    if (!playWhenReady) {
-        when (playbackState) {
-            Player.STATE_IDLE -> prepare()
-            else -> {}
+    // A stopped player can still retain playWhenReady=true. Always prepare an IDLE
+    // player before attempting to resume; otherwise the toggle can switch it off
+    // without ever preparing the queued media item.
+    when (playbackState) {
+        Player.STATE_ENDED -> {
+            seekTo(currentMediaItemIndex, 0)
+            playWhenReady = true
+            return
+        }
+        Player.STATE_IDLE -> {
+            prepare()
+            playWhenReady = true
+            return
         }
     }
     playWhenReady = !playWhenReady
