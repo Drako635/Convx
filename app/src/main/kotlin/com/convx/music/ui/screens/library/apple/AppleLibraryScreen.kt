@@ -216,7 +216,7 @@ fun AppleLibraryScreen(
     val pageInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
     val tabletLayout = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val firstItemGap = if (tabletLayout) 8.dp else {
-        maxOf(pageInsets.calculateTopPadding(), 115.dp) - pageInsets.calculateTopPadding()
+        maxOf(pageInsets.calculateTopPadding(), 136.dp) - pageInsets.calculateTopPadding()
     }
     LazyColumn(
         modifier = Modifier
