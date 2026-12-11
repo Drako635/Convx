@@ -62,11 +62,6 @@ jobs:
 
       # Publish the APK as soon as compilation succeeds. Later validation failures
       # must not discard a usable debug build.
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-universal-gms-debug
-          path: app/build/outputs/apk/universalGms/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
