@@ -1997,6 +1997,7 @@ private fun PlayerV2Content(
             AudioDeviceMenu(onDismiss = { showAudioDeviceBottomSheet = false })
         }
         }
+        }
     }
 }
 
