@@ -86,6 +86,7 @@ import com.convx.music.constants.PlayerThumbnailShadowElevationKey
 import com.convx.music.constants.EnableGoogleCastKey
 import com.convx.music.models.MediaMetadata
 import com.convx.music.ui.component.BottomSheetState
+import com.convx.music.ui.component.BlurredBackdropImage
 import com.convx.music.ui.component.DjReadout
 import com.convx.music.ui.component.LocalGlassEffectConfig
 import com.convx.music.ui.component.liquidGlass
@@ -720,6 +721,23 @@ private fun PlayerV2Content(
                 }
             }
     ) {
+        // BLUR must use the current track's artwork, never the Home screen underneath
+        // the player. The root remains transparent otherwise, which exposed Home's
+        // custom background through the expanded player.
+        if (playerBackground == PlayerBackgroundStyle.BLUR) {
+            BlurredBackdropImage(
+                model = artworkMetadata?.thumbnailUrl?.resize(1200, 1200),
+                screenBlurRadiusDp = 56f,
+                decodeSize = 180,
+                modifier = Modifier.fillMaxSize(),
+                contentDescription = null,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.42f)),
+            )
+        }
         CompositionLocalProvider(
             LocalPooledGlass provides null,
         ) {
