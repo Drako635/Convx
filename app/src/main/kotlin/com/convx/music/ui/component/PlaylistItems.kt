@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
@@ -41,6 +42,7 @@ import com.convx.music.R
 import com.convx.music.constants.GridCardArtShape
 import com.convx.music.constants.ListRowArtShape
 import com.convx.music.constants.ListThumbnailSize
+import androidx.media3.exoplayer.offline.Download
 import com.convx.music.db.entities.Song
 import com.convx.music.library.PlaylistCardData
 import com.convx.music.library.LocalPlaylistSongDataSource
@@ -103,7 +105,16 @@ fun PlaylistListItem(
             }
         }
 
-        Icon.Download(downloadState)
+        if (downloadState == Download.STATE_COMPLETED) {
+            SymbolIcon(
+                symbol = sf("checkmark.circle.fill"),
+                contentDescription = "Descargada",
+                tint = Color(0xFF30D158),
+                size = 20.dp
+            )
+        } else {
+            Icon.Download(downloadState)
+        }
     },
     trailingContent: @Composable RowScope.() -> Unit = {},
     shape: Shape = androidx.compose.ui.graphics.RectangleShape,
