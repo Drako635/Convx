@@ -228,40 +228,42 @@ fun LibrarySongsScreen(
                 LargeScreenTitle(title = stringResource(if (forceFavoritesOnly) R.string.my_favorites else R.string.songs))
             }
 
-            item(
-                key = "filter",
-                contentType = CONTENT_TYPE_HEADER,
-            ) {
-                Row {
-                    Spacer(Modifier.width(AppleTokens.Gutter))
-                    FilterChip(
-                        label = { Text(stringResource(if (forceFavoritesOnly) R.string.my_favorites else R.string.songs)) },
-                        selected = true,
-                        colors = FilterChipDefaults.filterChipColors(containerColor = AppTheme.colorScheme.surface),
-                        onClick = onDeselect,
-                        shape = RoundedCornerShape(16.dp),
-                        leadingIcon = {
-                            SymbolIcon(bounceOnEnter = true, symbol = sf("SFXmark"), contentDescription = "")
-                        },
-                    )
-                    // Local-only mode pins the filter to LOCAL in the view model, so
-                    // the chips would be inert controls promising something else.
-                    if (!localOnly && !forceLikedOnly && !forceFavoritesOnly) {
-                        ChipsRow(
-                            chips =
-                            listOf(
-                                SongFilter.LIKED to stringResource(R.string.filter_liked),
-                                SongFilter.LIBRARY to stringResource(R.string.filter_library),
-                                SongFilter.UPLOADED to stringResource(R.string.filter_uploaded),
-                                SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
-                                SongFilter.LOCAL to stringResource(R.string.filter_local),
-                            ),
-                            currentValue = filter,
-                            onValueUpdate = {
-                                storedFilter = it
+            if (!forceFavoritesOnly) {
+                item(
+                    key = "filter",
+                    contentType = CONTENT_TYPE_HEADER,
+                ) {
+                    Row {
+                        Spacer(Modifier.width(AppleTokens.Gutter))
+                        FilterChip(
+                            label = { Text(stringResource(if (forceLikedOnly) R.string.my_favorites else R.string.songs)) },
+                            selected = true,
+                            colors = FilterChipDefaults.filterChipColors(containerColor = AppTheme.colorScheme.surface),
+                            onClick = onDeselect,
+                            shape = RoundedCornerShape(16.dp),
+                            leadingIcon = {
+                                SymbolIcon(bounceOnEnter = true, symbol = sf("SFXmark"), contentDescription = "")
                             },
-                            modifier = Modifier.weight(1f),
                         )
+                        // Local-only mode pins the filter to LOCAL in the view model, so
+                        // the chips would be inert controls promising something else.
+                        if (!localOnly && !forceLikedOnly) {
+                            ChipsRow(
+                                chips =
+                                listOf(
+                                    SongFilter.LIKED to stringResource(R.string.filter_liked),
+                                    SongFilter.LIBRARY to stringResource(R.string.filter_library),
+                                    SongFilter.UPLOADED to stringResource(R.string.filter_uploaded),
+                                    SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
+                                    SongFilter.LOCAL to stringResource(R.string.filter_local),
+                                ),
+                                currentValue = filter,
+                                onValueUpdate = {
+                                    storedFilter = it
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -431,7 +433,7 @@ fun LibrarySongsScreen(
                     showInLibraryIcon = true,
                     isActive = song.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
-                    showIconOnly = libraryIconsOnly,
+                    showIconOnly = if (forceFavoritesOnly) false else libraryIconsOnly,
                     showLikedIcon = filter != SongFilter.LOCAL && !forceFavoritesOnly,
                     showDownloadIcon = filter != SongFilter.DOWNLOADED && filter != SongFilter.LOCAL,
                     shape = listItemShape(index, filteredSongs.size),
