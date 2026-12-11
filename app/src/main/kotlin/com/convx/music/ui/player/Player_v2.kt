@@ -712,14 +712,42 @@ private fun PlayerV2Content(
     val glassBackdrop = rememberLayerBackdrop()
     val glassBackgroundActive = playerBackground == PlayerBackgroundStyle.GLASS && isGlassAllowed()
 
-    Box(
+    val currentArtworkUrl = artworkMetadata?.thumbnailUrl?.resize(1200, 1200)
+
+    // Record only this track's artwork as the full-player Glass source. The previous
+    // root-level capture sampled the app backdrop underneath the sheet (Home).
+    Box(Modifier.fillMaxSize()) {
+        if (glassBackgroundActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer()
+                    .layerBackdrop(glassBackdrop)
+            ) {
+                AsyncImage(
+                    model = currentArtworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        if (currentArtworkUrl != null) Color.Black.copy(alpha = 0.38f)
+                        else Color.Black
+                    )
+                )
+            }
+        }
+
+        CompositionLocalProvider(
+            LocalAppBackdrop provides if (glassBackgroundActive) glassBackdrop else LocalAppBackdrop.current
+        ) {
+        Box(
         modifier = modifier
             .fillMaxSize()
             .then(
                 if (glassBackgroundActive) {
                     Modifier
-                        .graphicsLayer()
-                        .layerBackdrop(glassBackdrop)
                         .graphicsLayer()
                         .liquidGlass(
                             config = glassConfig,
@@ -1969,6 +1997,7 @@ private fun PlayerV2Content(
 
         if (showAudioDeviceBottomSheet) {
             AudioDeviceMenu(onDismiss = { showAudioDeviceBottomSheet = false })
+        }
         }
         }
     }
