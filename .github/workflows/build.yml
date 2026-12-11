@@ -21,6 +21,7 @@ jobs:
   build_debug:
     name: Build Universal GMS Debug
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     if: github.actor != 'dependabot[bot]' && !(github.event_name == 'workflow_dispatch' && inputs.test_release)
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +59,11 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
           ./gradlew assembleUniversalGmsDebug --no-configuration-cache --console=plain --warning-mode summary
+
+      # Publish the APK as soon as compilation succeeds. Later validation failures
+      # must not discard a usable debug build.
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Test backup archive validation and rollback
         run: ./gradlew :app:testUniversalFossDebugUnitTest --tests com.convx.music.viewmodels.BackupArchiveEntryPolicyTest --tests com.convx.music.viewmodels.AtomicFileReplacementTest --no-configuration-cache --console=plain
