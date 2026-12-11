@@ -147,12 +147,13 @@ fun darkIosColors(accent: Color = ConvxDesignTokens.Colors.AccentRed): IosColors
     quaternarySystemFill = Color(0x2E767680),
     separator = Color(0x99545458),
     opaqueSeparator = Color(0xFF38383A),
-    // Dark system backgrounds use true black.
-    systemBackground = Color(0xFF000000),
-    secondarySystemBackground = Color(0xFF1C1C1E),
-    tertiarySystemBackground = Color(0xFF2C2C2E),
-    systemGroupedBackground = Color(0xFF000000),
-    secondarySystemGroupedBackground = Color(0xFF1C1C1E),
-    tertiarySystemGroupedBackground = Color(0xFF2C2C2E),
+    // Kord's futuristic iOS dark surfaces: deep midnight instead of flat black,
+    // with cool elevated layers that keep translucent glass readable.
+    systemBackground = Color(0xFF080B14),
+    secondarySystemBackground = Color(0xFF111725),
+    tertiarySystemBackground = Color(0xFF1A2333),
+    systemGroupedBackground = Color(0xFF080B14),
+    secondarySystemGroupedBackground = Color(0xFF111725),
+    tertiarySystemGroupedBackground = Color(0xFF1A2333),
     accent = accent,
 )
