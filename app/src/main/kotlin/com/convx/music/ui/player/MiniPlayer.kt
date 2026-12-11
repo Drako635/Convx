@@ -27,6 +27,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -197,8 +198,11 @@ class ProgressState(
 fun MiniPlayer(
     positionState: MutableLongState,
     durationState: MutableLongState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSwipeDown: () -> Unit = {}
 ) {
+    val density = LocalDensity.current
+    val dismissThreshold = with(density) { 64.dp.toPx() }
     val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
     
     val progressState = remember { ProgressState(positionState, durationState) }
@@ -206,10 +210,11 @@ fun MiniPlayer(
     if (useNewMiniPlayerDesign) {
         NewMiniPlayer(
             progressState = progressState,
-            modifier = modifier
+            modifier = modifier,
+            onSwipeDown = onSwipeDown
         )
     } else {
-        Box(modifier = modifier.fillMaxWidth()) {
+        Box(modifier = modifier.fillMaxWidth().dismissOnSwipeDown(dismissThreshold, onSwipeDown)) {
             LegacyMiniPlayer(
                 progressState = progressState,
                 modifier = Modifier.align(Alignment.Center)
@@ -217,6 +222,17 @@ fun MiniPlayer(
         }
     }
 }
+
+// A deliberate downward pull closes the mini player; short vertical movements are ignored.
+private fun Modifier.dismissOnSwipeDown(thresholdPx: Float, onDismiss: () -> Unit): Modifier =
+    pointerInput(thresholdPx, onDismiss) {
+        var dragged = 0f
+        detectVerticalDragGestures(
+            onVerticalDrag = { _, amount -> dragged += amount },
+            onDragEnd = { if (dragged >= thresholdPx) onDismiss() },
+            onDragCancel = { dragged = 0f },
+        )
+    }
 
 // Sensitivity scales the release distance from 45% to 12% of the screen width.
 private fun calculateSwipeThresholdPx(screenWidthPx: Float, sensitivity: Float): Int {
@@ -227,7 +243,8 @@ private fun calculateSwipeThresholdPx(screenWidthPx: Float, sensitivity: Float):
 @Composable
 private fun NewMiniPlayer(
     progressState: ProgressState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSwipeDown: () -> Unit = {}
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     
@@ -334,6 +351,7 @@ private fun NewMiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniPlayerHeight)
+            .dismissOnSwipeDown(with(LocalDensity.current) { 64.dp.toPx() }, onSwipeDown)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp)
             .let { baseModifier ->
