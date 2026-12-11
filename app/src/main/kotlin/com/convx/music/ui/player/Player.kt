@@ -1576,12 +1576,24 @@ fun BottomSheetPlayer(
                 AppleMiniPlayer(
                     progressState = remember(positionState, durationState) {
                         ProgressState(positionState, durationState)
+                    },
+                    onSwipeDown = {
+                        state.dismiss()
+                        playerConnection.service.clearAutomix()
+                        playerConnection.player.stop()
+                        playerConnection.player.clearMediaItems()
                     }
                 )
             } else {
                 MiniPlayer(
                     positionState = positionState,
-                    durationState = durationState
+                    durationState = durationState,
+                    onSwipeDown = {
+                        state.dismiss()
+                        playerConnection.service.clearAutomix()
+                        playerConnection.player.stop()
+                        playerConnection.player.clearMediaItems()
+                    }
                 )
             }
         },
