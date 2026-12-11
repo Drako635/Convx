@@ -725,6 +725,9 @@ private fun PlayerV2Content(
         // the player. The root remains transparent otherwise, which exposed Home's
         // custom background through the expanded player.
         if (playerBackground == PlayerBackgroundStyle.BLUR) {
+            // Keep the player opaque while the track artwork is being decoded; otherwise
+            // the Home screen leaks through whenever the blur cache is cold or the URL is null.
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black))
             BlurredBackdropImage(
                 model = artworkMetadata?.thumbnailUrl?.resize(1200, 1200),
                 screenBlurRadiusDp = 56f,
@@ -2208,7 +2211,7 @@ private fun rememberSwipeCardModifier(
     return Modifier
         .graphicsLayer { carouselCard(offsetXAnimatable.value, travelPx) }
         .then(
-            if (enabled && swipeThumbnail) {
+            if (enabled) {
                 Modifier.pointerInput(Unit) {
                     val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     var rawX = 0f
