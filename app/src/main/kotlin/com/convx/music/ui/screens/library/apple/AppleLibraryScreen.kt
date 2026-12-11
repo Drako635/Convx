@@ -280,28 +280,47 @@ fun AppleLibraryScreen(
             }
         }
 
+        // This action strip is a normal LazyColumn item, so it scrolls with the
+        // local-song rows; only the app's global toolbar remains pinned.
         if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty()) {
             item(key = "local_selection_actions", contentType = "selection_actions") {
+                val allLocalIds = localSongs.map { it.song.id }.toSet()
+                val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = "${selectedLocalSongIds.size} seleccionada(s)",
-                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                        color = IosTheme.colors.label,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${selectedLocalSongIds.size} seleccionada(s)",
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                            color = IosTheme.colors.label,
+                        )
+                        Text(
+                            text = if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                            modifier = Modifier.clickable {
+                                selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds
+                            },
+                            color = IosTheme.tint,
+                            style = SfStyle(13.sp, 18.sp, FontWeight.Medium),
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "Cancelar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { selectedLocalSongIds = emptySet() }.padding(9.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedLocalSongIds = emptySet() }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             color = IosTheme.colors.secondaryLabel,
                             style = SfStyle(14.sp, 18.sp),
                         )
                         Text(
                             text = "Eliminar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFD92D20)).clickable { showDeleteLocalConfirmation = true }.padding(horizontal = 13.dp, vertical = 9.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFD92D20))
+                                .clickable { showDeleteLocalConfirmation = true }
+                                .padding(horizontal = 13.dp, vertical = 9.dp),
                             color = Color.White,
                             style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
                         )
