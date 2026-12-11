@@ -202,7 +202,7 @@ fun MiniPlayer(
     onSwipeDown: () -> Unit = {}
 ) {
     val density = LocalDensity.current
-    val dismissThreshold = with(density) { 64.dp.toPx() }
+    val dismissThreshold = with(density) { 40.dp.toPx() }
     val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
     
     val progressState = remember { ProgressState(positionState, durationState) }
@@ -351,7 +351,7 @@ private fun NewMiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniPlayerHeight)
-            .dismissOnSwipeDown(with(LocalDensity.current) { 64.dp.toPx() }, onSwipeDown)
+            .dismissOnSwipeDown(with(LocalDensity.current) { 40.dp.toPx() }, onSwipeDown)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp)
             .let { baseModifier ->
