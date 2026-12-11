@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -305,7 +306,22 @@ private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: 
         Modifier
             .fillMaxWidth()
             .clip(ContinuousRoundedRectangle(20.dp))
-            .background(IosTheme.colors.secondarySystemGroupedBackground)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        IosTheme.tint.copy(alpha = 0.13f),
+                        IosTheme.colors.secondarySystemGroupedBackground,
+                        IosTheme.colors.secondarySystemGroupedBackground.copy(alpha = 0.94f),
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(IosTheme.tint.copy(alpha = 0.42f), IosTheme.colors.separator, IosTheme.tint.copy(alpha = 0.12f))
+                ),
+                ContinuousRoundedRectangle(20.dp),
+            )
             .iosRowPress(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
