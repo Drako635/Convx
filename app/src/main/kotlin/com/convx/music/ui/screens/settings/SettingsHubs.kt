@@ -6,6 +6,7 @@
 package com.convx.music.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -336,7 +338,26 @@ fun SettingsLinkCard(
             Modifier
                 .fillMaxWidth()
                 .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-                .background(IosTheme.colors.secondarySystemGroupedBackground),
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            IosTheme.tint.copy(alpha = 0.055f),
+                            IosTheme.colors.secondarySystemGroupedBackground,
+                            IosTheme.colors.secondarySystemGroupedBackground,
+                        )
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            IosTheme.tint.copy(alpha = 0.30f),
+                            IosTheme.colors.separator.copy(alpha = 0.75f),
+                            IosTheme.tint.copy(alpha = 0.10f),
+                        )
+                    ),
+                    ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius),
+                ),
         ) {
             links.forEachIndexed { i, link ->
                 if (i > 0) HorizontalDivider(
