@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import com.convx.music.R
 import com.convx.music.constants.GridCardArtShape
@@ -40,8 +42,11 @@ import com.convx.music.constants.ListThumbnailSize
 import com.convx.music.db.entities.Song
 import com.convx.music.extensions.toMediaItem
 import com.convx.music.models.MediaMetadata
+import com.convx.music.playback.DownloadTarget
+import com.convx.music.playback.downloadSongs
 import com.convx.music.ui.ios.compat.AppTheme
 import com.convx.music.ui.ios.compat.Icon
+import com.convx.music.ui.ios.compat.IconButton
 import com.convx.music.ui.ios.compat.LocalContentColor
 import com.convx.music.ui.ios.compat.Text
 import com.convx.music.ui.theme.AppleTokens
@@ -51,6 +56,7 @@ import com.convx.music.utils.makeTimeString
 import kotlinx.coroutines.flow.first
 
 @Composable
+@OptIn(UnstableApi::class)
 fun SongListItem(
     song: Song,
     modifier: Modifier = Modifier,
@@ -71,7 +77,7 @@ fun SongListItem(
         if (showDownloadIcon) {
             // One hoisted map, no per-row Flow and no per-row collector. See
             // [LocalDownloads] for what this replaced.
-            Icon.Download(LocalDownloads.current[song.song.id]?.state)
+            // Download control is displayed at the trailing edge.
         }
     },
     isSelected: Boolean = false,
@@ -100,6 +106,9 @@ fun SongListItem(
     thumbnailStartInset: Dp = 12.dp,
 ) {
     val swipeEnabled = LocalItemPrefs.current.swipeToSong
+    val context = LocalContext.current
+    val downloads = LocalDownloads.current
+    val downloadState = downloads[song.song.id]?.state
 
     val content: @Composable () -> Unit = {
         ListItem(
@@ -138,7 +147,38 @@ fun SongListItem(
                     )
                 }
             },
-            trailingContent = trailingContent,
+            trailingContent = {
+                trailingContent()
+                if (showDownloadIcon) {
+                    if (downloadState == Download.STATE_COMPLETED) {
+                        SymbolIcon(
+                            symbol = sf("checkmark.circle.fill"),
+                            contentDescription = "Descargada",
+                            tint = androidx.compose.ui.graphics.Color(0xFF30D158),
+                            size = 22.dp
+                        )
+                    } else {
+                        IconButton(onClick = {
+                            downloadSongs(
+                                context,
+                                listOf(DownloadTarget(
+                                    id = song.song.id,
+                                    title = song.song.title,
+                                    artist = song.artists.firstOrNull()?.name,
+                                    durationSeconds = song.song.duration
+                                )),
+                                downloads
+                            )
+                        }) {
+                            SymbolIcon(
+                                symbol = sf("arrow.down.circle"),
+                                contentDescription = "Descargar",
+                                size = 22.dp
+                            )
+                        }
+                    }
+                }
+            },
             modifier = modifier,
             isSelected = isSelected,
             isActive = isActive,
