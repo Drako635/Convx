@@ -90,21 +90,16 @@ fun PlaylistListItem(
     // first-song artwork URL) instead of the playlist thumbnails / auto icon.
     thumbnailOverrideUrl: String? = null,
     flat: Boolean = false,
-    badges: @Composable RowScope.() -> Unit = {
+    badges: @Composable RowScope.() -> Unit = {},
+    trailingContent: @Composable RowScope.() -> Unit = {
         val localPlaylistSongDataSource = koinInject<LocalPlaylistSongDataSource>()
-
         val songs by produceState<List<Song>>(initialValue = emptyList(), playlist.id) {
             value = localPlaylistSongDataSource.loadSongs(playlist.id).map { it.song }
         }
-
         val allDownloads = LocalDownloads.current
-
         val downloadState by remember(songs, allDownloads) {
-            derivedStateOf {
-                displayDownloadState(songs, allDownloads) { it.id }
-            }
+            derivedStateOf { displayDownloadState(songs, allDownloads) { it.id } }
         }
-
         if (downloadState == Download.STATE_COMPLETED) {
             SymbolIcon(
                 symbol = sf("checkmark.circle.fill"),
@@ -116,7 +111,6 @@ fun PlaylistListItem(
             Icon.Download(downloadState)
         }
     },
-    trailingContent: @Composable RowScope.() -> Unit = {},
     shape: Shape = androidx.compose.ui.graphics.RectangleShape,
     showIconOnly: Boolean = false,
 ) = ListItem(
