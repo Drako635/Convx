@@ -524,6 +524,39 @@ fun OnlinePlaylistScreen(
                                         onCheckedChange = onCheckedChange
                                     )
                                 } else {
+                                    val songDownload = downloads[songItem.id]
+                                    when (songDownload?.state) {
+                                        Download.STATE_COMPLETED -> {
+                                            SymbolIcon(
+                                                symbol = sf("checkmark.circle.fill"),
+                                                contentDescription = stringResource(R.string.downloaded),
+                                                tint = Color(0xFF30D158),
+                                                size = 22.dp
+                                            )
+                                        }
+                                        Download.STATE_QUEUED, Download.STATE_DOWNLOADING,
+                                        Download.STATE_RESTARTING -> {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                        }
+                                        else -> {
+                                            IconButton(onClick = {
+                                                downloadSongs(
+                                                    context,
+                                                    listOf(DownloadTarget(songItem.id, songItem.title)),
+                                                    downloads
+                                                )
+                                            }) {
+                                                SymbolIcon(
+                                                    symbol = sf("arrow.down.circle"),
+                                                    contentDescription = stringResource(R.string.download),
+                                                    size = 22.dp
+                                                )
+                                            }
+                                        }
+                                    }
                                     IconButton(onClick = {
                                         menuState.show {
                                             YouTubeSongMenu(songItem, navController, menuState::dismiss)
