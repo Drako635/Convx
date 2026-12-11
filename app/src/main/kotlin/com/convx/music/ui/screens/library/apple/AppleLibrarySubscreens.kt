@@ -865,26 +865,13 @@ internal fun AppleSongList(
         onBack = onBack,
         state = state,
         trailing = {
-            if (localFileActions != null && selectedIds.isNotEmpty()) {
-                ToolbarCapsule {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("${selectedIds.size}", color = ToolbarGlyphColor(), style = SfStyle(15.sp, 20.sp, FontWeight.SemiBold))
-                        ToolbarButton(sf("checkmark.circle"), onClick = {
-                            selectedIds = if (selectedIds.size == songs.size) emptySet() else songs.map { it.id }.toSet()
-                        })
-                        ToolbarButton(sf("trash"), onClick = { deleteTargets = selectedSongs })
-                        ToolbarButton(sf("xmark"), onClick = { selectedIds = emptySet() })
-                    }
-                }
-            } else {
-                ToolbarCapsule {
-                    Box(Modifier.padding(horizontal = 4.dp)) {
-                        ToolbarButton(SortGlyph, menu = { dismiss ->
-                            CheckRow(stringResource(R.string.apple_sort_title), sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
-                            CheckRow(stringResource(R.string.recently_added), sortType == SongSortType.CREATE_DATE) { onSort(SongSortType.CREATE_DATE, true); dismiss() }
-                            CheckRow(stringResource(R.string.artist), sortType == SongSortType.ARTIST) { onSort(SongSortType.ARTIST, false); dismiss() }
-                        })
-                    }
+            ToolbarCapsule {
+                Box(Modifier.padding(horizontal = 4.dp)) {
+                    ToolbarButton(SortGlyph, menu = { dismiss ->
+                        CheckRow(stringResource(R.string.apple_sort_title), sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
+                        CheckRow(stringResource(R.string.recently_added), sortType == SongSortType.CREATE_DATE) { onSort(SongSortType.CREATE_DATE, true); dismiss() }
+                        CheckRow(stringResource(R.string.artist), sortType == SongSortType.ARTIST) { onSort(SongSortType.ARTIST, false); dismiss() }
+                    })
                 }
             }
         },
@@ -902,6 +889,41 @@ internal fun AppleSongList(
         if (placeholder != null) {
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
             return@AppleSubpage
+        }
+        // Selection actions belong to the scrolling list, never the fixed top bar.
+        if (localFileActions != null && selectedIds.isNotEmpty()) {
+            item(key = "local_selection_actions", contentType = "selection_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "${selectedIds.size} seleccionada(s)",
+                        color = IosTheme.colors.secondaryLabel,
+                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Cancelar",
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedIds = emptySet() }
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            color = IosTheme.colors.secondaryLabel,
+                            style = SfStyle(14.sp, 18.sp),
+                        )
+                        Text(
+                            "Eliminar",
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFD92D20))
+                                .clickable { deleteTargets = selectedSongs }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            color = Color.White,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
+                    }
+                }
+            }
         }
         // Keep play and shuffle actions together above the song list.
         item(key = "buttons", contentType = "buttons") {
