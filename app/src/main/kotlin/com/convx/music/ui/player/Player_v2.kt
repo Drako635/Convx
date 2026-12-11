@@ -856,7 +856,7 @@ private fun PlayerV2Content(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // The song / video switch replaces the grab pill whenever a video exists for the track.
                 val videoSwitchEnabled by rememberPreference(com.convx.music.constants.ShowVideoSwitchKey, true)
-                val showVideoSwitch = canWatchVideo && videoSwitchEnabled && playerState == PlayerInternalState.COVER
+                val showVideoSwitch = mediaMetadata != null && videoSwitchEnabled && playerState == PlayerInternalState.COVER
                 if (!showVideoSwitch) Box(
                     modifier = Modifier
                         .width(54.dp)
@@ -870,8 +870,12 @@ private fun PlayerV2Content(
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }
                 if (showVideoSwitch) {
                     SongVideoModeControl(watchVideo, adaptivePrimary) { selected ->
-                        if (selected && watchVideo && videoLookup is com.convx.music.playback.VideoStreamLookup.Unavailable) {
+                        if (selected) {
+                            // Explicitly request the stream when the user chooses Video.
+                            // Do not gate this on watchVideo: it is false before the first switch.
                             mediaMetadata?.id?.let(playerConnection::requestVideoStream)
+                        } else {
+                            playerConnection.clearVideoStreamRequest()
                         }
                         selectVideo(selected)
                     }
