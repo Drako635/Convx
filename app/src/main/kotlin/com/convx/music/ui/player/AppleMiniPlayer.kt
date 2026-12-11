@@ -20,6 +20,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -79,7 +80,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun AppleMiniPlayer(
     progressState: ProgressState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSwipeDown: () -> Unit = {}
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     
@@ -161,6 +163,14 @@ fun AppleMiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniPlayerHeight)
+            .pointerInput(onSwipeDown) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, amount -> dragged += amount },
+                    onDragEnd = { if (dragged >= with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }) onSwipeDown() },
+                    onDragCancel = { dragged = 0f },
+                )
+            }
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 12.dp)
             .let { baseModifier ->
