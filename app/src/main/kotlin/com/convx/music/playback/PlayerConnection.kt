@@ -106,7 +106,8 @@ class PlayerConnection(
         playbackState = MutableStateFlow(initialPlayer?.playbackState ?: Player.STATE_IDLE)
         playWhenReady = MutableStateFlow(initialPlayer?.playWhenReady ?: false)
         isPlaying = combine(playbackState, playWhenReady) { state, ready ->
-            ready && state != STATE_ENDED
+            // BUFFERING/IDLE with playWhenReady=true is not audible playback.
+            ready && state == Player.STATE_READY
         }.stateIn(
             scope,
             SharingStarted.Lazily,
