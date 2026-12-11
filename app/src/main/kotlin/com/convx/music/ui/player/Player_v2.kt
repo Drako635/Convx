@@ -2003,6 +2003,8 @@ private fun PlayerV2Content(
     }
 }
 
+}
+
 /**
  * Seek bar, playback times, and quality control for Player V2.
  *
