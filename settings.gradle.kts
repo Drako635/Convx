@@ -17,8 +17,6 @@ pluginManagement {
                 "org.jetbrains.kotlin.plugin.compose" ->
                     useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:$version")
 
-                "org.jetbrains.compose" ->
-                    useModule("org.jetbrains.compose:compose-gradle-plugin:$version")
             }
         }
     }
