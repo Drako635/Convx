@@ -247,22 +247,9 @@ object SettingsHubs {
         ),
     )
 
-    val help = SettingsHub(
-        "help", "Help & About", R.drawable.info, { systemGray },
-        listOf(
-            SettingsLinkGroup(
-                null,
-                listOf(
-                    SettingsLink("Crash report", R.drawable.bug_report, { systemRed }, route("settings/help/crash_logs"), "View or share the latest crash"),
-                    SettingsLink("Playback logs", R.drawable.bug_report, { systemOrange }, route("settings/content/advanced"), "Troubleshoot playback", "logs client probe"),
-                    SettingsLink("Changelog", R.drawable.network_update, { systemBlue }, route("settings/changelog"), "What's new"),
-                    SettingsLink("About", R.drawable.info, { systemGray }, route("settings/about"), "Version, licenses and project"),
-                ),
-            ),
-        ),
-    )
 
-    val all = listOf(player, playback, appearance, library, accounts, privacy, help)
+
+    val all = listOf(player, playback, appearance, library, accounts, privacy)
 
     fun byId(id: String?) = all.firstOrNull { it.id == id }
 }
