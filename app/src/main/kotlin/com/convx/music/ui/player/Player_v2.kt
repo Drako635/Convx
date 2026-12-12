@@ -1932,16 +1932,27 @@ private fun PlayerV2Content(
                         artworkUrl = artworkMetadata?.thumbnailUrl,
                         onMore = { showAudioDeviceBottomSheet = true },
                     )
-                    if (audioOutput != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             IconButton(
                                 onClick = { showRoutePopover = true },
                                 modifier = Modifier.background(Color.Transparent, RoundedCornerShape(12.dp))
                             ) {
-                                SymbolIcon(symbol = sf(audioDeviceIcons.symbol(audioOutput?.name, audioOutput?.type)), bounceOnEnter = true, bounceOnChange = true, bounceOnTouch = true, contentDescription = "Audio Device", size = 22.dp, tint = bottomTint)
+                                SymbolIcon(
+                                    symbol = sf(audioOutput?.let { audioDeviceIcons.symbol(it.name, it.type) } ?: "speaker.wave.2.fill"),
+                                    bounceOnEnter = true,
+                                    bounceOnChange = true,
+                                    bounceOnTouch = true,
+                                    contentDescription = "Audio Device",
+                                    size = 22.dp,
+                                    tint = bottomTint,
+                                )
                             }
                             Text(
-                                text = audioDeviceNames.displayName(audioOutput?.name),
+                                text = audioOutput?.let { audioDeviceNames.displayName(it.name) } ?: "Audio",
                                 style = AppTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
                                 color = bottomTint,
                                 maxLines = 1,
@@ -1950,24 +1961,18 @@ private fun PlayerV2Content(
                                 modifier = Modifier.widthIn(max = 110.dp)
                             )
                         }
-                    } else if (BuildConfig.CAST_AVAILABLE && enableGoogleCast) {
-                        CastButton(
-                            modifier = Modifier.size(48.dp),
-                            tintColor = bottomTint,
-                        )
-                    } else {
-                        IconButton(
-                            onClick = { showRoutePopover = true },
-                            modifier = Modifier.background(Color.Transparent, RoundedCornerShape(12.dp))
-                        ) {
-                            PlayerGlyph(
-                                slot = PlayerIconSlot.V2_VOLUME_DOWN,
-                                fallbackSymbol = sf("airplayaudio"),
-                                tint = bottomTint,
-                                modifier = Modifier.size(22.dp),
-                                size = 20.dp,
-                                contentDescription = "Speaker",
-                            )
+                        if (BuildConfig.CAST_AVAILABLE && enableGoogleCast) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CastButton(
+                                    modifier = Modifier.size(44.dp),
+                                    tintColor = bottomTint,
+                                )
+                                Text(
+                                    text = "Cast",
+                                    style = AppTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                                    color = bottomTint,
+                                )
+                            }
                         }
                     }
                 }
