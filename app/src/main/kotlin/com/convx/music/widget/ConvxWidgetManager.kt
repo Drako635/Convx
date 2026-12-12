@@ -205,6 +205,8 @@ class ConvxWidgetManager(
             isPlaying = isPlaying,
             duration = duration,
             currentPosition = currentPosition,
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode,
         )
     }
 
@@ -683,10 +685,31 @@ class ConvxWidgetManager(
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
+        // Album-art backdrop: downsample then stretch to create a soft, blurred
+        // colour field behind the translucent glass (works in RemoteViews on API 26+).
+        albumArt?.let { artwork ->
+            runCatching {
+                val tiny = Bitmap.createScaledBitmap(artwork, 24, 24, true)
+                val backdrop = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = 112
+                }
+                canvas.save()
+                val clip = android.graphics.Path().apply {
+                    addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), card.cornerPx, card.cornerPx, android.graphics.Path.Direction.CW)
+                }
+                canvas.clipPath(clip)
+                canvas.drawBitmap(tiny, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), backdrop)
+                canvas.drawColor(Color.argb(118, 8, 10, 16))
+                canvas.restore()
+                if (tiny !== artwork) tiny.recycle()
+            }
+        }
+
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, width * 0.35f, height.toFloat(),
-                top, bottom, Shader.TileMode.CLAMP,
+                ColorUtils.setAlphaComponent(top, 92),
+                ColorUtils.setAlphaComponent(bottom, 118), Shader.TileMode.CLAMP,
             )
         }
         drawContinuousRoundedRect(canvas, width.toFloat(), height.toFloat(), card.cornerPx, fill)
@@ -771,6 +794,8 @@ class ConvxWidgetManager(
         isPlaying: Boolean,
         duration: Long,
         currentPosition: Long,
+        shuffleEnabled: Boolean = false,
+        repeatMode: Int = androidx.media3.common.Player.REPEAT_MODE_OFF,
     ): RemoteViews {
         val layout = when (form) {
             NowPlayingForm.ROW -> R.layout.widget_now_playing_row
@@ -844,9 +869,23 @@ class ConvxWidgetManager(
             NowPlayingForm.SQUARE -> R.id.widget_np_sq_output
             NowPlayingForm.WIDE -> R.id.widget_np_wide_output
         }
-        glyphId?.let { views.setImageViewBitmap(it, SfWidgetIcons.render(SfWidgetIcons.AirPlay, px(72f), ink)) }
-        outputId?.let { views.setImageViewBitmap(it, SfWidgetIcons.render(outputIcon(), px(80f), ink)) }
+        glyphId?.let { views.setImageViewBitmap(it, createChevronDownBitmap(px(18f), ink)) }
+        outputId?.let { views.setImageViewBitmap(it, SfWidgetIcons.render(outputIcon(), px(44f), ink)) }
         sizeGlyphs(views, card, listOfNotNull(glyphId, outputId))
+
+        if (form == NowPlayingForm.WIDE) {
+            views.setImageViewBitmap(R.id.widget_np_wide_shuffle, SfWidgetIcons.render(SfWidgetIcons.AirPlay, px(28f), ink))
+            views.setImageViewBitmap(R.id.widget_np_wide_prev, SfWidgetIcons.render(SfWidgetIcons.Previous, px(36f), ink))
+            views.setImageViewBitmap(R.id.widget_np_wide_next, SfWidgetIcons.render(SfWidgetIcons.Next, px(36f), ink))
+            views.setImageViewBitmap(R.id.widget_np_wide_repeat, SfWidgetIcons.render(SfWidgetIcons.AirPlay, px(28f), ink))
+            tint(views, R.id.widget_np_wide_shuffle, if (shuffleEnabled) Color.WHITE else ink)
+            tint(views, R.id.widget_np_wide_repeat, ink)
+            views.setOnClickPendingIntent(R.id.widget_np_wide_shuffle, getShuffleIntent())
+            views.setOnClickPendingIntent(R.id.widget_np_wide_repeat, getRepeatIntent())
+            views.setOnClickPendingIntent(R.id.widget_np_wide_prev, getPreviousIntent())
+            views.setOnClickPendingIntent(R.id.widget_np_wide_next, getNextIntent())
+            views.setOnClickPendingIntent(R.id.widget_np_wide_output_chip, getOpenAppIntent())
+        }
 
         // Only the wide form has room for a progress bar.
         val progressFillId = when (form) {
@@ -901,6 +940,26 @@ class ConvxWidgetManager(
 
         views.setOnClickPendingIntent(bgId, getOpenAppIntent())
         return views
+    }
+
+    /** Small down-chevron bitmap for the output-device capsule. */
+    private fun createChevronDownBitmap(size: Int, color: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = size * 0.11f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(size * 0.20f, size * 0.36f)
+            lineTo(size * 0.50f, size * 0.66f)
+            lineTo(size * 0.80f, size * 0.36f)
+        }
+        canvas.drawPath(path, paint)
+        return bitmap
     }
 
     /** Airpods for Bluetooth, headphones for a wire, the speaker otherwise: where the sound is going. */
