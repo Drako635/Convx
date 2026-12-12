@@ -186,27 +186,15 @@ fun FrostedTopBar(
                         alpha = titleAlphaProvider?.invoke() ?: titleAlpha
                     },
             )
-            // On a pushed page the back affordance is always visible, since
-            // there is no large in-list header to fall back on.
-            if (onBack != null) {
-                GlassCircleButton(
-                    onClick = onBack,
-                    onLongClick = onBackLongClick,
-                    modifier = Modifier.align(Alignment.CenterStart)
-                        .padding(start = if (sideInset > 0.dp) sideInset + 16.dp else 8.dp),
-                    size = 36.dp,
+            // Back navigation remains available through system gestures/buttons;
+            // no in-app back arrow is rendered anywhere in the shared top bar.
+            androidx.compose.runtime.CompositionLocalProvider(com.convx.music.ui.ios.compat.LocalContentColor provides resolvedIconColor) {
+                Box(
+                    modifier = Modifier
+                        .align(if (largeTitle) Alignment.TopStart else Alignment.CenterStart)
+                        .padding(start = leadingInset),
                 ) {
-                    SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back")
-                }
-            } else {
-                androidx.compose.runtime.CompositionLocalProvider(com.convx.music.ui.ios.compat.LocalContentColor provides resolvedIconColor) {
-                    Box(
-                        modifier = Modifier
-                            .align(if (largeTitle) Alignment.TopStart else Alignment.CenterStart)
-                            .padding(start = leadingInset),
-                    ) {
-                        leading()
-                    }
+                    leading()
                 }
             }
             androidx.compose.runtime.CompositionLocalProvider(com.convx.music.ui.ios.compat.LocalContentColor provides resolvedIconColor) {
