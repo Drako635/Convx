@@ -251,7 +251,7 @@ inline fun ListItem(
     // Skip the background draw for inactive, unselected rows.
     val hasHighlight = highlight != Color.Transparent
     ArtworkSourceHost(modifier) { sourceModifier ->
-    Column(sourceModifier) {
+    Column(sourceModifier.listEdgeBlur()) {
         if (flat && leadingDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = AppleTokens.Gutter).then(secondaryChrome),
