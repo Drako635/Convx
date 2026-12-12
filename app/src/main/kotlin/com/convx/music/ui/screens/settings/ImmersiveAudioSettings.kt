@@ -2,6 +2,7 @@ package com.convx.music.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,7 +65,7 @@ fun ImmersiveAudioSettings(navController: NavController) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    androidx.compose.foundation.Box(
+                    Box(
                         modifier = Modifier
                             .size(150.dp)
                             .clip(CircleShape)
