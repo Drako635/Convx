@@ -746,7 +746,7 @@ class ConvxWidgetManager(
     /** Layout variants selected from the widget's available size. */
     private enum class NowPlayingForm(val minWidthDp: Float, val minHeightDp: Float) {
         ROW(180f, 40f),
-        SQUARE(110f, 150f),
+        SQUARE(110f, 110f),
         WIDE(250f, 168f),
     }
 
