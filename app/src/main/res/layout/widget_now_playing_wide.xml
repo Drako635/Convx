@@ -127,6 +127,33 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
+                android:layout_marginTop="4dp">
+
+                <TextView
+                    android:id="@+id/widget_np_wide_elapsed"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="0:00"
+                    android:textSize="11sp"
+                    android:textColor="@color/widget_on_card"
+                    android:alpha="0.78" />
+
+                <TextView
+                    android:id="@+id/widget_np_wide_remaining"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="-0:00"
+                    android:textSize="11sp"
+                    android:textColor="@color/widget_on_card"
+                    android:alpha="0.78" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:layout_marginTop="8dp">
 
                 <ImageView
