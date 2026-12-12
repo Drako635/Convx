@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.convx.music.LocalPlayerAwareWindowInsets
 import com.convx.music.ui.ios.compat.AppTheme
+import com.convx.music.ui.component.LocalListEdgeBlurEnabled
 import com.convx.music.ui.ios.compat.Text
 
 /**
@@ -81,13 +82,11 @@ fun ScreenChromeBox(
                 // than transparency at the top of the page.
                 .background(pageColor)
                 .then(chrome.screenModifier()),
-            content = content,
-        )
-
-        TopFadeBlur(
-            hazeState = chrome.hazeState,
-            pageColor = pageColor,
-            modifier = Modifier.align(Alignment.TopCenter),
+            content = {
+                CompositionLocalProvider(LocalListEdgeBlurEnabled provides true) {
+                    content()
+                }
+            },
         )
 
         FrostedTopBar(
