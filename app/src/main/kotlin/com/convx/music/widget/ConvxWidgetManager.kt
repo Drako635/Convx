@@ -142,6 +142,8 @@ class ConvxWidgetManager(
                         isPlaying,
                         duration,
                         currentPosition,
+                        shuffleEnabled,
+                        repeatMode,
                     ),
                 )
             }
@@ -758,11 +760,14 @@ class ConvxWidgetManager(
         isPlaying: Boolean,
         duration: Long,
         currentPosition: Long,
+        shuffleEnabled: Boolean,
+        repeatMode: Int,
     ): RemoteViews {
         val card = cardSizeFor(options)
         val build = { form: NowPlayingForm ->
             buildNowPlayingForm(
                 form, card, config, title, artist, albumArt, isPlaying, duration, currentPosition,
+                shuffleEnabled, repeatMode,
             )
         }
 
@@ -888,6 +893,17 @@ class ConvxWidgetManager(
             views.setOnClickPendingIntent(R.id.widget_np_wide_prev, getPreviousIntent())
             views.setOnClickPendingIntent(R.id.widget_np_wide_next, getNextIntent())
             views.setOnClickPendingIntent(R.id.widget_np_wide_output_chip, getOpenAppIntent())
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            val outputTypes = audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+            val bluetoothActive = android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP in outputTypes ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && 26 in outputTypes)
+            val wiredActive = outputTypes.any { it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || it == android.media.AudioDeviceInfo.TYPE_USB_HEADSET }
+            val selectedRoute = when { bluetoothActive -> R.id.widget_np_route_bluetooth; wiredActive -> R.id.widget_np_route_wired; else -> R.id.widget_np_route_speaker }
+            listOf(R.id.widget_np_route_wired, R.id.widget_np_route_bluetooth, R.id.widget_np_route_speaker).forEach { routeId ->
+                views.setInt(routeId, "setBackgroundResource", if (routeId == selectedRoute) R.drawable.widget_pill_scrim_light else android.R.color.transparent)
+                views.setOnClickPendingIntent(routeId, getOpenAppIntent())
+            }
         }
 
         // Only the wide form has room for a progress bar.
