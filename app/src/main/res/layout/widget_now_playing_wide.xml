@@ -205,5 +205,20 @@
                     android:contentDescription="Repeat" />
             </LinearLayout>
         </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_np_wide_routes"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:background="@drawable/widget_pill_scrim_light">
+            <TextView android:id="@+id/widget_np_route_wired" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="♬  Auriculares" android:textColor="@color/widget_on_card" android:textSize="13sp" android:maxLines="1" />
+            <View android:layout_width="1dp" android:layout_height="24dp" android:background="#66FFFFFF" />
+            <TextView android:id="@+id/widget_np_route_bluetooth" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="ᛒ  Bluetooth" android:textColor="@color/widget_on_card" android:textSize="13sp" android:maxLines="1" />
+            <View android:layout_width="1dp" android:layout_height="24dp" android:background="#66FFFFFF" />
+            <TextView android:id="@+id/widget_np_route_speaker" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="◖))  Altavoz" android:textColor="@color/widget_on_card" android:textSize="13sp" android:maxLines="1" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>
