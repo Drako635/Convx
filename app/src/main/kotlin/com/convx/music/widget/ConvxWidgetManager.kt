@@ -918,20 +918,17 @@ class ConvxWidgetManager(
             views.setOnClickPendingIntent(R.id.widget_np_row_prev, getPreviousIntent())
             views.setImageViewBitmap(R.id.widget_np_row_next, SfWidgetIcons.render(SfWidgetIcons.Next, px(48f), ink))
             views.setImageViewBitmap(R.id.widget_np_row_prev, SfWidgetIcons.render(SfWidgetIcons.Previous, px(48f), ink))
+        } else if (form == NowPlayingForm.WIDE) {
+            views.setOnClickPendingIntent(R.id.widget_np_wide_pill, getPlayPauseIntent())
+            tint(views, iconId, ink)
         } else {
-            val pillId =
-                if (form == NowPlayingForm.WIDE) R.id.widget_np_wide_pill
-                else R.id.widget_np_sq_pill
-            val pillTextId =
-                if (form == NowPlayingForm.WIDE) R.id.widget_np_wide_pill_text
-                else R.id.widget_np_sq_pill_text
+            val pillId = R.id.widget_np_sq_pill
+            val pillTextId = R.id.widget_np_sq_pill_text
             views.setTextViewText(
                 pillTextId,
                 context.getString(if (isPlaying) R.string.widget_pause else R.string.widget_play),
             )
             views.setTextColor(pillTextId, ink)
-            // A white scrim vanishes on a light card and a black one vanishes on a
-            // dark card, so the pill follows whichever ink the card called for.
             views.setInt(
                 pillId,
                 "setBackgroundResource",
