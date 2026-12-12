@@ -899,11 +899,14 @@ class ConvxWidgetManager(
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && 26 in outputTypes)
             val wiredActive = outputTypes.any { it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                 it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || it == android.media.AudioDeviceInfo.TYPE_USB_HEADSET }
-            val selectedRoute = when { bluetoothActive -> R.id.widget_np_route_bluetooth; wiredActive -> R.id.widget_np_route_wired; else -> R.id.widget_np_route_speaker }
-            listOf(R.id.widget_np_route_wired, R.id.widget_np_route_bluetooth, R.id.widget_np_route_speaker).forEach { routeId ->
-                views.setInt(routeId, "setBackgroundResource", if (routeId == selectedRoute) R.drawable.widget_pill_scrim_light else android.R.color.transparent)
-                views.setOnClickPendingIntent(routeId, getOpenAppIntent())
+            val outputLabel = when {
+                bluetoothActive -> "Bluetooth"
+                wiredActive -> "Auriculares"
+                else -> "Altavoz"
             }
+            views.setTextViewText(R.id.widget_np_wide_output_label, outputLabel)
+            views.setTextColor(R.id.widget_np_wide_output_label, ink)
+            views.setOnClickPendingIntent(R.id.widget_np_wide_output_chip, getOpenAppIntent())
         }
 
         // Only the wide form has room for a progress bar.
