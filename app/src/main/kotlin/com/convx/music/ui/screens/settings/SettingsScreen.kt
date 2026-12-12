@@ -202,7 +202,29 @@ private fun rememberSearchEntries(): List<SearchEntry> {
                 hub.groups.flatMap { g -> g.links.map { SearchEntry(it, hub.title) } }
         }
         val treeTitles = fromTree.map { it.link.title.lowercase() }.toSet()
-        fromTree + settings.filter { it.title.lowercase() !in treeTitles }.map { s ->
+        val hiddenRoutes = setOf(
+            "settings/appearance/appicon",
+            "settings/appearance/presets",
+            "settings/player/advanced",
+            "settings/player/jio",
+            "ai_dj_set",
+            "settings/content",
+            "settings/content/advanced",
+            "settings/content/romanization",
+            "settings/ai",
+            "settings/scan_music",
+            "settings/player/local_folders",
+            "settings/network_storage",
+            "settings/modules",
+            "settings/network",
+            "settings/privacy",
+            "settings/storage",
+            "settings/backup_restore",
+            "history",
+        )
+        fromTree + settings.filter {
+            it.title.lowercase() !in treeTitles && it.route !in hiddenRoutes
+        }.map { s ->
             SearchEntry(
                 SettingsLink(
                     s.title,
