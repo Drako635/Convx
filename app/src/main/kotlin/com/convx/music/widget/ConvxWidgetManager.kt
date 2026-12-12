@@ -866,7 +866,7 @@ class ConvxWidgetManager(
         val glyphId = when (form) {
             NowPlayingForm.ROW -> null
             NowPlayingForm.SQUARE -> R.id.widget_np_sq_glyph
-            NowPlayingForm.WIDE -> R.id.widget_np_wide_glyph
+            NowPlayingForm.WIDE -> null
         }
         val outputId = when (form) {
             NowPlayingForm.ROW -> null
@@ -892,7 +892,6 @@ class ConvxWidgetManager(
             views.setOnClickPendingIntent(R.id.widget_np_wide_repeat, getRepeatIntent())
             views.setOnClickPendingIntent(R.id.widget_np_wide_prev, getPreviousIntent())
             views.setOnClickPendingIntent(R.id.widget_np_wide_next, getNextIntent())
-            views.setOnClickPendingIntent(R.id.widget_np_wide_output_chip, getOpenAppIntent())
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
             val outputTypes = audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
             val bluetoothActive = android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP in outputTypes ||
@@ -906,7 +905,6 @@ class ConvxWidgetManager(
             }
             views.setTextViewText(R.id.widget_np_wide_output_label, outputLabel)
             views.setTextColor(R.id.widget_np_wide_output_label, ink)
-            views.setOnClickPendingIntent(R.id.widget_np_wide_output_chip, getOpenAppIntent())
         }
 
         // Only the wide form has room for a progress bar.
