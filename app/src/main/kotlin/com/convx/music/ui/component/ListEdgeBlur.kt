@@ -32,26 +32,4 @@ val LocalListEdgeBlurEnabled = staticCompositionLocalOf { false }
  * headers and the player are never sampled or blurred.
  */
 @Composable
-fun Modifier.listEdgeBlur(): Modifier {
-    if (!LocalListEdgeBlurEnabled.current) return this
-
-    val density = LocalDensity.current
-    val thresholdPx = with(density) { 116.dp.toPx() }
-    val rampPx = with(density) { 76.dp.toPx() }
-    var topInRoot by remember { mutableFloatStateOf(Float.NaN) }
-    val blurRadius by remember {
-        derivedStateOf {
-            if (topInRoot.isNaN()) 0f
-            else (((thresholdPx - topInRoot) / rampPx).coerceIn(0f, 1f) * 10f)
-        }
-    }
-
-    return this
-        .onGloballyPositioned { coordinates ->
-            topInRoot = coordinates.positionInRoot().y
-        }
-        .blur(
-            radius = blurRadius.dp,
-            edgeTreatment = BlurredEdgeTreatment.Rectangle,
-        )
-}
+fun Modifier.listEdgeBlur(): Modifier = this
