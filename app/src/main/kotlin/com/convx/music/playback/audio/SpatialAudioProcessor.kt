@@ -30,16 +30,25 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var enabled: Boolean = false
 
-    /** How much wider the stereo image gets. 1.0 = untouched. */
-    private val widthGain = 1.25f
+    /** Live controls; 1.0 width is untouched stereo. */
+    @Volatile private var widthGain = 1.25f
+    @Volatile private var crossfeedGain = 0.2f
 
-    /** Makeup attenuation after widening, so the wider side energy doesn't clip. */
-    // Bound the sum of the widening and crossfeed coefficients to unity.
-    // Even full-scale anti-phase stereo must not hit the hard PCM clamp.
+    /** Makeup attenuation keeps the widened signal below full scale. */
     private val outputGain get() = 1f / (widthGain + crossfeedGain)
 
-    /** How much of the delayed, low-passed opposite channel gets mixed back in. */
-    private val crossfeedGain = 0.2f
+    /** Configure the real-time spatial processor from the Immersive Audio controls. */
+    fun configure(intensity: Float, mode: String) {
+        val amount = intensity.coerceIn(0f, 1f)
+        val (width, crossfeed) = when (mode.lowercase()) {
+            "cinema" -> 1.50f to 0.24f
+            "music" -> 1.32f to 0.18f
+            "studio" -> 1.16f to 0.10f
+            else -> 1.42f to 0.20f
+        }
+        widthGain = 1f + (width - 1f) * amount
+        crossfeedGain = crossfeed * amount
+    }
 
     /** One-pole lowpass factor applied to the cross-fed signal — dulls it, like a far ear would. */
     private var lowpassCoeff = 0f
