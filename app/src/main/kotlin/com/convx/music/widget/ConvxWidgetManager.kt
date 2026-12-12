@@ -906,6 +906,14 @@ class ConvxWidgetManager(
             views.setInt(fillId, "setImageLevel", level)
             tint(views, fillId, ink)
             tint(views, R.id.widget_np_wide_progress_track, ink)
+            views.setTextViewText(R.id.widget_np_wide_elapsed, formatWidgetTime(currentPosition))
+            val remaining = (duration - currentPosition).coerceAtLeast(0)
+            views.setTextViewText(
+                R.id.widget_np_wide_remaining,
+                if (duration > 0) "-${formatWidgetTime(remaining)}" else "--:--",
+            )
+            views.setTextColor(R.id.widget_np_wide_elapsed, ink)
+            views.setTextColor(R.id.widget_np_wide_remaining, ink)
         }
 
         if (form == NowPlayingForm.ROW) {
@@ -940,6 +948,11 @@ class ConvxWidgetManager(
 
         views.setOnClickPendingIntent(bgId, getOpenAppIntent())
         return views
+    }
+
+    private fun formatWidgetTime(milliseconds: Long): String {
+        val seconds = (milliseconds.coerceAtLeast(0L) / 1000L).toInt()
+        return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
     }
 
     /** Small down-chevron bitmap for the output-device capsule. */
