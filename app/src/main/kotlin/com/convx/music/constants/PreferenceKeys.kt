@@ -198,6 +198,10 @@ val BitPerfectKey = booleanPreferencesKey("bitPerfect")
  *  chain ([com.convx.music.playback.audio.SpatialAudioProcessor]). Bypassed while
  *  Bit Perfect is on — it rewrites every sample, same as the EQ. */
 val SpatialAudioKey = booleanPreferencesKey("spatialAudio")
+/** Immersive Audio processing strength, clamped to 0..1. */
+val SpatialAudioIntensityKey = floatPreferencesKey("spatialAudioIntensity")
+/** Immersive Audio voicing preset: immersive, cinema, music, or studio. */
+val SpatialAudioModeKey = stringPreferencesKey("spatialAudioMode")
 
 /** Center-channel reduction for a stereo karaoke mix. */
 val VocalSuppressionKey = floatPreferencesKey("vocalSuppression")
