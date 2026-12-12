@@ -480,13 +480,23 @@ private fun AppleSearchHeader(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(
-            text = stringResource(R.string.search),
-            style = com.convx.music.ui.screens.library.apple.SfStyle(34.sp, 41.sp, FontWeight.Bold, 0.4.sp),
-            color = com.convx.music.ui.ios.foundation.IosTheme.colors.label,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).height(41.dp),
-        )
+        Box(
+            modifier = Modifier.weight(1f).height(48.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = stringResource(R.string.search),
+                style = com.convx.music.ui.screens.library.apple.SfStyle(30.sp, 36.sp, FontWeight.Bold, 0.2.sp),
+                color = com.convx.music.ui.ios.foundation.IosTheme.colors.label,
+                maxLines = 1,
+                modifier = Modifier
+                    .iosGlass(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                        spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+            )
+        }
         Box(
             Modifier.size(44.dp).clip(CircleShape)
                 .iosRowPress(onClick = onAccountClick)
