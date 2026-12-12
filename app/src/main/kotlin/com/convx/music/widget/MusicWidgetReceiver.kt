@@ -82,7 +82,7 @@ open class MusicWidgetReceiver : AppWidgetProvider() {
         super.onReceive(context, intent)
 
         when (intent.action) {
-            ACTION_PLAY_PAUSE, ACTION_LIKE, ACTION_NEXT, ACTION_PREVIOUS -> {
+            ACTION_PLAY_PAUSE, ACTION_LIKE, ACTION_NEXT, ACTION_PREVIOUS, ACTION_SHUFFLE, ACTION_REPEAT -> {
                 // User interactions from widget buttons can start the service.
                 // Use startForegroundService so the system grants FGS privilege
                 // on Android 12+ (API 31+) where background FGS starts are banned.
@@ -104,6 +104,8 @@ open class MusicWidgetReceiver : AppWidgetProvider() {
         const val ACTION_LIKE = "com.convx.music.widget.LIKE"
         const val ACTION_NEXT = "com.convx.music.widget.NEXT"
         const val ACTION_PREVIOUS = "com.convx.music.widget.PREVIOUS"
+        const val ACTION_SHUFFLE = "com.convx.music.widget.SHUFFLE"
+        const val ACTION_REPEAT = "com.convx.music.widget.REPEAT"
         const val ACTION_UPDATE_WIDGET = "com.convx.music.widget.UPDATE_WIDGET"
     }
 }
