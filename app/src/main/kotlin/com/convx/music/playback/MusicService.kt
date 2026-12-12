@@ -415,6 +415,7 @@ class MusicService :
     private var cachedBitPerfect = false
     private var cachedOffloadEnabled = false
     private var cachedSpatialAudio = false
+    @Volatile private var cachedEqualizerEnabled = false
     private var cachedSpatialAudioIntensity = 0.65f
     private var cachedSpatialAudioMode = "immersive"
     private var cachedVocalSuppression = 0f
@@ -767,11 +768,13 @@ class MusicService :
 
         scope.launch {
             eqProfileRepository.activeProfile.collect { profile ->
+                cachedEqualizerEnabled = profile != null
                 if (profile != null) {
                     equalizerService.applyProfile(profile)
                 } else {
                     equalizerService.disable()
                 }
+                updateAudioOffload()
             }
         }
 
@@ -939,6 +942,7 @@ class MusicService :
                 // left alone and restores when Bit Perfect goes back off.
                 audioEffects.applySpatialAudio()
                 audioEffects.applyVocalSuppression()
+                updateAudioOffload()
 
                 if (bitPerfect) {
                     player.skipSilenceEnabled = false
@@ -964,6 +968,7 @@ class MusicService :
                 cachedSpatialAudioIntensity = intensity.coerceIn(0f, 1f)
                 cachedSpatialAudioMode = mode
                 audioEffects.applySpatialAudio()
+                updateAudioOffload()
             }
 
         dataStore.data
@@ -972,6 +977,7 @@ class MusicService :
             .collectLatest(scope) { amount ->
                 cachedVocalSuppression = amount.coerceIn(0f, 1f)
                 audioEffects.applyVocalSuppression()
+                updateAudioOffload()
             }
 
         combine(
@@ -993,8 +999,7 @@ class MusicService :
             .distinctUntilChanged()
             .collectLatest(scope) { useOffload ->
                 cachedOffloadEnabled = useOffload
-                player.setOffloadEnabled(useOffload)
-                sparePlayer?.setOffloadEnabled(useOffload)
+                updateAudioOffload()
             }
     }
 
@@ -1487,7 +1492,7 @@ class MusicService :
         }
         djEngine.registerPlayer(player, bpmAnalyzer, djFilter, djTail, djDelay, djAmbience)
 
-        player.setOffloadEnabled(cachedOffloadEnabled && !analysisOnly)
+        player.setOffloadEnabled(canUseAudioOffload(analysisOnly))
         player.skipSilenceEnabled = cachedSkipSilence && !cachedBitPerfect && !roomPlaybackBridge.jamActive.value
         if (!analysisOnly) player.addAnalyticsListener(crashSafe(PlaybackStatsListener(false, this@MusicService)))
 
@@ -2634,6 +2639,23 @@ class MusicService :
 
     private val audioEffects = AudioEffectsChain()
 
+    /** PCM effects require decoded audio; platform offload bypasses the processor chain. */
+    private fun hasActiveRealtimeAudioEffects(): Boolean =
+        !cachedBitPerfect && (
+            cachedEqualizerEnabled ||
+                cachedSpatialAudio ||
+                cachedVocalSuppression > 0f
+            )
+
+    private fun canUseAudioOffload(analysisOnly: Boolean = false): Boolean =
+        !analysisOnly && cachedOffloadEnabled && !hasActiveRealtimeAudioEffects()
+
+    private fun updateAudioOffload() {
+        val enabled = canUseAudioOffload()
+        if (::player.isInitialized) player.setOffloadEnabled(enabled)
+        sparePlayer?.setOffloadEnabled(enabled)
+    }
+
     private var previousMediaItemIndex = C.INDEX_UNSET
 
     // Player callbacks use this snapshot instead of blocking Main on DataStore reads.
@@ -3057,7 +3079,7 @@ class MusicService :
 
         // Offloaded AudioTrack may ignore or reject non-default speed and pitch.
         val defaultParameters = playbackParameters.speed == 1f && playbackParameters.pitch == 1f
-        player.setOffloadEnabled(cachedOffloadEnabled && defaultParameters)
+        player.setOffloadEnabled(cachedOffloadEnabled && defaultParameters && !hasActiveRealtimeAudioEffects())
 
         if (playbackParameters.speed != lastPlaybackSpeed) {
             lastPlaybackSpeed = playbackParameters.speed
@@ -3866,7 +3888,7 @@ class MusicService :
                             SonicAudioProcessor(),
                         ),
                     ).build().let { sink ->
-                        com.convx.music.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                        com.convx.music.playback.audio.PcmProcessingAudioSink(sink) { canUseAudioOffload(analysisOnly) }
                     }
             }.apply {
                 // Platform MediaCodec has no ALAC decoder on most Android devices (no AOSP
