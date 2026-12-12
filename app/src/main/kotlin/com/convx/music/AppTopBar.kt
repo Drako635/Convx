@@ -134,7 +134,7 @@ fun AppTopBar(
                     leading = {
                         // Fixed screen titles use the same neutral iOS glass pill on every root tab.
                         Box(
-                            modifier = if (showRail) Modifier else Modifier
+                            modifier = Modifier
                                 .iosGlass(shape = RoundedCornerShape(28.dp), spec = IosGlassSpec.Chrome)
                                 .padding(horizontal = 14.dp, vertical = 3.dp),
                             contentAlignment = Alignment.CenterStart,
