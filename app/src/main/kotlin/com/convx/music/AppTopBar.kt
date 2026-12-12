@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -131,20 +132,27 @@ fun AppTopBar(
                     leadingInset = if (showRail) 12.dp else 16.dp,
                     largeTitle = !showRail,
                     leading = {
-                        // SF Pro Text is wider than Apple's Display face at this size.
-                        Text(
-                            text = titleRes?.let { stringResource(it) } ?: "",
-                            style = AppTheme.typography.titleLarge.copy(
-                                fontFamily = SfProFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 34.sp,
-                                lineHeight = 41.sp,
-                                letterSpacing = (-0.6).sp,
-                            ),
-                            color = topBarTitleColor,
-                            maxLines = 1,
-                            modifier = if (showRail) Modifier else Modifier.height(41.dp),
-                        )
+                        // Fixed screen titles use the same neutral iOS glass pill on every root tab.
+                        Box(
+                            modifier = if (showRail) Modifier else Modifier
+                                .iosGlass(shape = RoundedCornerShape(28.dp), spec = IosGlassSpec.Chrome)
+                                .padding(horizontal = 14.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = titleRes?.let { stringResource(it) } ?: "",
+                                style = AppTheme.typography.titleLarge.copy(
+                                    fontFamily = SfProFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 30.sp,
+                                    lineHeight = 36.sp,
+                                    letterSpacing = (-0.6).sp,
+                                ),
+                                color = topBarTitleColor,
+                                maxLines = 1,
+                                modifier = if (showRail) Modifier else Modifier.height(38.dp),
+                            )
+                        }
                     },
                     actions = {
                         if (effectiveRoute == Screens.Library.route) {
