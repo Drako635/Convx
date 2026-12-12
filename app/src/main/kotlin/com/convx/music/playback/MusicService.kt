@@ -4075,6 +4075,20 @@ class MusicService :
                 player.seekToPrevious()
                 notificationUpdater.updateWidgetUI(player.isPlaying)
             }
+            MusicWidgetReceiver.ACTION_SHUFFLE -> {
+                player.shuffleModeEnabled = !player.shuffleModeEnabled
+                notificationUpdater.updateNotification()
+                notificationUpdater.updateWidgetUI(player.isPlaying)
+            }
+            MusicWidgetReceiver.ACTION_REPEAT -> {
+                player.repeatMode = when (player.repeatMode) {
+                    REPEAT_MODE_OFF -> REPEAT_MODE_ALL
+                    REPEAT_MODE_ALL -> REPEAT_MODE_ONE
+                    else -> REPEAT_MODE_OFF
+                }
+                notificationUpdater.updateNotification()
+                notificationUpdater.updateWidgetUI(player.isPlaying)
+            }
             MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> {
                 notificationUpdater.updateWidgetUI(player.isPlaying)
                 // A widget was just placed or resized; pick up the new widget set.
