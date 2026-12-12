@@ -127,6 +127,7 @@ object SettingsHubs {
                 "Sound",
                 listOf(
                     SettingsLink("Equalizer", R.drawable.equalizer, { systemGreen }, route("settings/equalizer"), "Shape the sound", "eq bass treble"),
+                    SettingsLink("Kord Immersive Audio", R.drawable.equalizer, { systemCyan }, route("settings/immersive_audio"), "Spatial sound, profiles and intensity", "spatial audio immersive 360 cinema sound"),
                     SettingsLink("Quality & sound", R.drawable.tune, { systemBlue }, route("settings/player"),
                         "Audio quality, normalization and skip silence", "quality normalization loudness silence"),
                     SettingsLink("Song transitions", R.drawable.shuffle, { systemPurple }, route("settings/song_transitions"),
