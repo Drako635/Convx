@@ -78,6 +78,8 @@ class ConvxWidgetManager(
         duration: Long = 0,
         currentPosition: Long = 0,
         mediaId: String? = null,
+        shuffleEnabled: Boolean = false,
+        repeatMode: Int = androidx.media3.common.Player.REPEAT_MODE_OFF,
     ) = withContext(Dispatchers.IO) {
         updateMutex.withLock {
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -120,7 +122,9 @@ class ConvxWidgetManager(
                     isPlaying,
                     isLiked,
                     duration,
-                    currentPosition
+                    currentPosition,
+                    shuffleEnabled,
+                    repeatMode,
                 )
                 appWidgetManager.updateAppWidget(widgetId, views)
             }
@@ -182,7 +186,9 @@ class ConvxWidgetManager(
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long,
-        currentPosition: Long
+        currentPosition: Long,
+        shuffleEnabled: Boolean,
+        repeatMode: Int,
     ): RemoteViews {
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
@@ -197,7 +203,7 @@ class ConvxWidgetManager(
             }
             else -> {
                 createRemoteViews(
-                    card, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition,
+                    card, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition, shuffleEnabled, repeatMode,
                 )
             }
         }
@@ -217,7 +223,9 @@ class ConvxWidgetManager(
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long = 0,
-        currentPosition: Long = 0
+        currentPosition: Long = 0,
+        shuffleEnabled: Boolean = false,
+        repeatMode: Int = androidx.media3.common.Player.REPEAT_MODE_OFF,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
         val ink = onCardColorFor(defaultCardConfig, albumArt)
@@ -246,6 +254,12 @@ class ConvxWidgetManager(
 
         val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
         views.setImageViewResource(R.id.widget_like_button, likeIcon)
+        views.setImageViewResource(R.id.widget_shuffle, if (shuffleEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+        views.setImageViewResource(R.id.widget_repeat, when (repeatMode) {
+            androidx.media3.common.Player.REPEAT_MODE_ONE -> R.drawable.repeat_one_on
+            androidx.media3.common.Player.REPEAT_MODE_ALL -> R.drawable.repeat_on
+            else -> R.drawable.repeat
+        })
 
         if (duration > 0) {
             val level = ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt()
