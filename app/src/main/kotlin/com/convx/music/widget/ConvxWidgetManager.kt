@@ -194,19 +194,18 @@ class ConvxWidgetManager(
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
         val card = cardSizeFor(options)
 
-        return when {
-            minWidth < 180 && minHeight < 100 -> {
-                createCompactSquareRemoteViews(card, albumArt, isPlaying)
-            }
-            minWidth >= 180 && minHeight < 100 -> {
-                createCompactWideRemoteViews(card, title, artist, albumArt, isPlaying, isLiked)
-            }
-            else -> {
-                createRemoteViews(
-                    card, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition, shuffleEnabled, repeatMode,
-                )
-            }
-        }
+        val form = if (minHeight < 100) NowPlayingForm.ROW else NowPlayingForm.WIDE
+        return buildNowPlayingForm(
+            form = form,
+            card = card,
+            config = defaultCardConfig,
+            title = title,
+            artist = artist,
+            albumArt = albumArt,
+            isPlaying = isPlaying,
+            duration = duration,
+            currentPosition = currentPosition,
+        )
     }
 
     /**
