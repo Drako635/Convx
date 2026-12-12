@@ -746,8 +746,8 @@ class ConvxWidgetManager(
     /** Layout variants selected from the widget's available size. */
     private enum class NowPlayingForm(val minWidthDp: Float, val minHeightDp: Float) {
         ROW(180f, 40f),
-        SQUARE(110f, 110f),
-        WIDE(250f, 110f),
+        SQUARE(110f, 150f),
+        WIDE(250f, 168f),
     }
 
     /** Builds size-specific layouts; supported launchers choose the best fit while resizing. */
@@ -854,6 +854,18 @@ class ConvxWidgetManager(
 
         views.setTextViewText(titleId, title)
         views.setTextViewText(artistId, artist)
+        val cardWidthDp = card.width / context.resources.displayMetrics.density
+        val titleSp = when (form) {
+            NowPlayingForm.ROW -> if (cardWidthDp < 260f) 14f else 16f
+            NowPlayingForm.SQUARE -> 15f
+            NowPlayingForm.WIDE -> if (cardWidthDp < 320f) 16f else 19f
+        }
+        views.setTextViewTextSize(titleId, TypedValue.COMPLEX_UNIT_SP, titleSp)
+        views.setTextViewTextSize(
+            artistId,
+            TypedValue.COMPLEX_UNIT_SP,
+            (titleSp - 2f).coerceAtLeast(11f),
+        )
 
         val ink = onCardColorFor(config, albumArt)
         val density = context.resources.displayMetrics.density
@@ -1044,11 +1056,17 @@ class ConvxWidgetManager(
         val heightDp = card.height / density
         val artDp = when (form) {
             // Fills the row's height inside its padding.
-            NowPlayingForm.ROW -> (heightDp - 2 * ROW_PADDING_DP).coerceIn(36f, 72f)
-            // Reference square: art is a little under half the tile.
-            NowPlayingForm.SQUARE -> (minOf(widthDp, heightDp) * 0.46f).coerceIn(56f, 130f)
-            // Reference wide: art is the full card height inside its padding.
-            NowPlayingForm.WIDE -> (heightDp - 2 * CARD_PADDING_DP).coerceIn(72f, 190f)
+            NowPlayingForm.ROW -> (heightDp - 2 * ROW_PADDING_DP).coerceIn(44f, 104f)
+            // Keep the square artwork inside the available vertical space.
+            NowPlayingForm.SQUARE -> minOf(
+                minOf(widthDp, heightDp) * 0.46f,
+                heightDp - 110f,
+            ).coerceIn(36f, 130f)
+            // Reserve room for the progress/timestamps and transport controls.
+            NowPlayingForm.WIDE -> minOf(
+                widthDp * 0.30f,
+                heightDp - WIDE_FIXED_CONTENT_DP,
+            ).coerceIn(56f, 148f)
         }
         views.setViewLayoutWidth(artId, artDp, TypedValue.COMPLEX_UNIT_DIP)
         views.setViewLayoutHeight(artId, artDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -1250,6 +1268,9 @@ class ConvxWidgetManager(
 
         /** The row form is short, so it gets a tighter inset than the tall cards. */
         const val ROW_PADDING_DP = 8f
+
+        /** Vertical space reserved by the wide form for its progress and controls. */
+        const val WIDE_FIXED_CONTENT_DP = 112f
 
         /** Card corner used before API 31, which has no launcher radius to read. */
         const val CARD_CORNER_DP = 16f
