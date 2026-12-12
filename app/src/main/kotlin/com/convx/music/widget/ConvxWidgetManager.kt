@@ -247,10 +247,6 @@ class ConvxWidgetManager(
 
         val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play
         views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
-        views.setTextViewText(
-            R.id.widget_play_pause_text,
-            context.getString(if (isPlaying) R.string.widget_pause else R.string.widget_play),
-        )
 
         val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
         views.setImageViewResource(R.id.widget_like_button, likeIcon)
@@ -274,7 +270,6 @@ class ConvxWidgetManager(
             texts = listOf(
                 R.id.widget_song_title,
                 R.id.widget_artist_name,
-                R.id.widget_play_pause_text,
             ),
             icons = listOf(
                 R.id.widget_play_pause,
