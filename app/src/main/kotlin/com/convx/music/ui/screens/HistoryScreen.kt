@@ -251,7 +251,6 @@ fun HistoryScreen(
         bottomGradient = true,
         // Progressive top blur: the artwork dissolves under the status bar as it
         // scrolls up (Haze on 13+, plain scrim below).
-        topBlurProgress = rememberHeroTopBlur(lazyListState),
         heroScale = heroZoom.scale,
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -493,11 +492,6 @@ fun HistoryScreen(
                 }
             )
 
-            com.convx.music.ui.component.TopFadeBlur(
-                hazeState = hazeState,
-                pageColor = tint,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
             // The large title's stand-in once it has scrolled away. Centred, so
             // it sits between the chrome row's edge buttons rather than under
             // them — but the search field takes the centre in those modes.
@@ -617,24 +611,6 @@ fun HistoryScreen(
                         )
                     }
                 } else {
-                    GlassCircleButton(
-                        onClick = {
-                            if (isSearching) {
-                                isSearching = false
-                                query = TextFieldValue()
-                            } else {
-                                navController.navigateUp()
-                            }
-                        },
-                        onLongClick = {
-                            if (!isSearching) {
-                                navController.backToMain()
-                            }
-                        }
-                    ) {
-                        SymbolIcon(symbol = sf("chevron.left"), contentDescription = null)
-                    }
-
                     Spacer(Modifier.weight(1f))
 
                     GlassCircleButton(onClick = { isSearching = true }) {
