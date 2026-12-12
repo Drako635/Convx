@@ -857,8 +857,7 @@ class ConvxWidgetManager(
             iconId,
             SfWidgetIcons.render(if (isPlaying) SfWidgetIcons.Pause else SfWidgetIcons.Play, px(32f), ink),
         )
-        val labelId = if (form == NowPlayingForm.WIDE) R.id.widget_np_wide_label else null
-        listOfNotNull(titleId, artistId, labelId).forEach { views.setTextColor(it, ink) }
+        listOf(titleId, artistId).forEach { views.setTextColor(it, ink) }
         val glyphId = when (form) {
             NowPlayingForm.ROW -> null
             NowPlayingForm.SQUARE -> R.id.widget_np_sq_glyph
@@ -871,14 +870,18 @@ class ConvxWidgetManager(
         }
         glyphId?.let { views.setImageViewBitmap(it, createChevronDownBitmap(px(18f), ink)) }
         outputId?.let { views.setImageViewBitmap(it, SfWidgetIcons.render(outputIcon(), px(44f), ink)) }
-        sizeGlyphs(views, card, listOfNotNull(glyphId, outputId))
+        if (form == NowPlayingForm.SQUARE) sizeGlyphs(views, card, listOfNotNull(glyphId, outputId))
 
         if (form == NowPlayingForm.WIDE) {
-            views.setImageViewBitmap(R.id.widget_np_wide_shuffle, SfWidgetIcons.render(SfWidgetIcons.AirPlay, px(28f), ink))
+            views.setImageViewResource(R.id.widget_np_wide_shuffle, if (shuffleEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
             views.setImageViewBitmap(R.id.widget_np_wide_prev, SfWidgetIcons.render(SfWidgetIcons.Previous, px(36f), ink))
             views.setImageViewBitmap(R.id.widget_np_wide_next, SfWidgetIcons.render(SfWidgetIcons.Next, px(36f), ink))
-            views.setImageViewBitmap(R.id.widget_np_wide_repeat, SfWidgetIcons.render(SfWidgetIcons.AirPlay, px(28f), ink))
-            tint(views, R.id.widget_np_wide_shuffle, if (shuffleEnabled) Color.WHITE else ink)
+            views.setImageViewResource(R.id.widget_np_wide_repeat, when (repeatMode) {
+                androidx.media3.common.Player.REPEAT_MODE_ONE -> R.drawable.repeat_one_on
+                androidx.media3.common.Player.REPEAT_MODE_ALL -> R.drawable.repeat_on
+                else -> R.drawable.repeat
+            })
+            tint(views, R.id.widget_np_wide_shuffle, ink)
             tint(views, R.id.widget_np_wide_repeat, ink)
             views.setOnClickPendingIntent(R.id.widget_np_wide_shuffle, getShuffleIntent())
             views.setOnClickPendingIntent(R.id.widget_np_wide_repeat, getRepeatIntent())
