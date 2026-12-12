@@ -22,9 +22,11 @@ pluginManagement {
     }
 
     repositories {
+        // Resolve Gradle plugin marker artifacts directly from the Plugin Portal.
+        // Keep it first so cold CI builds do not depend on marker mirroring in other repos.
+        maven { url = uri("https://plugins.gradle.org/m2/") }
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
