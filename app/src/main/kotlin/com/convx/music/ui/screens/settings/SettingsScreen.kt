@@ -66,8 +66,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.convx.music.LocalPlayerAwareWindowInsets
 import com.convx.music.R
-import com.convx.music.core.updater.getAutoUpdateCheckSetting
-import com.convx.music.core.updater.getUpdateAvailableState
 import com.convx.music.ui.component.AccountAvatar
 import com.convx.music.ui.component.SymbolIcon
 import com.convx.music.ui.component.sf
@@ -77,8 +75,6 @@ import com.convx.music.ui.ios.compat.Text
 import com.convx.music.ui.ios.foundation.IosTheme
 import com.convx.music.ui.ios.foundation.iosRowPress
 import com.convx.music.ui.ios.foundation.IosMetrics
-import com.convx.music.constants.LocalOnlyModeKey
-import com.convx.music.utils.rememberPreference
 import com.convx.music.ui.ios.compat.Icon
 import com.convx.music.ui.ios.compat.Switch
 import androidx.compose.ui.graphics.Color
@@ -95,17 +91,14 @@ import com.convx.music.viewmodels.HomeViewModel
 
 /** Root rows that open a page directly rather than a category. */
 private val historyLink = SettingsLink("History", R.drawable.music_history, { systemCyan }, SettingsAction.Route("history"))
-private val statsLink = SettingsLink("Stats", R.drawable.stats, { systemYellow }, SettingsAction.Route("stats"))
 private val listenTogetherLink = SettingsLink("Listen Together", R.drawable.group, { systemCyan }, SettingsAction.Route("listen_together_from_topbar"))
-private val updateLink = SettingsLink("Software Update", R.drawable.network_update, { systemGray }, SettingsAction.Route("settings/update"))
 
 /** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
 private val rootGroups = listOf(
     listOf(listenTogetherLink),
     listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink()),
     listOf(SettingsHubs.library.asLink(), SettingsHubs.accounts.asLink()),
-    listOf(SettingsHubs.privacy.asLink(), historyLink, statsLink),
-    listOf(updateLink, SettingsHubs.help.asLink()),
+    listOf(SettingsHubs.privacy.asLink(), historyLink),
 )
 
 /** Wider than this, the root becomes a sidebar with the chosen category beside it. */
@@ -118,7 +111,6 @@ fun SettingsScreen(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val context = LocalContext.current
-    val updateAvailable = getUpdateAvailableState(context) && getAutoUpdateCheckSetting(context)
     val homeViewModel: HomeViewModel = koinViewModel()
     val accountName by homeViewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by homeViewModel.accountImageUrl.collectAsStateWithLifecycle()
@@ -130,7 +122,6 @@ fun SettingsScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(IosTheme.colors.systemGroupedBackground)) {
         val split = maxWidth >= SplitWidth
-        val trailing: (SettingsLink) -> String? = { if (it == updateLink && updateAvailable) "1" else null }
 
         val rootList: @Composable (Boolean) -> Unit = { sidebar ->
             SettingsLazyPage(
@@ -143,10 +134,6 @@ fun SettingsScreen(
                 item("profile") {
                     ProfileCard(accountName, accountImageUrl) { navController.navigate("settings/account") }
                 }
-                if (query.isBlank()) item("localOnly") {
-                    Spacer(Modifier.height(20.dp))
-                    LocalOnlyRow()
-                }
                 if (query.isBlank()) {
                     rootGroups.forEachIndexed { i, links ->
                         item("group$i") {
@@ -154,7 +141,6 @@ fun SettingsScreen(
                             SettingsLinkCard(
                                 title = null,
                                 links = links,
-                                trailing = trailing,
                                 selected = if (sidebar) links.firstOrNull { it.action == SettingsAction.Route("settings/hub/$selectedHubId") } else null,
                                 onAction = { action ->
                                     val hub = (action as? SettingsAction.Route)?.route?.removePrefix("settings/hub/")?.let(SettingsHubs::byId)
@@ -264,39 +250,6 @@ private fun SearchResults(entries: List<SearchEntry>, query: String, onAction: (
         links = hits.map { it.link.copy(subtitle = it.category + (it.link.subtitle?.let { s -> " · $s" } ?: "")) },
         onAction = onAction,
     )
-}
-
-/** Local only mode: a root-level switch, so it is one tap from the top of Settings. */
-@Composable
-private fun LocalOnlyRow() {
-    val (localOnly, setLocalOnly) = rememberPreference(LocalOnlyModeKey, defaultValue = false)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-            .background(IosTheme.colors.secondarySystemGroupedBackground)
-            .clickable { setLocalOnly(!localOnly) }
-            .defaultMinSize(minHeight = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(30.dp).clip(ContinuousRoundedRectangle(7.dp)).background(IosTheme.colors.systemOrange),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.music_note), null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.local_only_mode), style = IosTheme.typography.body, color = IosTheme.colors.label)
-            Text(
-                stringResource(R.string.local_only_mode_desc),
-                style = IosTheme.typography.footnote,
-                color = IosTheme.colors.secondaryLabel,
-            )
-        }
-        Switch(checked = localOnly, onCheckedChange = setLocalOnly)
-    }
 }
 
 @Composable
