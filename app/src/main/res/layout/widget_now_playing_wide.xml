@@ -93,13 +93,6 @@
                     android:textSize="12sp"
                     android:maxLines="1" />
 
-                <ImageView
-                    android:id="@+id/widget_np_wide_glyph"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_marginStart="7dp"
-                    android:src="@drawable/ic_widget_music_note"
-                    android:contentDescription="@null" />
             </LinearLayout>
         </LinearLayout>
 
