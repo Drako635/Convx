@@ -265,6 +265,10 @@ class ConvxWidgetManager(
             icons = listOf(
                 R.id.widget_play_pause,
                 R.id.widget_like_button,
+                R.id.widget_previous,
+                R.id.widget_next,
+                R.id.widget_shuffle,
+                R.id.widget_repeat,
                 R.id.widget_progress_track,
                 R.id.widget_progress_fill,
             ),
@@ -275,6 +279,10 @@ class ConvxWidgetManager(
         views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_play_pause_container, getPlayPauseIntent())
         views.setOnClickPendingIntent(R.id.widget_like_button, getLikeIntent())
+        views.setOnClickPendingIntent(R.id.widget_previous, getPreviousIntent())
+        views.setOnClickPendingIntent(R.id.widget_next, getNextIntent())
+        views.setOnClickPendingIntent(R.id.widget_shuffle, getShuffleIntent())
+        views.setOnClickPendingIntent(R.id.widget_repeat, getRepeatIntent())
 
         return views
     }
@@ -675,6 +683,12 @@ class ConvxWidgetManager(
         }
         drawContinuousRoundedRect(canvas, width.toFloat(), height.toFloat(), card.cornerPx, fill)
 
+        // Translucent frost wash and reflective glass edge.
+        val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, width * 0.8f, height.toFloat(), Color.argb(54, 255, 255, 255), Color.argb(12, 255, 255, 255), Shader.TileMode.CLAMP)
+        }
+        drawContinuousRoundedRect(canvas, width.toFloat(), height.toFloat(), card.cornerPx, glass)
+
         // Specular rim: brightest at the top edge, gone by ~a third down.
         val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -1074,6 +1088,10 @@ class ConvxWidgetManager(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private fun getShuffleIntent(): PendingIntent = broadcastToMusicWidget(MusicWidgetReceiver.ACTION_SHUFFLE, 7)
+
+    private fun getRepeatIntent(): PendingIntent = broadcastToMusicWidget(MusicWidgetReceiver.ACTION_REPEAT, 8)
 
     private fun getLikeIntent(): PendingIntent {
         val intent = Intent(context, MusicWidgetReceiver::class.java).apply {
