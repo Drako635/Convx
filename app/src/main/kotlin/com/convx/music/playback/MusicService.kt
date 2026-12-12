@@ -167,6 +167,8 @@ import com.convx.music.constants.SimilarContent
 import com.convx.music.constants.SkipSilenceInstantKey
 import com.convx.music.constants.BitPerfectKey
 import com.convx.music.constants.SpatialAudioKey
+import com.convx.music.constants.SpatialAudioIntensityKey
+import com.convx.music.constants.SpatialAudioModeKey
 import com.convx.music.constants.VocalSuppressionKey
 import com.convx.music.constants.SkipSilenceKey
 import com.convx.music.constants.IpVersionKey
@@ -413,6 +415,8 @@ class MusicService :
     private var cachedBitPerfect = false
     private var cachedOffloadEnabled = false
     private var cachedSpatialAudio = false
+    private var cachedSpatialAudioIntensity = 0.65f
+    private var cachedSpatialAudioMode = "immersive"
     private var cachedVocalSuppression = 0f
 
     private var crossfade: CrossfadeController? = null
@@ -947,10 +951,18 @@ class MusicService :
             }
 
         dataStore.data
-            .map { it[SpatialAudioKey] ?: false }
+            .map { prefs ->
+                Triple(
+                    prefs[SpatialAudioKey] ?: false,
+                    prefs[SpatialAudioIntensityKey] ?: 0.65f,
+                    prefs[SpatialAudioModeKey] ?: "immersive",
+                )
+            }
             .distinctUntilChanged()
-            .collectLatest(scope) { spatial ->
+            .collectLatest(scope) { (spatial, intensity, mode) ->
                 cachedSpatialAudio = spatial
+                cachedSpatialAudioIntensity = intensity.coerceIn(0f, 1f)
+                cachedSpatialAudioMode = mode
                 audioEffects.applySpatialAudio()
             }
 
@@ -1429,6 +1441,7 @@ class MusicService :
         val vocalSuppressionProcessor = VocalSuppressionAudioProcessor()
         // Use cached preferences; reading DataStore here could stall player creation during crossfade.
         silenceProcessor.instantModeEnabled = cachedSkipSilence && cachedSkipSilenceInstant && !roomPlaybackBridge.jamActive.value
+        spatialProcessor.configure(cachedSpatialAudioIntensity, cachedSpatialAudioMode)
         spatialProcessor.enabled = cachedSpatialAudio && !cachedBitPerfect
         vocalSuppressionProcessor.amount = if (cachedBitPerfect) 0f else cachedVocalSuppression
 
@@ -2496,7 +2509,10 @@ class MusicService :
 
         fun applySpatialAudio() {
             val on = cachedSpatialAudio && !cachedBitPerfect
-            playerSpatialProcessors.values.forEach { it.enabled = on }
+            playerSpatialProcessors.values.forEach {
+                it.configure(cachedSpatialAudioIntensity, cachedSpatialAudioMode)
+                it.enabled = on
+            }
         }
 
         fun applyVocalSuppression() {
