@@ -99,15 +99,18 @@ fun AppTopBar(
             exit = fadeOut(animationSpec = tween(durationMillis = 200))
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Keep the blur fixed during scrolling; route visibility controls when it hides.
-                TopFadeBlur(
-                    hazeState = hazeState,
-                    pageColor = rememberAppBackgroundTint(
-                        AppTheme.colorScheme.background
-                    ),
-                    backdrop = backdrop,
-                    startFade = if (showRail) startInset else 0.dp,
-                )
+                // Library's source chips (YouTube, Local, Spotify) stay crisp;
+                // other top-level screens retain the frosted edge blur.
+                if (effectiveRoute != Screens.Library.route) {
+                    TopFadeBlur(
+                        hazeState = hazeState,
+                        pageColor = rememberAppBackgroundTint(
+                            AppTheme.colorScheme.background
+                        ),
+                        backdrop = backdrop,
+                        startFade = if (showRail) startInset else 0.dp,
+                    )
+                }
                 // Titles/wordmark stay neutral per theme; only hero-tinted
                 // screens keep the artwork-derived accent text.
                 val topBarAmbient = LocalAmbientBackgroundColor.current.value
