@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -40,6 +41,8 @@ import com.convx.music.constants.AppBarHeight
 import com.convx.music.ui.theme.AppleTokens
 import com.convx.music.ui.theme.LocalAccentTextColor
 import com.convx.music.ui.theme.isHueless
+import com.convx.music.ui.ios.foundation.iosGlass
+import com.convx.music.ui.ios.foundation.IosGlassSpec
 import androidx.compose.ui.graphics.isSpecified
 
 /**
@@ -69,17 +72,24 @@ fun LargeScreenTitle(
         AppTheme.colorScheme.onSurface
     }
 
-    Text(
-        text = title,
-        style = AppTheme.typography.headlineLarge,
-        fontWeight = FontWeight.ExtraBold,
-        color = titleColor,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
+    Box(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = AppleTokens.Gutter, vertical = 24.dp),
-    )
+            .padding(horizontal = AppleTokens.Gutter, vertical = 18.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = title,
+            style = AppTheme.typography.headlineLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .iosGlass(shape = RoundedCornerShape(30.dp), spec = IosGlassSpec.Chrome)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+    }
 }
 
 /**
@@ -157,7 +167,8 @@ fun CollapsedTitleBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = AppBarHeight),
+                .iosGlass(shape = RoundedCornerShape(24.dp), spec = IosGlassSpec.Chrome)
+                .padding(horizontal = 16.dp, vertical = 7.dp),
         )
 
         Row(
