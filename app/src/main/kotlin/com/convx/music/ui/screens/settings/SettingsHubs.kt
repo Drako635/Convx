@@ -107,8 +107,6 @@ object SettingsHubs {
                         "Animation, position, scrolling and swipe — live preview", "animation karaoke word by word apple music position auto scroll swipe"),
                     SettingsLink("Lyrics effects", R.drawable.lyrics, { systemPink }, route("settings/lyrics"),
                         "Style, fonts, size, glow and blur", "flamingo font size glow blur apple music standard"),
-                    SettingsLink("Text & layout", R.drawable.lyrics, { systemOrange }, route("settings/appearance"),
-                        "Text size, spacing and full-screen lyrics", "size spacing fullscreen"),
                 ),
             ),
         ),
@@ -126,11 +124,6 @@ object SettingsHubs {
                         "Quality, normalization, silence skip, queue, autoplay and output", "quality normalization loudness silence persistent queue autoplay similar shuffle repeat bluetooth cast chromecast mute"),
                     SettingsLink("Song transitions", R.drawable.shuffle, { systemPurple }, route("settings/song_transitions"),
                         "Crossfade, gapless and Automix", "crossfade gapless automix dj mixing"),
-                ),
-            ),
-            SettingsLinkGroup(
-                "Advanced",
-                listOf(
                 ),
             ),
         ),
@@ -167,12 +160,6 @@ object SettingsHubs {
                 listOf(
                     SettingsLink("YouTube Music", R.drawable.account, { systemRed }, route("settings/account"), "Sign-in, sync and ListenBrainz", "login youtube sync listenbrainz"),
                     SettingsLink("Spotify", R.drawable.spotify, { systemGreen }, route("settings/spotify"), "Connect and import playlists", "import"),
-                ),
-            ),
-            SettingsLinkGroup(
-                "Services",
-                listOf(
-                    SettingsLink("Network & proxy", R.drawable.wifi_proxy, { systemGray }, route("settings/network"), "IP version and proxy", "proxy ipv6 ipv4 network"),
                 ),
             ),
         ),
