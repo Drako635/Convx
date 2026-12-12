@@ -90,15 +90,13 @@ import androidx.compose.ui.res.painterResource
 import com.convx.music.viewmodels.HomeViewModel
 
 /** Root rows that open a page directly rather than a category. */
-private val historyLink = SettingsLink("History", R.drawable.music_history, { systemCyan }, SettingsAction.Route("history"))
 private val listenTogetherLink = SettingsLink("Listen Together", R.drawable.group, { systemCyan }, SettingsAction.Route("listen_together_from_topbar"))
 
 /** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
 private val rootGroups = listOf(
     listOf(listenTogetherLink),
     listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink()),
-    listOf(SettingsHubs.library.asLink(), SettingsHubs.accounts.asLink()),
-    listOf(SettingsHubs.privacy.asLink(), historyLink),
+    listOf(SettingsHubs.accounts.asLink()),
 )
 
 /** Wider than this, the root becomes a sidebar with the chosen category beside it. */
