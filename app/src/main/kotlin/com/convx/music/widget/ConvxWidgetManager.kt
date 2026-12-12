@@ -735,6 +735,53 @@ class ConvxWidgetManager(
         return bitmap
     }
 
+    /**
+     * Fixed neutral translucent glass for the Now Playing widget.
+     * Intentionally independent from album art and user-selected dynamic tints.
+     */
+    private fun createNowPlayingGlassBackground(card: CardSize): Bitmap {
+        val width = card.width
+        val height = card.height
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val bounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val clip = android.graphics.Path().apply {
+            addRoundRect(bounds, card.cornerPx, card.cornerPx, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clip)
+
+        // Stable graphite glass: mostly opaque, with a little background showing through.
+        val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(208, 24, 27, 33)
+        }
+        canvas.drawRect(bounds, base)
+
+        val frost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, width * 0.72f, height.toFloat(),
+                Color.argb(34, 255, 255, 255),
+                Color.argb(10, 255, 255, 255),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(bounds, frost)
+
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (height * 0.010f).coerceAtLeast(1f)
+            shader = LinearGradient(
+                0f, 0f, 0f, height * 0.38f,
+                Color.argb(112, 255, 255, 255),
+                Color.argb(8, 255, 255, 255),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(bounds, card.cornerPx, card.cornerPx, rim)
+        canvas.restore()
+        return bitmap
+    }
+
     /** Selects a readable foreground color from the card background. */
     private fun onCardColorFor(config: WidgetConfig, albumArt: Bitmap?): Int {
         // Use white for photos, whose luminance cannot be known before decoding.
@@ -835,11 +882,9 @@ class ConvxWidgetManager(
             NowPlayingForm.WIDE -> R.id.widget_np_wide_play_pause
         }
 
-        views.setImageViewBitmap(
-            bgId,
-            loadConfiguredBackground(config, card)
-                ?: createCardBackground(config, albumArt, card),
-        )
+        // The Now Playing tile uses a fixed neutral iOS-glass finish.
+        // It must never sample album-art colours or blur/tint the cover behind it.
+        views.setImageViewBitmap(bgId, createNowPlayingGlassBackground(card))
 
         if (config.showArtwork) {
             views.setViewVisibility(artId, android.view.View.VISIBLE)
@@ -867,7 +912,8 @@ class ConvxWidgetManager(
             (titleSp - 2f).coerceAtLeast(11f),
         )
 
-        val ink = onCardColorFor(config, albumArt)
+        // Fixed white foreground keeps contrast stable on the neutral glass.
+        val ink = Color.WHITE
         val density = context.resources.displayMetrics.density
         fun px(dp: Float) = (dp * density).toInt()
         views.setImageViewBitmap(
