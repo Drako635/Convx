@@ -66,7 +66,7 @@ fun PreferenceEntry(
 ) {
     val colors = IosTheme.colors
 
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().listEdgeBlur()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
