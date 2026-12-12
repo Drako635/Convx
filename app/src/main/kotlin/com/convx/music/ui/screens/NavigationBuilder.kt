@@ -609,6 +609,10 @@ fun NavGraphBuilder.navigationBuilder(
     sharedComposable("settings/equalizer") {
         AxionEqScreen(onBackClick = { navController.navigateUp() })
     }
+
+    sharedComposable("settings/immersive_audio") {
+        com.convx.music.ui.screens.settings.ImmersiveAudioSettings(navController)
+    }
     sharedComposable(
         route = "song_insight/{songId}",
         arguments = listOf(navArgument("songId") { type = NavType.StringType }),
