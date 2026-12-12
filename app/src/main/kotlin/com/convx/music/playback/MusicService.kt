@@ -4209,6 +4209,8 @@ class MusicService :
                         duration = if (player.duration != C.TIME_UNSET) player.duration else 0,
                         currentPosition = player.currentPosition,
                         mediaId = song?.id,
+                        shuffleEnabled = player.shuffleModeEnabled,
+                        repeatMode = player.repeatMode,
                     )
                 } catch (e: Exception) {
                     reportException(e)
