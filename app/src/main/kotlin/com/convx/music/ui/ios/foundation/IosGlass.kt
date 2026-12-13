@@ -53,10 +53,13 @@ data class IosGlassSpec(
     val depthEffect: Boolean = false,
     val highlight: Highlight? = Highlight.Default,
     val shadow: Shadow? = Shadow.Default,
+    /** Avoids backdrop shaders on chrome surfaces that must remain GPU-driver safe. */
+    val useGpuEffects: Boolean = true,
 ) {
     companion object {
         /** Chrome that floats over content: tab bars, toolbars, menus. */
-        val Chrome = IosGlassSpec()
+        // Keep app chrome visually translucent without invoking backdrop/lens GPU shaders.
+        val Chrome = IosGlassSpec(useGpuEffects = false)
 
         /** Controls the finger touches — a deeper lens so the press reads. */
         val Control = IosGlassSpec(refractionHeight = 16.dp, refractionAmount = 28.dp)
@@ -107,7 +110,7 @@ fun Modifier.iosGlass(
     // Neutral tint carries its own spec alpha; copy(alpha=1) would go opaque.
     val effectiveTintAlpha = (activeTint.alpha * tintOpacity).coerceIn(0f, 1f)
 
-    if (!isRenderEffectSupported()) {
+    if (!spec.useGpuEffects || !isRenderEffectSupported()) {
         if (style == IosGlassStyle.Prominent) {
             val prominent = if (tint.isSpecified) tint else colors.accent
             return clip(shape).background(prominent.copy(alpha = 0.82f)).background(wash)
