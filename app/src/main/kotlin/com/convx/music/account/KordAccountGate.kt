@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -49,6 +50,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import com.convx.music.db.MusicDatabase
 
 private const val SESSION_PREFS = "kord_auth_session"
 private const val SESSION_VALUE = "encrypted_session"
@@ -123,6 +125,21 @@ class KordAuthRepository(private val context: Context) {
         } else {
             "Revisá tu correo para confirmar la cuenta y después iniciá sesión."
         }
+    }
+
+    internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
+        val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
+        val session = runCatching {
+            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
+                refresh(stored.getString("refresh_token"))
+            } else stored
+        }.getOrNull() ?: return@withContext null
+        val user = session.optJSONObject("user") ?: return@withContext null
+        val id = user.optString("id")
+        val access = session.optString("access_token")
+        if (id.isBlank() || access.isBlank()) return@withContext null
+        writeSession(session)
+        KordUser(id, user.optString("email")) to access
     }
 
     suspend fun signOut() = withContext(Dispatchers.IO) {
@@ -280,7 +297,7 @@ class KordAuthRepository(private val context: Context) {
 }
 
 @Composable
-fun KordAccountGate(content: @Composable () -> Unit) {
+fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { KordAuthRepository(context.applicationContext) }
     val state by repository.state.collectAsState()
@@ -293,6 +310,12 @@ fun KordAccountGate(content: @Composable () -> Unit) {
     val spanish = remember { java.util.Locale.getDefault().language == "es" }
 
     LaunchedEffect(repository) { repository.restore() }
+
+    LaunchedEffect(state) {
+        val signedIn = state as? KordAuthState.SignedIn ?: return@LaunchedEffect
+        runCatching { KordCloudSync.sync(context.applicationContext, database, repository) }
+        KordCloudSync.schedule(context.applicationContext)
+    }
 
     when (state) {
         is KordAuthState.SignedIn -> content()
