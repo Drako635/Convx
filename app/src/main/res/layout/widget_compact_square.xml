@@ -27,6 +27,8 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:src="@mipmap/ic_launcher"
+            android:background="@drawable/widget_album_art_shape"
+            android:clipToOutline="true"
             android:contentDescription="@string/album_art" />
 
         <!-- Play Button Overlay - Bottom Center -->
