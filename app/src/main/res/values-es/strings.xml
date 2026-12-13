@@ -289,4 +289,19 @@
     <string name="use_login_for_browse">Utilice el inicio de sesión para ver el contenido</string>
     <string name="use_login_for_browse_desc">Esto puede influir en el contenido que ve y, por ejemplo, muestra álbumes exclusivos si ha iniciado sesión con una cuenta Premium</string>
     <string name="action_login">Acceder</string>
+    <string name="local_selection_count">%1$d seleccionada(s)</string>
+    <string name="local_select_all">Seleccionar todas</string>
+    <string name="local_deselect_all">Deseleccionar todas</string>
+    <string name="local_cancel">Cancelar</string>
+    <string name="local_delete">Eliminar</string>
+    <string name="local_sort_order">Orden</string>
+    <string name="local_sort_recently_added">Últimas añadidas</string>
+    <string name="local_scan_device">Escanear canciones locales</string>
+    <string name="local_scanning_device">Escaneando el dispositivo…</string>
+    <string name="local_songs_header">Canciones locales (%1$d)</string>
+    <string name="local_playlists_header">Playlists locales</string>
+    <string name="local_empty_no_songs">No se encontraron canciones locales</string>
+    <string name="local_empty_no_source_playlists">No hay playlists de este origen</string>
+    <string name="local_delete_confirmation_title">Eliminar canciones</string>
+    <string name="local_delete_confirmation_message">¿Eliminar %1$d canción(es) del dispositivo? Esta acción también las quitará de la biblioteca local.</string>
 </resources>
