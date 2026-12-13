@@ -13,6 +13,7 @@ private val DEFAULT_HOME_SECTION_ORDER = mapOf(
     HomeSection.Hero to 110,
     HomeSection.ListenAgain to 100,
     HomeSection.QuickPicks to 90,
+    HomeSection.TopSongs to 85,
     HomeSection.SpeedDial to 80,
     HomeSection.FromTheCommunity to 70,
     HomeSection.DailyDiscover to 60,
