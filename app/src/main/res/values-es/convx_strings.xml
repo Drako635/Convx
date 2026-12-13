@@ -1575,4 +1575,48 @@ actualizaciones</string>
     <string name="video_fill">Llenar pantalla</string>
     <string name="video_picture_in_picture">Imagen en imagen</string>
 
+
+    <!-- Localized Kord settings hubs -->
+    <string name="settings_hub_player">Reproductor y letras</string>
+    <string name="settings_hub_playback">Reproducción y audio</string>
+    <string name="settings_hub_appearance">Apariencia</string>
+    <string name="settings_hub_accounts">Cuentas y servicios</string>
+    <string name="settings_group_player">Reproductor</string>
+    <string name="settings_group_lyrics">Letras</string>
+    <string name="settings_player_design">Diseño del reproductor</string>
+    <string name="settings_controls_layout">Controles y diseño</string>
+    <string name="settings_player_icons">Iconos del reproductor</string>
+    <string name="settings_lyrics_style">Estilo de letras</string>
+    <string name="settings_lyrics_effects">Efectos de letras</string>
+    <string name="settings_group_sound">Sonido</string>
+    <string name="settings_equalizer">Ecualizador</string>
+    <string name="settings_playback_quality">Calidad y comportamiento de reproducción</string>
+    <string name="settings_song_transitions">Transiciones entre canciones</string>
+    <string name="settings_theme_colors">Tema y colores</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_make_your_own">Crear tu propio tema</string>
+    <string name="settings_liquid_glass">Cristal líquido</string>
+    <string name="settings_group_app">Aplicación</string>
+    <string name="settings_font">Fuente</string>
+    <string name="settings_layout_home">Diseño e inicio</string>
+    <string name="settings_home_feed_order">Orden de Inicio</string>
+    <string name="settings_group_accounts">Cuentas</string>
+    <string name="settings_desc_player_design">Tarjeta, vinilo, trébol y Apple Music: vistas previas</string>
+    <string name="settings_desc_controls_layout">Miniatura, minirreproductor, botones e indicadores</string>
+    <string name="settings_desc_player_icons">Elegí los iconos de control de reproducción</string>
+    <string name="settings_desc_canvas">Imagen animada detrás del reproductor</string>
+    <string name="settings_desc_lyrics_style">Animación, posición, desplazamiento y gestos: vista previa</string>
+    <string name="settings_desc_lyrics_effects">Estilo, tipografías, tamaño, brillo y desenfoque</string>
+    <string name="settings_desc_equalizer">Dale forma al sonido</string>
+    <string name="settings_desc_immersive_audio">Sonido espacial, perfiles e intensidad</string>
+    <string name="settings_desc_playback_quality">Calidad, normalización, salto de silencios, cola, reproducción automática y salida</string>
+    <string name="settings_desc_song_transitions">Fundido, reproducción sin pausas y mezcla automática</string>
+    <string name="settings_desc_theme">Color de acento, modo oscuro y negro puro</string>
+    <string name="settings_desc_make_your_own">Diseñá un tema desde cero</string>
+    <string name="settings_desc_liquid_glass">Desenfoque, tinte, reflejos y lente</string>
+    <string name="settings_desc_font">Tipografía de la aplicación</string>
+    <string name="settings_desc_layout_home">Idioma, pestaña inicial, densidad e Inicio</string>
+    <string name="settings_desc_home_feed_order">Organizá las secciones de Inicio</string>
+    <string name="settings_desc_youtube">Inicio de sesión, sincronización y ListenBrainz</string>
+    <string name="settings_desc_spotify">Conectá e importá listas de reproducción</string>
 </resources>
