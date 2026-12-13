@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.convx.music.constants.SongSortType
+import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -115,6 +116,46 @@ internal object KordCloudSync {
             }
             postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
 
+            val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
+                .filter { playlist ->
+                    val entity = playlist.playlist
+                    entity.isEditable && entity.isLocal && entity.browseId == null &&
+                        entity.id !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL")
+                }
+            localPlaylists.forEach { playlist ->
+                val entity = playlist.playlist
+                val remoteId = upsertPlaylist(
+                    baseUrl = baseUrl,
+                    apiKey = apiKey,
+                    token = token,
+                    userId = user.id,
+                    localKey = entity.id,
+                    name = entity.name,
+                    description = entity.description,
+                    artworkUrl = entity.thumbnailUrl,
+                    updatedAt = entity.lastUpdateTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toString(),
+                ) ?: return@forEach
+                deletePlaylistTracks(baseUrl, apiKey, token, user.id, remoteId)
+                val tracks = database.playlistSongs(entity.id).first()
+                val trackRows = JSONArray()
+                tracks.forEachIndexed { position, entry ->
+                    val metadata = entry.song.song
+                    val artists = entry.song.artists.joinToString(", ") { it.name }
+                    trackRows.put(
+                        JSONObject()
+                            .put("playlist_id", remoteId)
+                            .put("user_id", user.id)
+                            .put("track_key", trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName))
+                            .put("title", metadata.title)
+                            .put("artist", artists)
+                            .put("album", metadata.albumName)
+                            .put("source", if (metadata.isLocal) "local" else "kord")
+                            .put("position", position)
+                    )
+                }
+                postRows(baseUrl, apiKey, token, "kord_playlist_tracks", "playlist_id,track_key", trackRows)
+            }
+
             val device = JSONArray().put(
                 JSONObject()
                     .put("user_id", user.id)
@@ -125,6 +166,69 @@ internal object KordCloudSync {
             )
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
         }
+
+    private fun upsertPlaylist(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        localKey: String,
+        name: String,
+        description: String?,
+        artworkUrl: String?,
+        updatedAt: String?,
+    ): String? {
+        val payload = JSONArray().put(
+            JSONObject()
+                .put("user_id", userId)
+                .put("client_playlist_key", localKey)
+                .put("name", name)
+                .put("description", description ?: JSONObject.NULL)
+                .put("artwork_url", artworkUrl ?: JSONObject.NULL)
+                .put("updated_at", updatedAt ?: java.time.Instant.now().toString())
+        )
+        val connection = (URL("$baseUrl/rest/v1/kord_playlists?on_conflict=user_id,client_playlist_key").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Prefer", "resolution=merge-duplicates,return=representation")
+        }
+        try {
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Kord playlist sync failed ($code): $raw")
+            return JSONArray(raw).optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun deletePlaylistTracks(baseUrl: String, apiKey: String, token: String, userId: String, playlistId: String) {
+        val url = "$baseUrl/rest/v1/kord_playlist_tracks?user_id=eq.$userId&playlist_id=eq.$playlistId"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Prefer", "return=minimal")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord playlist track refresh failed ($code): $detail")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private fun isCloudSyncEnabled(baseUrl: String, apiKey: String, token: String, userId: String): Boolean {
         val connection = (URL("$baseUrl/rest/v1/user_preferences?select=cloud_sync_enabled&user_id=eq.$userId").openConnection() as HttpURLConnection).apply {
