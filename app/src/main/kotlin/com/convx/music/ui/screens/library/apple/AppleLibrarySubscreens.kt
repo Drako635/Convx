@@ -162,6 +162,7 @@ internal fun AppleSubpage(
     backLabel: String = stringResource(R.string.filter_library),
     state: LazyListState = rememberLazyListState(),
     trailing: @Composable RowScope.() -> Unit = {},
+    overlayTopInset: Dp = 0.dp,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
@@ -197,7 +198,7 @@ internal fun AppleSubpage(
             // The side inset is padding, not a narrower list, so rows scroll under the side bar.
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = sideInset,
-                top = statusTop + com.convx.music.ui.component.TopBarContentHeight,
+                top = statusTop + com.convx.music.ui.component.TopBarContentHeight + overlayTopInset,
                 bottom = bottom + 16.dp,
             ),
         ) {
@@ -877,6 +878,7 @@ internal fun AppleSongList(
                 }
             }
         },
+        overlayTopInset = if (localFileActions != null && selectedIds.isNotEmpty()) 72.dp else 0.dp,
         overlay = {
             if (placeholder == null) {
                 ListScrollRail(
@@ -885,62 +887,74 @@ internal fun AppleSongList(
                     sectionIndexMap = railIndex,
                 )
             }
+            if (localFileActions != null && selectedIds.isNotEmpty() && placeholder == null) {
+                val allSongIds = songs.map { it.id }.toSet()
+                val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(
+                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+                                com.convx.music.ui.component.TopBarContentHeight + 6.dp,
+                        )
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .height(60.dp)
+                        .iosGlass(
+                            shape = com.convx.music.ui.component.shapes.ContinuousRoundedRectangle(18.dp),
+                            spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                "${selectedIds.size} seleccionada(s)",
+                                color = IosTheme.colors.secondaryLabel,
+                                style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                            )
+                            Text(
+                                if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                                modifier = Modifier.clickable {
+                                    selectedIds = if (allSelected) emptySet() else allSongIds
+                                },
+                                color = IosTheme.tint,
+                                style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Cancelar",
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                    .clickable { selectedIds = emptySet() }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                color = IosTheme.colors.secondaryLabel,
+                                style = SfStyle(14.sp, 18.sp),
+                            )
+                            Text(
+                                "Eliminar",
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFD92D20))
+                                    .clickable { deleteTargets = selectedSongs }
+                                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                                color = Color.White,
+                                style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                }
+            }
         },
     ) {
         if (header != null) item(key = "folders", contentType = "folders") { header() }
         if (placeholder != null) {
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
             return@AppleSubpage
-        }
-        // Keep bulk-selection actions pinned below the toolbar while the song list scrolls.
-        if (localFileActions != null && selectedIds.isNotEmpty()) {
-            stickyHeader(key = "local_selection_actions") {
-                val allSongIds = songs.map { it.id }.toSet()
-                val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(IosTheme.colors.systemBackground.copy(alpha = 0.96f))
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "${selectedIds.size} seleccionada(s)",
-                            color = IosTheme.colors.secondaryLabel,
-                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                        )
-                        Text(
-                            if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
-                            modifier = Modifier.clickable {
-                                selectedIds = if (allSelected) emptySet() else allSongIds
-                            },
-                            color = IosTheme.tint,
-                            style = SfStyle(13.sp, 18.sp, FontWeight.Medium),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Cancelar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                .clickable { selectedIds = emptySet() }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            color = IosTheme.colors.secondaryLabel,
-                            style = SfStyle(14.sp, 18.sp),
-                        )
-                        Text(
-                            "Eliminar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFD92D20))
-                                .clickable { deleteTargets = selectedSongs }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                            color = Color.White,
-                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                        )
-                    }
-                }
-            }
         }
         // Keep play and shuffle actions together above the song list.
         item(key = "buttons", contentType = "buttons") {
