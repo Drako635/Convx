@@ -742,4 +742,5 @@ Kord solo extrae tu token; todo lo demás se almacena localmente.</string>
     <string name="jam_retry_audio">Reintentar audio</string>
     <string name="youtube_trending">Tendencias de YouTube Music</string>
     <string name="spotify_trending">Tendencias de Spotify</string>
+    <string name="explore_podcasts">Podcasts</string>
 </resources>
