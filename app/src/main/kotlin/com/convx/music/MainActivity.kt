@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 com.convx.music.account.KordAuthRepository(applicationContext).completeGoogleSignIn(uri)
             }.onSuccess {
+                pendingIntent = null
+                setIntent(Intent(this@MainActivity, MainActivity::class.java))
                 recreate()
             }.onFailure {
                 android.widget.Toast.makeText(
