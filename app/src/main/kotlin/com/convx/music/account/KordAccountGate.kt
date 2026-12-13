@@ -86,12 +86,17 @@ class KordAuthRepository(private val context: Context) {
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
-        val session = runCatching {
+        val session = try {
             if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 30L) {
-                refresh(stored.getString("refresh_token"))
+                try {
+                    refresh(stored.getString("refresh_token"))
+                } catch (networkError: java.io.IOException) {
+                    // Keep the encrypted cached identity while offline so local playback
+                    // remains available; cloud operations will retry when connectivity returns.
+                    stored
+                }
             } else stored
-        }.getOrNull()
-        if (session == null) {
+        } catch (authError: Exception) {
             clearSession()
             mutableState.value = KordAuthState.SignedOut
             return@withContext
