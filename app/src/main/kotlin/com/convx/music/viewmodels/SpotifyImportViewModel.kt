@@ -111,6 +111,8 @@ class SpotifyImportViewModel(
 
     private var importJob: Job? = null
     private var homeFeedJob: Job? = null
+    private var spotifyChartsJob: Job? = null
+    val spotifyGlobalTopSongs = MutableStateFlow<List<SongItem>>(emptyList())
     private val authMutex = Mutex()
 
     private val json = Json {
@@ -297,6 +299,61 @@ class SpotifyImportViewModel(
                         errorMessage = e.message ?: "Failed to fetch playlists"
                     )
                 }
+            }
+        }
+    }
+
+    /**
+     * Loads Spotify's official Global Top 50 playlist for the Explore trends shelf.
+     * Spotify tracks are resolved to playable YouTube Music items, matching the
+     * app's existing cross-service import strategy.
+     */
+    fun loadGlobalTopSongs() {
+        if (spotifyChartsJob?.isActive == true || spotifyGlobalTopSongs.value.isNotEmpty()) return
+        spotifyChartsJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ensureAuthenticated()
+                val page = spotifyCallWithTokenRetry {
+                    Spotify.playlistTracks(
+                        playlistId = "37i9dQZEVXbMDoHDwVN2tF",
+                        limit = 15,
+                        offset = 0,
+                    ).getOrThrow()
+                }
+                val tracks = page.items.mapNotNull { it.track }
+                val semaphore = Semaphore(3)
+                val resolved = coroutineScope {
+                    tracks.map { track ->
+                        async {
+                            semaphore.withPermit {
+                                runCatching {
+                                    val artist = track.artists.firstOrNull()?.name.orEmpty()
+                                    val query = if (artist.isBlank()) track.name else "$artist ${track.name}"
+                                    val candidates = YouTube.search(
+                                        query = query,
+                                        filter = SearchFilter.FILTER_SONG,
+                                    ).getOrNull()?.items
+                                        ?.filterIsInstance<SongItem>()
+                                        ?.distinctBy { it.id }
+                                        .orEmpty()
+                                    candidates.maxByOrNull { candidate ->
+                                        SpotifyMapper.matchScore(
+                                            spotifyTitle = track.name,
+                                            spotifyArtist = track.artists.joinToString(" ") { it.name },
+                                            spotifyDurationMs = track.durationMs,
+                                            candidateTitle = candidate.title,
+                                            candidateArtist = candidate.artists.joinToString(" ") { it.name },
+                                            candidateDurationSec = candidate.duration,
+                                        )
+                                    }
+                                }.getOrNull()
+                            }
+                        }
+                    }.awaitAll()
+                }
+                spotifyGlobalTopSongs.value = resolved.filterNotNull().distinctBy { it.id }
+            } catch (error: Exception) {
+                if (error !is kotlinx.coroutines.CancellationException) reportException(error)
             }
         }
     }
