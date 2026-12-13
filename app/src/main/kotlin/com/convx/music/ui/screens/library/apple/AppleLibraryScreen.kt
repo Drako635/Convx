@@ -421,11 +421,11 @@ fun AppleLibraryScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(
-                    top = pageInsets.calculateTopPadding() + firstItemGap + 108.dp,
+                    top = pageInsets.calculateTopPadding() + firstItemGap + 60.dp,
                 )
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
-                .height(62.dp)
+                .height(52.dp)
                 .iosGlass(
                     shape = ContinuousRoundedRectangle(18.dp),
                     spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
