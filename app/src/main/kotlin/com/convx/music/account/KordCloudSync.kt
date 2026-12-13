@@ -112,7 +112,7 @@ internal object KordCloudSync {
                 savedRows.put(
                     JSONObject()
                         .put("user_id", user.id)
-                        .put("track_key", trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName))
+                        .put("track_key", key)
                         .put("title", metadata.title)
                         .put("artist", artists)
                         .put("album", metadata.albumName)
@@ -126,7 +126,7 @@ internal object KordCloudSync {
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
                 .filter { playlist ->
                     val entity = playlist.playlist
-                    entity.isEditable && entity.isLocal && entity.browseId == null &&
+                    entity.isEditable && entity.browseId == null &&
                         entity.id !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL")
                 }
             localPlaylists.forEach { playlist ->
@@ -142,12 +142,14 @@ internal object KordCloudSync {
                     artworkUrl = entity.thumbnailUrl,
                     updatedAt = entity.lastUpdateTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toString(),
                 ) ?: return@forEach
-                deletePlaylistTracks(baseUrl, apiKey, token, user.id, remoteId)
                 val tracks = database.playlistSongs(entity.id).first()
                 val trackRows = JSONArray()
+                val trackKeys = mutableListOf<String>()
                 tracks.forEachIndexed { position, entry ->
                     val metadata = entry.song.song
                     val artists = entry.song.artists.joinToString(", ") { it.name }
+                    val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
+                    trackKeys += key
                     trackRows.put(
                         JSONObject()
                             .put("playlist_id", remoteId)
@@ -161,6 +163,7 @@ internal object KordCloudSync {
                     )
                 }
                 postRows(baseUrl, apiKey, token, "kord_playlist_tracks", "playlist_id,track_key", trackRows)
+                deleteMissingPlaylistTracks(baseUrl, apiKey, token, user.id, remoteId, trackKeys)
             }
 
             val device = JSONArray().put(
@@ -239,8 +242,17 @@ internal object KordCloudSync {
         }
     }
 
-    private fun deletePlaylistTracks(baseUrl: String, apiKey: String, token: String, userId: String, playlistId: String) {
-        val url = "$baseUrl/rest/v1/kord_playlist_tracks?user_id=eq.$userId&playlist_id=eq.$playlistId"
+    private fun deleteMissingPlaylistTracks(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        playlistId: String,
+        currentTrackKeys: List<String>,
+    ) {
+        val staleFilter = if (currentTrackKeys.isEmpty()) "" else
+            "&track_key=not.in.(" + currentTrackKeys.joinToString(",") + ")"
+        val url = "$baseUrl/rest/v1/kord_playlist_tracks?user_id=eq.$userId&playlist_id=eq.$playlistId$staleFilter"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "DELETE"
             connectTimeout = 15000
@@ -253,7 +265,7 @@ internal object KordCloudSync {
             val code = connection.responseCode
             if (code !in 200..299) {
                 val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw IllegalStateException("Kord playlist track refresh failed ($code): $detail")
+                throw IllegalStateException("Kord stale playlist track cleanup failed ($code): $detail")
             }
         } finally {
             connection.disconnect()
