@@ -1,0 +1,187 @@
+package com.convx.music.account
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.convx.music.constants.SongSortType
+import com.convx.music.db.MusicDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.koin.core.context.GlobalContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.time.ZoneId
+
+/**
+ * Uploads metadata and listening signals only. Local audio bytes and filesystem paths
+ * are never sent to Supabase.
+ */
+internal object KordCloudSync {
+    private const val PREFS = "kord_cloud_sync"
+    private const val DEVICE_KEY = "device_id"
+    private const val PERIODIC_WORK = "kord_cloud_sync_periodic"
+
+    fun schedule(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            PERIODIC_WORK,
+            ExistingPeriodicWorkPolicy.KEEP,
+            request,
+        )
+    }
+
+    suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) =
+        withContext(Dispatchers.IO) {
+            val (user, token) = auth.sessionForSync() ?: return@withContext
+            val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
+            val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
+            if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext
+
+            val deviceId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(DEVICE_KEY, null)
+                ?: UUID.randomUUID().toString().also {
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putString(DEVICE_KEY, it).apply()
+                }
+
+            val events = database.historyEventsPage(
+                limit = 500,
+                offset = 0,
+                hideVideoSongs = true,
+                query = "",
+            )
+            val eventRows = JSONArray()
+            events.forEach { entry ->
+                val metadata = entry.song.song
+                val artists = entry.song.artists.joinToString(", ") { it.name }
+                val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
+                val durationMs = metadata.duration.takeIf { it > 0 }?.times(1000)
+                val listenedMs = entry.event.playTime.coerceAtLeast(0L)
+                val completed = durationMs?.let { listenedMs >= it * 0.9 } ?: false
+                val skipped = durationMs?.let { listenedMs < it * 0.3 } ?: false
+                eventRows.put(
+                    JSONObject()
+                        .put("user_id", user.id)
+                        .put("client_event_id", "$deviceId:${entry.event.id}")
+                        .put("track_key", key)
+                        .put("title", metadata.title)
+                        .put("artist", artists)
+                        .put("album", metadata.albumName)
+                        .put("source", if (metadata.isLocal) "local" else "kord")
+                        .put("duration_ms", durationMs ?: JSONObject.NULL)
+                        .put("listened_ms", listenedMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                        .put("completed", completed)
+                        .put("skipped", skipped)
+                        .put("played_at", entry.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toString())
+                        .put("context", JSONObject().put("device_id", deviceId))
+                )
+            }
+            postRows(baseUrl, apiKey, token, "listening_events", "user_id,client_event_id", eventRows)
+
+            val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
+            val savedRows = JSONArray()
+            likedSongs.forEach { song ->
+                val metadata = song.song
+                val artists = song.artists.joinToString(", ") { it.name }
+                savedRows.put(
+                    JSONObject()
+                        .put("user_id", user.id)
+                        .put("track_key", trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName))
+                        .put("title", metadata.title)
+                        .put("artist", artists)
+                        .put("album", metadata.albumName)
+                        .put("source", if (metadata.isLocal) "local" else "kord")
+                        .put("artwork_url", metadata.thumbnailUrl ?: JSONObject.NULL)
+                        .put("saved_at", metadata.likedDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toString() ?: JSONObject.NULL)
+                )
+            }
+            postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
+
+            val device = JSONArray().put(
+                JSONObject()
+                    .put("user_id", user.id)
+                    .put("device_label", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
+                    .put("platform", "android")
+                    .put("last_seen_at", java.time.Instant.now().toString())
+            )
+            postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_label", device)
+        }
+
+    private fun trackKey(id: String, local: Boolean, title: String, artist: String, album: String?): String {
+        if (!local) return "kord:$id"
+        val stableMetadata = listOf(title.trim(), artist.trim(), album.orEmpty().trim())
+            .joinToString("|").lowercase()
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(stableMetadata.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return "local:$digest"
+    }
+
+    private fun postRows(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        table: String,
+        conflict: String,
+        rows: JSONArray,
+    ) {
+        if (rows.length() == 0) return
+        var start = 0
+        while (start < rows.length()) {
+            val batch = JSONArray()
+            for (index in start until minOf(start + 100, rows.length())) batch.put(rows.getJSONObject(index))
+            val connection = (URL("$baseUrl/rest/v1/$table?on_conflict=$conflict").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 20000
+                doOutput = true
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            }
+            try {
+                connection.outputStream.use { it.write(batch.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("Kord cloud sync failed for $table ($code): $detail")
+                }
+            } finally {
+                connection.disconnect()
+            }
+            start += 100
+        }
+    }
+}
+
+internal class KordCloudSyncWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result = try {
+        val database = GlobalContext.get().get<MusicDatabase>()
+        val auth = KordAuthRepository(applicationContext)
+        auth.restore()
+        KordCloudSync.sync(applicationContext, database, auth)
+        Result.success()
+    } catch (error: Exception) {
+        if (runAttemptCount < 5) Result.retry() else Result.failure()
+    }
+}
