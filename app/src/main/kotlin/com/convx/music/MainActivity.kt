@@ -100,6 +100,24 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private fun handleKordOAuthCallback(callbackIntent: Intent?) {
+        val uri = callbackIntent?.data ?: return
+        if (uri.scheme != "com.convx.music" || uri.host != "auth" || uri.path != "/callback") return
+        lifecycleScope.launch {
+            runCatching {
+                com.convx.music.account.KordAuthRepository(applicationContext).completeGoogleSignIn(uri)
+            }.onSuccess {
+                recreate()
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    it.message ?: "No se pudo completar el inicio con Google.",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
     private fun bindPlaybackService() {
         // The service promotes itself when bound, so bind only while this activity is visible.
         playbackServiceConnector.bind(this, lifecycleScope) { connection ->
@@ -128,6 +146,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleKordOAuthCallback(intent)
         // Retain the intent until Compose's listener is ready to handle it.
         pendingIntent = intent
     }
@@ -175,6 +195,8 @@ class MainActivity : ComponentActivity() {
         // Cold launch from the launcher only (WelcomeActivity hands off with this extra);
         // notification/deep-link opens go straight to the app.
         val playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
+        handleKordOAuthCallback(intent)
+
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
             KordAccountGate(database = database) {
