@@ -63,39 +63,45 @@ internal object KordCloudSync {
                         .putString(DEVICE_KEY, it).apply()
                 }
 
-            val events = database.historyEventsPage(
-                limit = 500,
-                offset = 0,
-                hideVideoSongs = true,
-                query = "",
-            )
-            val eventRows = JSONArray()
-            events.forEach { entry ->
-                val metadata = entry.song.song
-                val artists = entry.song.artists.joinToString(", ") { it.name }
-                val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
-                val durationMs = metadata.duration.takeIf { it > 0 }?.times(1000)
-                val listenedMs = entry.event.playTime.coerceAtLeast(0L)
-                val completed = durationMs?.let { listenedMs >= it * 0.9 } ?: false
-                val skipped = durationMs?.let { listenedMs < it * 0.3 } ?: false
-                eventRows.put(
-                    JSONObject()
-                        .put("user_id", user.id)
-                        .put("client_event_id", "$deviceId:${entry.event.id}")
-                        .put("track_key", key)
-                        .put("title", metadata.title)
-                        .put("artist", artists)
-                        .put("album", metadata.albumName)
-                        .put("source", if (metadata.isLocal) "local" else "kord")
-                        .put("duration_ms", durationMs ?: JSONObject.NULL)
-                        .put("listened_ms", listenedMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                        .put("completed", completed)
-                        .put("skipped", skipped)
-                        .put("played_at", entry.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toString())
-                        .put("context", JSONObject().put("device_id", deviceId))
+            var historyOffset = 0
+            while (true) {
+                val events = database.historyEventsPage(
+                    limit = 500,
+                    offset = historyOffset,
+                    hideVideoSongs = true,
+                    query = "",
                 )
+                if (events.isEmpty()) break
+                val eventRows = JSONArray()
+                events.forEach { entry ->
+                    val metadata = entry.song.song
+                    val artists = entry.song.artists.joinToString(", ") { it.name }
+                    val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
+                    val durationMs = metadata.duration.takeIf { it > 0 }?.times(1000)
+                    val listenedMs = entry.event.playTime.coerceAtLeast(0L)
+                    val completed = durationMs?.let { listenedMs >= it * 0.9 } ?: false
+                    val skipped = durationMs?.let { listenedMs < it * 0.3 } ?: false
+                    eventRows.put(
+                        JSONObject()
+                            .put("user_id", user.id)
+                            .put("client_event_id", "$deviceId:${entry.event.id}")
+                            .put("track_key", key)
+                            .put("title", metadata.title)
+                            .put("artist", artists)
+                            .put("album", metadata.albumName)
+                            .put("source", if (metadata.isLocal) "local" else "kord")
+                            .put("duration_ms", durationMs ?: JSONObject.NULL)
+                            .put("listened_ms", listenedMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                            .put("completed", completed)
+                            .put("skipped", skipped)
+                            .put("played_at", entry.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toString())
+                            .put("context", JSONObject().put("device_id", deviceId))
+                    )
+                }
+                postRows(baseUrl, apiKey, token, "listening_events", "user_id,client_event_id", eventRows)
+                historyOffset += events.size
+                if (events.size < 500) break
             }
-            postRows(baseUrl, apiKey, token, "listening_events", "user_id,client_event_id", eventRows)
 
             val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
             val savedRows = JSONArray()
