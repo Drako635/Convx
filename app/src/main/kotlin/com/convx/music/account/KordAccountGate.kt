@@ -1,6 +1,8 @@
 package com.convx.music.account
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -45,6 +47,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.net.URLEncoder
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -125,6 +130,65 @@ class KordAuthRepository(private val context: Context) {
         } else {
             "Revisá tu correo para confirmar la cuenta y después iniciá sesión."
         }
+    }
+
+    fun beginGoogleSignIn() {
+        val verifierBytes = ByteArray(32).also(SecureRandom()::nextBytes)
+        val verifier = Base64.encodeToString(verifierBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        val challenge = Base64.encodeToString(
+            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
+            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
+        )
+        writeOAuthVerifier(verifier)
+        val redirect = "com.convx.music://auth/callback"
+        val url = "$baseUrl/auth/v1/authorize?provider=google" +
+            "&redirect_to=" + URLEncoder.encode(redirect, "UTF-8") +
+            "&code_challenge=$challenge&code_challenge_method=s256"
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    suspend fun completeGoogleSignIn(uri: Uri) = withContext(Dispatchers.IO) {
+        require(uri.scheme == "com.convx.music" && uri.host == "auth" && uri.path == "/callback") {
+            "Enlace de inicio de sesión de Kord no válido."
+        }
+        uri.getQueryParameter("error_description")?.let { error(it) }
+        val code = uri.getQueryParameter("code").orEmpty()
+        require(code.isNotBlank()) { "Google no devolvió el código de autorización." }
+        val verifier = readOAuthVerifier() ?: error("La solicitud de Google venció. Volvé a intentarlo.")
+        val response = request(
+            "/auth/v1/token?grant_type=pkce",
+            JSONObject().put("auth_code", code).put("code_verifier", verifier),
+        )
+        acceptSession(response)
+        clearOAuthVerifier()
+    }
+
+    private fun writeOAuthVerifier(verifier: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(verifier.toByteArray(Charsets.UTF_8))
+        val buffer = ByteBuffer.allocate(4 + cipher.iv.size + encrypted.size)
+            .putInt(cipher.iv.size).put(cipher.iv).put(encrypted).array()
+        context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("oauth_pkce_verifier", Base64.encodeToString(buffer, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readOAuthVerifier(): String? {
+        val encoded = context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+            .getString("oauth_pkce_verifier", null) ?: return null
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        val buffer = ByteBuffer.wrap(bytes)
+        val iv = ByteArray(buffer.int).also(buffer::get)
+        val encrypted = ByteArray(buffer.remaining()).also(buffer::get)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+    }
+
+    private fun clearOAuthVerifier() {
+        context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .remove("oauth_pkce_verifier").apply()
     }
 
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
@@ -377,6 +441,9 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
                 ) {
                     if (busy) CircularProgressIndicator()
                     else Text(if (isRegister) { if (spanish) "Crear cuenta" else "Create account" } else { if (spanish) "Iniciar sesión" else "Sign in" })
+                }
+                TextButton(onClick = { runCatching { repository.beginGoogleSignIn() }.onFailure { message = it.message } }) {
+                    Text(if (spanish) "Continuar con Google" else "Continue with Google")
                 }
                 TextButton(onClick = { isRegister = !isRegister; message = null }) {
                     Text(if (isRegister) { if (spanish) "Ya tengo una cuenta · Iniciar sesión" else "I already have an account · Sign in" } else { if (spanish) "Crear una cuenta Kord" else "Create a Kord account" })
