@@ -117,7 +117,7 @@ internal object KordCloudSync {
                         .put("artist", artists)
                         .put("album", metadata.albumName)
                         .put("source", if (metadata.isLocal) "local" else "kord")
-                        .put("artwork_url", metadata.thumbnailUrl ?: JSONObject.NULL)
+                        .put("artwork_url", safeArtworkUrl(metadata.thumbnailUrl) ?: JSONObject.NULL)
                         .put("saved_at", metadata.likedDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toString() ?: JSONObject.NULL)
                 )
             }
@@ -139,7 +139,7 @@ internal object KordCloudSync {
                     localKey = entity.id,
                     name = entity.name,
                     description = entity.description,
-                    artworkUrl = entity.thumbnailUrl,
+                    artworkUrl = safeArtworkUrl(entity.thumbnailUrl),
                     updatedAt = entity.lastUpdateTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toString(),
                 ) ?: return@forEach
                 val tracks = database.playlistSongs(entity.id).first()
@@ -291,6 +291,9 @@ internal object KordCloudSync {
             connection.disconnect()
         }
     }
+
+    private fun safeArtworkUrl(value: String?): String? =
+        value?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
 
     private fun trackKey(id: String, local: Boolean, title: String, artist: String, album: String?): String {
         if (!local) return "kord:$id"
