@@ -53,6 +53,8 @@ internal object KordCloudSync {
             val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
             if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext
 
+            if (!isCloudSyncEnabled(baseUrl, apiKey, token, user.id)) return@withContext
+
             val deviceId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(DEVICE_KEY, null)
                 ?: UUID.randomUUID().toString().also {
@@ -116,12 +118,33 @@ internal object KordCloudSync {
             val device = JSONArray().put(
                 JSONObject()
                     .put("user_id", user.id)
+                    .put("device_key", deviceId)
                     .put("device_label", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
                     .put("platform", "android")
                     .put("last_seen_at", java.time.Instant.now().toString())
             )
-            postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_label", device)
+            postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
         }
+
+    private fun isCloudSyncEnabled(baseUrl: String, apiKey: String, token: String, userId: String): Boolean {
+        val connection = (URL("$baseUrl/rest/v1/user_preferences?select=cloud_sync_enabled&user_id=eq.$userId").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Could not read Kord cloud sync preference ($code)")
+            val raw = connection.inputStream.bufferedReader().use { it.readText() }
+            val rows = JSONArray(raw)
+            return if (rows.length() == 0) true else rows.getJSONObject(0).optBoolean("cloud_sync_enabled", true)
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private fun trackKey(id: String, local: Boolean, title: String, artist: String, album: String?): String {
         if (!local) return "kord:$id"
