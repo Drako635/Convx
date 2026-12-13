@@ -147,7 +147,7 @@ class KordAuthRepository(private val context: Context) {
         writeSession(response)
         val kordUser = KordUser(user.getString("id"), user.optString("email"))
         mutableState.value = KordAuthState.SignedIn(kordUser)
-        syncAccountBasics(kordUser, access)
+        runCatching { syncAccountBasics(kordUser, access) }
     }
 
     private fun syncAccountBasics(user: KordUser, accessToken: String) {
@@ -294,7 +294,7 @@ fun KordAccountGate(content: @Composable () -> Unit) {
 
     LaunchedEffect(repository) { repository.restore() }
 
-    when (val current = state) {
+    when (state) {
         is KordAuthState.SignedIn -> content()
         KordAuthState.Loading -> Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
