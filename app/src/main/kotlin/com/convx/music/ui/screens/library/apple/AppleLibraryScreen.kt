@@ -223,13 +223,13 @@ fun AppleLibraryScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.systemBackground),
+            .background(if (selectedFilter == "local") Color.Black else colors.systemBackground),
         contentPadding = pageInsets,
     ) {
         item(key = "top_gap", contentType = "gap") { Spacer(Modifier.height(firstItemGap)) }
 
         stickyHeader(key = "playlist_filters", contentType = "filters") {
-            Column {
+            Column(Modifier.fillMaxWidth().background(Color.Black)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -279,12 +279,14 @@ fun AppleLibraryScreen(
                     }
                 }
             }
-            }
-        }
-
-
-        if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
-            stickyHeader(key = "local_selection_toolbar", contentType = "selection_toolbar") {
+            if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(colors.secondarySystemBackground)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 val allLocalIds = localSongs.map { it.song.id }.toSet()
                 val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
                 Row(
@@ -308,8 +310,13 @@ fun AppleLibraryScreen(
                             .clickable { showDeleteLocalConfirmation = true }.padding(horizontal = 18.dp, vertical = 10.dp),
                         color = Color.White, style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold))
                 }
+                }
+            }
             }
         }
+
+
+
 
 
         if (needsAccess) {
@@ -318,12 +325,13 @@ fun AppleLibraryScreen(
             }
         } else if (selectedFilter == "local") {
             if (localSongs.isNotEmpty()) {
-                item(key = "local_songs_header", contentType = "section_header") {
+                stickyHeader(key = "local_songs_header", contentType = "section_header") {
                     Text(
                         text = stringResource(R.string.local_songs_header, localSongs.size),
                         style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
                         color = IosTheme.colors.label,
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
+                        modifier = Modifier.fillMaxWidth().background(Color.Black)
+                            .padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
                     )
                 }
                 items(localSongs, key = { "local_song_" + it.song.id }, contentType = { "local_song" }) { song ->
