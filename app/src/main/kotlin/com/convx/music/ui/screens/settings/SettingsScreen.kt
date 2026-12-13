@@ -307,7 +307,7 @@ private fun ProfileCard(accountName: String, accountImageUrl: String?, onClick: 
         )
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(
-                if (signedIn) accountName else "Sign in",
+                if (signedIn) accountName else stringResource(R.string.action_login),
                 style = IosTheme.typography.title3,
                 fontWeight = FontWeight.SemiBold,
                 color = IosTheme.colors.label,
