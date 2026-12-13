@@ -109,6 +109,7 @@ internal object KordCloudSync {
             likedSongs.forEach { song ->
                 val metadata = song.song
                 val artists = song.artists.joinToString(", ") { it.name }
+                val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
                 savedRows.put(
                     JSONObject()
                         .put("user_id", user.id)
