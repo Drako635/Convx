@@ -264,7 +264,7 @@ fun SettingsHubScreen(navController: NavController, hub: SettingsHub) {
 fun ColumnScope.SettingsHubBody(hub: SettingsHub, onAction: (SettingsAction) -> Unit) {
     hub.groups.forEachIndexed { index, group ->
         if (index > 0) Spacer(Modifier.height(28.dp))
-        SettingsLinkCard(group.title?.let(::localizedSettingsText), group.links, onAction)
+        SettingsLinkCard(group.title?.let { localizedSettingsText(it) }, group.links, onAction)
     }
 }
 
