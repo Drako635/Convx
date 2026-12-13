@@ -5,6 +5,7 @@ type ListenEvent = {
   title: string | null;
   artist: string | null;
   album: string | null;
+  genre: string | null;
   source: string;
   duration_ms: number | null;
   listened_ms: number;
@@ -48,10 +49,10 @@ Deno.serve(async (req: Request) => {
 
   const { data: events, error: eventsError } = await supabase
     .from("listening_events")
-    .select("track_key,title,artist,album,source,duration_ms,listened_ms,completed,skipped,played_at")
+     .select("track_key,title,artist,album,genre,source,duration_ms,listened_ms,completed,skipped,played_at")
     .eq("user_id", userId)
     .order("played_at", { ascending: false })
-    .limit(1000);
+    .range(0, 999);
   if (eventsError) return json({ error: "history_unavailable" }, 503);
   const rows = (events ?? []) as ListenEvent[];
   if (rows.length === 0) {
@@ -59,6 +60,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const artistScores = new Map<string, { score: number; plays: number }>();
+  const genreScores = new Map<string, { score: number; plays: number }>();
   const recentCutoff = Date.now() - 45 * 24 * 60 * 60 * 1000;
   const oldCutoff = Date.now() - 365 * 24 * 60 * 60 * 1000;
   const recentTracks = new Set<string>();
@@ -77,6 +79,13 @@ Deno.serve(async (req: Request) => {
       current.plays += 1;
       artistScores.set(artist, current);
     }
+    const genre = (event.genre ?? "").trim();
+    if (genre) {
+      const current = genreScores.get(genre) ?? { score: 0, plays: 0 };
+      current.score += score;
+      current.plays += 1;
+      genreScores.set(genre, current);
+    }
     if (playedAt >= recentCutoff) recentTracks.add(event.track_key);
     if (playedAt < recentCutoff && playedAt >= oldCutoff && !event.skipped &&
         event.title && artist && !recentTracks.has(event.track_key)) {
@@ -94,11 +103,16 @@ Deno.serve(async (req: Request) => {
     .sort((a, b) => b[1].score - a[1].score)
     .slice(0, 20)
     .map(([name, value]) => ({ name, score: Math.round(value.score * 100) / 100, plays: value.plays }));
+  const topGenres = [...genreScores.entries()]
+    .sort((a, b) => b[1].score - a[1].score)
+    .slice(0, 20)
+    .map(([name, value]) => ({ name, score: Math.round(value.score * 100) / 100, plays: value.plays }));
   const tasteProfile = {
     version: 1,
     analyzed_events: rows.length,
     generated_at: new Date().toISOString(),
     top_artists: topArtists.slice(0, 10),
+    top_genres: topGenres.slice(0, 10),
     signals: {
       completed_plays: rows.filter((e) => e.completed).length,
       skips: rows.filter((e) => e.skipped).length,
@@ -106,7 +120,7 @@ Deno.serve(async (req: Request) => {
     },
   };
   const { error: profileError } = await supabase.from("ai_profile_snapshots").upsert({
-    user_id: userId, taste_profile: tasteProfile, top_artists: topArtists, top_genres: [],
+    user_id: userId, taste_profile: tasteProfile, top_artists: topArtists, top_genres: topGenres,
     updated_at: new Date().toISOString(),
   }, { onConflict: "user_id" });
   if (profileError) return json({ error: "profile_save_failed" }, 503);
