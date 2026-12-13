@@ -394,6 +394,10 @@ class FloatingTabBarScrollConnection(
     var isInline by mutableStateOf(initialIsInline)
         private set
 
+    /** Entire bottom navigation visibility, separate from the compact inline morph. */
+    var isHidden by mutableStateOf(false)
+        private set
+
     private var accumulatedScroll = 0f
 
     // Plain arrays are read during drawing; snapshot state would invalidate every frame.
@@ -418,11 +422,13 @@ class FloatingTabBarScrollConnection(
 
     fun expand() {
         isInline = false
+        isHidden = false
         accumulatedScroll = 0f
     }
 
     fun inline() {
         isInline = true
+        isHidden = true
         accumulatedScroll = 0f
     }
 
@@ -450,11 +456,13 @@ class FloatingTabBarScrollConnection(
         when (inlineBehavior) {
             FloatingTabBarInlineBehavior.OnScrollDown -> {
                 // Collapse needs more hysteresis to avoid flicker; expansion should respond sooner.
-                if (accumulatedScroll <= -scrollThresholdPx && !isInline) {
+                if (accumulatedScroll <= -scrollThresholdPx && !isHidden) {
                     isInline = true
+                    isHidden = true
                     accumulatedScroll = 0f
-                } else if (accumulatedScroll >= expandThresholdPx && isInline) {
+                } else if (accumulatedScroll >= expandThresholdPx && isHidden) {
                     isInline = false
+                    isHidden = false
                     accumulatedScroll = 0f
                 }
             }
