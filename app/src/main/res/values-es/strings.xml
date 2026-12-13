@@ -740,4 +740,5 @@ Kord solo extrae tu token; todo lo demás se almacena localmente.</string>
     <string name="jam_audio_unavailable">El audio no está disponible.</string>
     <string name="jam_locally_paused">La reproducción está pausada en este dispositivo.</string>
     <string name="jam_retry_audio">Reintentar audio</string>
+    <string name="youtube_trending">Tendencias de YouTube Music</string>
 </resources>
