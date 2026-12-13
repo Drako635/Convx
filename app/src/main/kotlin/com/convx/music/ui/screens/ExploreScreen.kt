@@ -155,6 +155,9 @@ fun ExploreScreen(
     val coroutineScope = rememberCoroutineScope()
     val explorePage by exploreViewModel.explorePage.collectAsStateWithLifecycle()
     val recommended by exploreViewModel.recommendedForYou.collectAsStateWithLifecycle()
+    val podcasts by exploreViewModel.podcasts.collectAsStateWithLifecycle()
+    val newArtists by exploreViewModel.newArtists.collectAsStateWithLifecycle()
+    val risingArtists by exploreViewModel.risingArtists.collectAsStateWithLifecycle()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
     val art by tilesViewModel.art.collectAsStateWithLifecycle()
     val spotifyTopSongs by spotifyImportViewModel.spotifyGlobalTopSongs.collectAsStateWithLifecycle()
@@ -212,6 +215,9 @@ fun ExploreScreen(
     val newTitle = stringResource(R.string.new_release_albums)
     val topTitle = stringResource(R.string.youtube_trending)
     val spotifyTitle = stringResource(R.string.spotify_trending)
+    val podcastsTitle = stringResource(R.string.explore_podcasts)
+    val newArtistsTitle = stringResource(R.string.explore_new_artists)
+    val risingArtistsTitle = stringResource(R.string.explore_rising_artists)
 
     @Composable
     fun Tile(item: YTItem, card: @Composable () -> Unit) = YtPopTile(
@@ -257,6 +263,15 @@ fun ExploreScreen(
             Tile(item) { ShelfCard(item) }
         }
         exploreShelf("spotify_trending", spotifyTitle, spotifyTopSongs, sideInset) { item ->
+            Tile(item) { ShelfCard(item) }
+        }
+        exploreShelf("podcasts", podcastsTitle, podcasts, sideInset) { item ->
+            Tile(item) { ShelfCard(item) }
+        }
+        exploreShelf("new_artists", newArtistsTitle, newArtists, sideInset) { item ->
+            Tile(item) { ShelfCard(item) }
+        }
+        exploreShelf("rising_artists", risingArtistsTitle, risingArtists, sideInset) { item ->
             Tile(item) { ShelfCard(item) }
         }
         if (moods.isNotEmpty()) {
