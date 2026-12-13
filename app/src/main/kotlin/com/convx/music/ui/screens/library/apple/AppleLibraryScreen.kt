@@ -401,6 +401,7 @@ fun AppleLibraryScreen(
             }
         }
     }
+    }
 
     if (showDeleteLocalConfirmation) {
         AlertDialog(
