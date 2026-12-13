@@ -11,6 +11,7 @@ import com.convx.music.ui.component.sf
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -816,6 +817,7 @@ private fun EmptyNote(text: String) {
  * by title — with the app's A–Z scrub rail on the trailing edge. [placeholder], when
  * set, stands in for the buttons and rows (no access yet, nothing found).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AppleSongList(
     title: String,
@@ -891,14 +893,16 @@ internal fun AppleSongList(
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
             return@AppleSubpage
         }
-        // Selection controls are rendered as an ordinary item in this same LazyColumn.
-        // They therefore travel with the songs instead of staying in the pinned toolbar.
+        // Keep bulk-selection actions pinned below the toolbar while the song list scrolls.
         if (localFileActions != null && selectedIds.isNotEmpty()) {
-            item(key = "local_selection_actions", contentType = "selection_actions") {
+            stickyHeader(key = "local_selection_actions") {
                 val allSongIds = songs.map { it.id }.toSet()
                 val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(IosTheme.colors.systemBackground.copy(alpha = 0.96f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1041,19 +1045,21 @@ private fun LocalSongRow(
         onClick = onClick,
         onLongClick = onLongClick,
         trailing = {
-            if (selectionMode) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape)
-                        .background(if (selected) IosTheme.tint else Color.Transparent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
-                    else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
-                        drawContent()
-                        drawCircle(unselectedColor, style = Stroke(width = 1.5.dp.toPx()))
-                    })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                            .background(if (selected) IosTheme.tint else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
+                        else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
+                            drawContent()
+                            drawCircle(unselectedColor, style = Stroke(width = 1.5.dp.toPx()))
+                        })
+                    }
                 }
-            } else {
+                // Keep the per-song overflow menu available even during multi-selection.
                 Box {
                     Box(
                         contentAlignment = Alignment.Center,
