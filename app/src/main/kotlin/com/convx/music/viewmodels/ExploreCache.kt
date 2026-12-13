@@ -20,6 +20,13 @@ object ExploreCache {
         private set
     @Volatile var recommended: List<YTItem>? = null
         private set
+    @Volatile var podcasts: List<YTItem> = emptyList()
+        private set
+    @Volatile var newArtists: List<YTItem> = emptyList()
+        private set
+    @Volatile var risingArtists: List<YTItem> = emptyList()
+        private set
+    @Volatile private var discoveryAt = 0L
     @Volatile private var pageAt = 0L
 
     val isFresh: Boolean get() = page != null && System.currentTimeMillis() - pageAt < FRESH_MS
@@ -27,6 +34,20 @@ object ExploreCache {
     fun put(page: ExplorePage) {
         this.page = page
         pageAt = System.currentTimeMillis()
+    }
+
+    val discoveryIsFresh: Boolean
+        get() = discoveryAt != 0L && System.currentTimeMillis() - discoveryAt < 24 * 60 * 60_000L
+
+    fun putDiscovery(
+        podcasts: List<YTItem>,
+        newArtists: List<YTItem>,
+        risingArtists: List<YTItem>,
+    ) {
+        this.podcasts = podcasts
+        this.newArtists = newArtists
+        this.risingArtists = risingArtists
+        discoveryAt = System.currentTimeMillis()
     }
 
     fun putRecommended(items: List<YTItem>) {
