@@ -1,0 +1,327 @@
+package com.convx.music.account
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.convx.music.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+private const val SESSION_PREFS = "kord_auth_session"
+private const val SESSION_VALUE = "encrypted_session"
+private const val KEY_ALIAS = "kord_supabase_session_key"
+
+data class KordUser(val id: String, val email: String)
+
+sealed interface KordAuthState {
+    data object Loading : KordAuthState
+    data object SignedOut : KordAuthState
+    data class SignedIn(val user: KordUser) : KordAuthState
+}
+
+class KordAuthRepository(private val context: Context) {
+    private val mutableState = MutableStateFlow<KordAuthState>(KordAuthState.Loading)
+    val state = mutableState.asStateFlow()
+
+    private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+    private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+
+    suspend fun restore() = withContext(Dispatchers.IO) {
+        if (baseUrl.isBlank() || apiKey.isBlank()) {
+            mutableState.value = KordAuthState.SignedOut
+            return@withContext
+        }
+        val stored = runCatching { readSession() }.getOrNull()
+        if (stored == null) {
+            mutableState.value = KordAuthState.SignedOut
+            return@withContext
+        }
+        val session = runCatching {
+            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 30L) {
+                refresh(stored.getString("refresh_token"))
+            } else stored
+        }.getOrNull()
+        if (session == null) {
+            clearSession()
+            mutableState.value = KordAuthState.SignedOut
+            return@withContext
+        }
+        val user = session.optJSONObject("user")
+        val id = user?.optString("id").orEmpty()
+        val email = user?.optString("email").orEmpty()
+        if (id.isBlank()) {
+            clearSession()
+            mutableState.value = KordAuthState.SignedOut
+        } else {
+            writeSession(session)
+            mutableState.value = KordAuthState.SignedIn(KordUser(id, email))
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): String? = withContext(Dispatchers.IO) {
+        val response = request(
+            "/auth/v1/token?grant_type=password",
+            JSONObject().put("email", email).put("password", password)
+        )
+        acceptSession(response)
+        null
+    }
+
+    suspend fun signUp(email: String, password: String): String? = withContext(Dispatchers.IO) {
+        val response = request(
+            "/auth/v1/signup",
+            JSONObject().put("email", email).put("password", password)
+        )
+        if (response.has("access_token")) {
+            acceptSession(response)
+            null
+        } else {
+            "Revisá tu correo para confirmar la cuenta y después iniciá sesión."
+        }
+    }
+
+    suspend fun signOut() = withContext(Dispatchers.IO) {
+        val session = runCatching { readSession() }.getOrNull()
+        val token = session?.optString("access_token").orEmpty()
+        if (token.isNotBlank()) {
+            runCatching { request("/auth/v1/logout", null, token) }
+        }
+        clearSession()
+        mutableState.value = KordAuthState.SignedOut
+    }
+
+    private fun acceptSession(response: JSONObject) {
+        val user = response.optJSONObject("user") ?: error("Supabase no devolvió el usuario.")
+        val access = response.optString("access_token")
+        val refresh = response.optString("refresh_token")
+        require(access.isNotBlank() && refresh.isNotBlank()) {
+            "La cuenta requiere confirmación por correo antes de iniciar sesión."
+        }
+        val expiresIn = response.optLong("expires_in", 3600L)
+        response.put("expires_at", System.currentTimeMillis() / 1000L + expiresIn)
+        writeSession(response)
+        mutableState.value = KordAuthState.SignedIn(
+            KordUser(user.getString("id"), user.optString("email"))
+        )
+    }
+
+    private fun refresh(refreshToken: String): JSONObject {
+        val response = request(
+            "/auth/v1/token?grant_type=refresh_token",
+            JSONObject().put("refresh_token", refreshToken)
+        )
+        return response
+    }
+
+    private fun request(path: String, body: JSONObject?, bearer: String? = null): JSONObject {
+        check(baseUrl.startsWith("https://") && apiKey.isNotBlank()) {
+            "Falta configurar Supabase URL y publishable key en esta compilación."
+        }
+        val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = if (body == null) "GET" else "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer ${bearer ?: apiKey}")
+            if (body != null) {
+                doOutput = true
+                outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (code !in 200..299) {
+                val message = json.optString("msg").ifBlank {
+                    json.optString("message").ifBlank { json.optString("error_description") }
+                }
+                throw IllegalStateException(message.ifBlank { "Error de Supabase ($code)." })
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun readSession(): JSONObject? {
+        val encrypted = context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+            .getString(SESSION_VALUE, null) ?: return null
+        val bytes = Base64.decode(encrypted, Base64.DEFAULT)
+        val buffer = ByteBuffer.wrap(bytes)
+        val iv = ByteArray(buffer.int).also(buffer::get)
+        val cipherText = ByteArray(buffer.remaining()).also(buffer::get)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return JSONObject(String(cipher.doFinal(cipherText), Charsets.UTF_8))
+    }
+
+    private fun writeSession(session: JSONObject) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        val encrypted = cipher.doFinal(session.toString().toByteArray(Charsets.UTF_8))
+        val buffer = ByteBuffer.allocate(4 + iv.size + encrypted.size)
+            .putInt(iv.size).put(iv).put(encrypted).array()
+        context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SESSION_VALUE, Base64.encodeToString(buffer, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun clearSession() {
+        context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .remove(SESSION_VALUE).apply()
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+}
+
+@Composable
+fun KordAccountGate(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val repository = remember(context) { KordAuthRepository(context.applicationContext) }
+    val state by repository.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var isRegister by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val spanish = remember { java.util.Locale.getDefault().language == "es" }
+
+    LaunchedEffect(repository) { repository.restore() }
+
+    when (val current = state) {
+        is KordAuthState.SignedIn -> content()
+        KordAuthState.Loading -> Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(12.dp))
+                Text(if (spanish) "Conectando con Kord…" else "Connecting to Kord…")
+            }
+        }
+        KordAuthState.SignedOut -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("Kord", style = MaterialTheme.typography.displayMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (spanish) "Tu música, tu cuenta, en todos tus dispositivos." else "Your music, your account, across your devices.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(Modifier.height(28.dp))
+                OutlinedTextField(
+                    value = email, onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (spanish) "Correo electrónico" else "Email") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (spanish) "Contraseña" else "Password") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                message?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            message = null
+                            runCatching {
+                                if (isRegister) repository.signUp(email.trim(), password)
+                                else repository.signIn(email.trim(), password)
+                            }.onSuccess { message = it }
+                                .onFailure { message = it.message ?: if (spanish) "No se pudo conectar." else "Could not connect." }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy && email.contains("@") && password.length >= 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    if (busy) CircularProgressIndicator()
+                    else Text(if (isRegister) { if (spanish) "Crear cuenta" else "Create account" } else { if (spanish) "Iniciar sesión" else "Sign in" })
+                }
+                TextButton(onClick = { isRegister = !isRegister; message = null }) {
+                    Text(if (isRegister) { if (spanish) "Ya tengo una cuenta · Iniciar sesión" else "I already have an account · Sign in" } else { if (spanish) "Crear una cuenta Kord" else "Create a Kord account" })
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    if (spanish) "Tu música local permanece en el dispositivo. La cuenta permite sincronizar tus datos y preferencias." else "Your local music stays on your device. Your account enables syncing your data and preferences.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
