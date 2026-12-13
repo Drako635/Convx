@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Spring
@@ -302,6 +303,13 @@ internal fun AppRootContent(
             val floatingNavBarScrollConnection = rememberFloatingTabBarScrollConnection(
                 // Hide while scrolling down; a short upward gesture restores it immediately.
                 // This connection is attached above the NavHost, so it applies to every tab.
+                expandThreshold = 8.dp,
+                inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
+            )
+            // Independent scroll state for the top floating tab pill. Keeping this separate
+            // prevents the top pill from changing the bottom navigation's visibility.
+            val topPillScrollConnection = rememberFloatingTabBarScrollConnection(
+                scrollThreshold = 50.dp,
                 expandThreshold = 8.dp,
                 inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
             )
@@ -939,6 +947,7 @@ internal fun AppRootContent(
                                     .nestedScroll(backdropFreezeConnection)
                                     .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                                     .nestedScroll(floatingNavBarScrollConnection)
+                                    .nestedScroll(topPillScrollConnection)
                             ) {
                                 AppNavHost(
                                 navController = navController,
@@ -1013,18 +1022,30 @@ internal fun AppRootContent(
                                     val morph = NavMorph(this@SharedTransitionLayout, this)
                                     Box(Modifier.fillMaxSize()) {
                                         if (asPill) {
-                                            AppTabViewTopPill(
-                                                navigationItems = visibleRailItems,
-                                                currentRoute = effectiveRoute,
-                                                onItemClick = onRailClick,
-                                                onOpenSidebar = { topNavMenuOpen = true },
-                                                pureBlack = pureBlack,
-                                                morph = morph,
-                                                modifier = Modifier
-                                                    .align(Alignment.TopCenter)
-                                                    .windowInsetsPadding(windowsInsets.only(WindowInsetsSides.Top))
-                                                    .padding(top = 6.dp),
-                                            )
+                                            AnimatedVisibility(
+                                                visible = !topPillScrollConnection.isHidden,
+                                                enter = slideInVertically(
+                                                    animationSpec = tween(190),
+                                                    initialOffsetY = { -it },
+                                                ) + fadeIn(animationSpec = tween(160)),
+                                                exit = slideOutVertically(
+                                                    animationSpec = tween(150),
+                                                    targetOffsetY = { -it },
+                                                ) + fadeOut(animationSpec = tween(120)),
+                                                modifier = Modifier.align(Alignment.TopCenter),
+                                            ) {
+                                                AppTabViewTopPill(
+                                                    navigationItems = visibleRailItems,
+                                                    currentRoute = effectiveRoute,
+                                                    onItemClick = onRailClick,
+                                                    onOpenSidebar = { topNavMenuOpen = true },
+                                                    pureBlack = pureBlack,
+                                                    morph = morph,
+                                                    modifier = Modifier
+                                                        .windowInsetsPadding(windowsInsets.only(WindowInsetsSides.Top))
+                                                        .padding(top = 6.dp),
+                                                )
+                                            }
                                         } else {
                                             AppFloatingSideBar(
                                                 navigationItems = visibleRailItems,
