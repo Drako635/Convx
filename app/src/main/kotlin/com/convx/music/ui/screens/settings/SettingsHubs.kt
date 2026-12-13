@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,54 @@ data class SettingsHub(
 }
 
 private fun route(r: String) = SettingsAction.Route(r)
+
+@Composable
+private fun localizedSettingsText(value: String): String = when (value) {
+    "Player & Lyrics" -> stringResource(R.string.settings_hub_player)
+    "Playback & Audio" -> stringResource(R.string.settings_hub_playback)
+    "Appearance" -> stringResource(R.string.settings_hub_appearance)
+    "Accounts & Services" -> stringResource(R.string.settings_hub_accounts)
+    "Player" -> stringResource(R.string.settings_group_player)
+    "Lyrics" -> stringResource(R.string.settings_group_lyrics)
+    "Player design" -> stringResource(R.string.settings_player_design)
+    "Controls & layout" -> stringResource(R.string.settings_controls_layout)
+    "Player icons" -> stringResource(R.string.settings_player_icons)
+    "Lyrics style" -> stringResource(R.string.settings_lyrics_style)
+    "Lyrics effects" -> stringResource(R.string.settings_lyrics_effects)
+    "Sound" -> stringResource(R.string.settings_group_sound)
+    "Equalizer" -> stringResource(R.string.settings_equalizer)
+    "Playback quality & behavior" -> stringResource(R.string.settings_playback_quality)
+    "Song transitions" -> stringResource(R.string.settings_song_transitions)
+    "Theme & colors" -> stringResource(R.string.settings_theme_colors)
+    "Theme" -> stringResource(R.string.settings_theme)
+    "Make your own" -> stringResource(R.string.settings_make_your_own)
+    "Liquid Glass" -> stringResource(R.string.settings_liquid_glass)
+    "App" -> stringResource(R.string.settings_group_app)
+    "Font" -> stringResource(R.string.settings_font)
+    "Layout & home" -> stringResource(R.string.settings_layout_home)
+    "Home feed order" -> stringResource(R.string.settings_home_feed_order)
+    "Accounts" -> stringResource(R.string.settings_group_accounts)
+    "Card, Vinyl, Clover, Apple Music — live previews" -> stringResource(R.string.settings_desc_player_design)
+    "Thumbnail, mini player, buttons and badges" -> stringResource(R.string.settings_desc_controls_layout)
+    "Choose the playback control icons" -> stringResource(R.string.settings_desc_player_icons)
+    "Animated artwork behind the player" -> stringResource(R.string.settings_desc_canvas)
+    "Animation, position, scrolling and swipe — live preview" -> stringResource(R.string.settings_desc_lyrics_style)
+    "Style, fonts, size, glow and blur" -> stringResource(R.string.settings_desc_lyrics_effects)
+    "Shape the sound" -> stringResource(R.string.settings_desc_equalizer)
+    "Spatial sound, profiles and intensity" -> stringResource(R.string.settings_desc_immersive_audio)
+    "Quality, normalization, silence skip, queue, autoplay and output" -> stringResource(R.string.settings_desc_playback_quality)
+    "Crossfade, gapless and Automix" -> stringResource(R.string.settings_desc_song_transitions)
+    "Accent, dark mode and pure black" -> stringResource(R.string.settings_desc_theme)
+    "Design a theme from scratch" -> stringResource(R.string.settings_desc_make_your_own)
+    "Blur, tint, highlights and lens" -> stringResource(R.string.settings_desc_liquid_glass)
+    "App typeface" -> stringResource(R.string.settings_desc_font)
+    "Language, default tab, density, home" -> stringResource(R.string.settings_desc_layout_home)
+    "Arrange home sections" -> stringResource(R.string.settings_desc_home_feed_order)
+    "Sign-in, sync and ListenBrainz" -> stringResource(R.string.settings_desc_youtube)
+    "Connect and import playlists" -> stringResource(R.string.settings_desc_spotify)
+    else -> value
+}
+
 
 /** The settings tree: root categories, the pages they open, and every destination under them. */
 object SettingsHubs {
@@ -187,13 +236,13 @@ fun rememberSettingsActionHandler(navController: NavController): (SettingsAction
 fun SettingsSheetHost(navController: NavController) {
     val close = { SettingsSheets.open = null }
     when (SettingsSheets.open) {
-        SettingsAction.PlayerDesign -> IosPageSheet("Player design", close) {
+        SettingsAction.PlayerDesign -> IosPageSheet(localizedSettingsText("Player design"), close) {
             PlayerDesignSheetContent(onMoreOptions = {
                 close()
                 navController.navigate("settings/appearance/playertheme")
             })
         }
-        SettingsAction.LyricsStyle -> IosPageSheet("Lyrics style", close) { LyricsAnimationSheetContent() }
+        SettingsAction.LyricsStyle -> IosPageSheet(localizedSettingsText("Lyrics style"), close) { LyricsAnimationSheetContent() }
         SettingsAction.AppleMusicImport -> AppleMusicImportDialogHost(
             navController = navController,
             onCloseSheet = { SettingsSheets.open = null },
@@ -206,7 +255,7 @@ fun SettingsSheetHost(navController: NavController) {
 @Composable
 fun SettingsHubScreen(navController: NavController, hub: SettingsHub) {
     val onAction = rememberSettingsActionHandler(navController)
-    SettingsPage(navController = navController, title = hub.title, horizontalPadding = 16.dp) {
+    SettingsPage(navController = navController, title = localizedSettingsText(hub.title), horizontalPadding = 16.dp) {
         SettingsHubBody(hub, onAction)
     }
 }
@@ -215,7 +264,7 @@ fun SettingsHubScreen(navController: NavController, hub: SettingsHub) {
 fun ColumnScope.SettingsHubBody(hub: SettingsHub, onAction: (SettingsAction) -> Unit) {
     hub.groups.forEachIndexed { index, group ->
         if (index > 0) Spacer(Modifier.height(28.dp))
-        SettingsLinkCard(group.title, group.links, onAction)
+        SettingsLinkCard(group.title?.let(::localizedSettingsText), group.links, onAction)
     }
 }
 
@@ -229,7 +278,7 @@ fun SettingsLinkCard(
 ) {
     Column(Modifier.fillMaxWidth()) {
         if (title != null) Text(
-            title,
+            localizedSettingsText(title),
             style = IosTheme.typography.footnote,
             fontWeight = FontWeight.SemiBold,
             color = IosTheme.colors.secondaryLabel,
@@ -294,7 +343,7 @@ fun SettingsLinkRow(link: SettingsLink, trailing: String?, selected: Boolean, on
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(link.title, style = IosTheme.typography.body, color = IosTheme.colors.label)
+            Text(localizedSettingsText(link.title), style = IosTheme.typography.body, color = IosTheme.colors.label)
             if (link.subtitle != null) Text(
                 link.subtitle,
                 style = IosTheme.typography.footnote,
