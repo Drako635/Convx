@@ -47,14 +47,18 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, skipped: true, reason: "learning_or_sync_disabled" });
   }
 
-  const { data: events, error: eventsError } = await supabase
-    .from("listening_events")
-     .select("track_key,title,artist,album,genre,source,duration_ms,listened_ms,completed,skipped,played_at")
-    .eq("user_id", userId)
-    .order("played_at", { ascending: false })
-    .range(0, 999);
-  if (eventsError) return json({ error: "history_unavailable" }, 503);
-  const rows = (events ?? []) as ListenEvent[];
+  const rows: ListenEvent[] = [];
+  for (let offset = 0; offset < 10000; offset += 1000) {
+    const { data: page, error: pageError } = await supabase
+      .from("listening_events")
+      .select("track_key,title,artist,album,genre,source,duration_ms,listened_ms,completed,skipped,played_at")
+      .eq("user_id", userId)
+      .order("played_at", { ascending: false })
+      .range(offset, offset + 999);
+    if (pageError) return json({ error: "history_unavailable" }, 503);
+    rows.push(...((page ?? []) as ListenEvent[]));
+    if (!page || page.length < 1000) break;
+  }
   if (rows.length === 0) {
     return json({ ok: true, analyzed_events: 0, recommendations: 0, message: "not_enough_history" });
   }
