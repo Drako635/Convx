@@ -87,6 +87,7 @@ private fun localizedSettingsText(value: String): String = when (value) {
     "Playback & Audio" -> stringResource(R.string.settings_hub_playback)
     "Appearance" -> stringResource(R.string.settings_hub_appearance)
     "Accounts & Services" -> stringResource(R.string.settings_hub_accounts)
+    "Listen Together" -> stringResource(R.string.listen_together)
     "Player" -> stringResource(R.string.settings_group_player)
     "Lyrics" -> stringResource(R.string.settings_group_lyrics)
     "Player design" -> stringResource(R.string.settings_player_design)
