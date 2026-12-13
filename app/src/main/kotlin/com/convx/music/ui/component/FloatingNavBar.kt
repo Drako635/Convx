@@ -20,6 +20,7 @@ import com.convx.music.utils.rememberPreference
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -27,6 +28,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -168,22 +170,34 @@ fun AppFloatingNavBar(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            AppFloatingNavBarChrome(
-                navigationItems = navigationItems,
-                currentRoute = currentRoute,
-                onItemClick = onItemClick,
-                scrollConnection = scrollConnection,
-                pureBlack = pureBlack,
-                showPlayerAccessory = showPlayerAccessory,
-                onAccessoryClick = onAccessoryClick,
-                onAccessoryLyricsClick = onAccessoryLyricsClick,
-                onAccessoryQueueClick = onAccessoryQueueClick,
-                onAccessoryLongClick = onAccessoryLongClick,
-                tabContextMenu = tabContextMenu,
-                searchModeActive = navSearch.visualActive,
-                navSearch = navSearch,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AnimatedVisibility(
+                visible = !scrollConnection.isHidden,
+                enter = slideInVertically(
+                    animationSpec = tween(180),
+                    initialOffsetY = { it },
+                ) + fadeIn(animationSpec = tween(150)),
+                exit = slideOutVertically(
+                    animationSpec = tween(140),
+                    targetOffsetY = { it },
+                ) + fadeOut(animationSpec = tween(120)),
+            ) {
+                AppFloatingNavBarChrome(
+                    navigationItems = navigationItems,
+                    currentRoute = currentRoute,
+                    onItemClick = onItemClick,
+                    scrollConnection = scrollConnection,
+                    pureBlack = pureBlack,
+                    showPlayerAccessory = showPlayerAccessory,
+                    onAccessoryClick = onAccessoryClick,
+                    onAccessoryLyricsClick = onAccessoryLyricsClick,
+                    onAccessoryQueueClick = onAccessoryQueueClick,
+                    onAccessoryLongClick = onAccessoryLongClick,
+                    tabContextMenu = tabContextMenu,
+                    searchModeActive = navSearch.visualActive,
+                    navSearch = navSearch,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
     }
