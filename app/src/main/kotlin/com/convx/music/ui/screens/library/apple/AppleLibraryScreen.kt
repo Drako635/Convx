@@ -228,7 +228,7 @@ fun AppleLibraryScreen(
     ) {
         item(key = "top_gap", contentType = "gap") { Spacer(Modifier.height(firstItemGap)) }
 
-        item(key = "playlist_filters", contentType = "filters") {
+        stickyHeader(key = "playlist_filters", contentType = "filters") {
             Column {
             Row(
                 modifier = Modifier
@@ -279,6 +279,35 @@ fun AppleLibraryScreen(
                     }
                 }
             }
+            }
+        }
+
+
+        if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
+            stickyHeader(key = "local_selection_toolbar", contentType = "selection_toolbar") {
+                val allLocalIds = localSongs.map { it.song.id }.toSet()
+                val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(colors.secondarySystemBackground)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.local_selection_count, selectedLocalSongIds.size),
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
+                        Text(
+                            if (allSelected) stringResource(R.string.local_deselect_all) else stringResource(R.string.local_select_all),
+                            modifier = Modifier.clickable { selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds },
+                            color = IosTheme.tint, style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
+                        )
+                    }
+                    Text(stringResource(R.string.local_delete),
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFD92D20))
+                            .clickable { showDeleteLocalConfirmation = true }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        color = Color.White, style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold))
+                }
             }
         }
 
@@ -371,69 +400,6 @@ fun AppleLibraryScreen(
                 )
             }
         }
-    }
-
-    if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
-        val allLocalIds = localSongs.map { it.song.id }.toSet()
-        val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(
-                    top = pageInsets.calculateTopPadding() + firstItemGap + 100.dp,
-                )
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .height(48.dp)
-                .iosGlass(
-                    shape = ContinuousRoundedRectangle(18.dp),
-                    spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
-                )
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        text = stringResource(R.string.local_selection_count, selectedLocalSongIds.size),
-                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                        color = IosTheme.colors.label,
-                    )
-                    Text(
-                        text = if (allSelected) stringResource(R.string.local_deselect_all) else stringResource(R.string.local_select_all),
-                        modifier = Modifier.clickable {
-                            selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds
-                        },
-                        color = IosTheme.tint,
-                        style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.local_cancel),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedLocalSongIds = emptySet() }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = IosTheme.colors.secondaryLabel,
-                        style = SfStyle(14.sp, 18.sp),
-                    )
-                    Text(
-                        text = stringResource(R.string.local_delete),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFD92D20))
-                            .clickable { showDeleteLocalConfirmation = true }
-                            .padding(horizontal = 13.dp, vertical = 8.dp),
-                        color = Color.White,
-                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                    )
-                }
-            }
-        }
-    }
     }
 
     if (showDeleteLocalConfirmation) {
