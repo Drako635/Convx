@@ -142,6 +142,7 @@ import com.convx.music.ui.ios.component.IosMenuItem
 import com.convx.music.ui.ios.component.IosMenuSection
 import com.convx.music.ui.ios.foundation.IosMetrics
 import com.convx.music.ui.ios.foundation.IosTheme
+import com.convx.music.ui.ios.foundation.iosGlass
 import com.convx.music.ui.ios.foundation.iosRowPress
 import com.convx.music.ui.menu.AddToPlaylistDialog
 import com.convx.music.ui.utils.albumRoute
@@ -218,6 +219,7 @@ fun AppleLibraryScreen(
     val firstItemGap = if (tabletLayout) 8.dp else {
         maxOf(pageInsets.calculateTopPadding(), 136.dp) - pageInsets.calculateTopPadding()
     }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -280,54 +282,6 @@ fun AppleLibraryScreen(
             }
         }
 
-        // This action strip is a normal LazyColumn item, so it scrolls with the
-        // local-song rows; only the app's global toolbar remains pinned.
-        if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty()) {
-            item(key = "local_selection_actions", contentType = "selection_actions") {
-                val allLocalIds = localSongs.map { it.song.id }.toSet()
-                val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "${selectedLocalSongIds.size} seleccionada(s)",
-                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                            color = IosTheme.colors.label,
-                        )
-                        Text(
-                            text = if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
-                            modifier = Modifier.clickable {
-                                selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds
-                            },
-                            color = IosTheme.tint,
-                            style = SfStyle(13.sp, 18.sp, FontWeight.Medium),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Cancelar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                .clickable { selectedLocalSongIds = emptySet() }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            color = IosTheme.colors.secondaryLabel,
-                            style = SfStyle(14.sp, 18.sp),
-                        )
-                        Text(
-                            text = "Eliminar",
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFD92D20))
-                                .clickable { showDeleteLocalConfirmation = true }
-                                .padding(horizontal = 13.dp, vertical = 9.dp),
-                            color = Color.White,
-                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                        )
-                    }
-                }
-            }
-        }
 
         if (needsAccess) {
             item(key = "library_access", contentType = "placeholder") {
@@ -417,6 +371,71 @@ fun AppleLibraryScreen(
                 )
             }
         }
+    }
+
+    }
+
+    if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
+        val allLocalIds = localSongs.map { it.song.id }.toSet()
+        val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(
+                    top = pageInsets.calculateTopPadding() + firstItemGap + 108.dp,
+                )
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .height(62.dp)
+                .iosGlass(
+                    shape = ContinuousRoundedRectangle(18.dp),
+                    spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
+                )
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = "${selectedLocalSongIds.size} seleccionada(s)",
+                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        color = IosTheme.colors.label,
+                    )
+                    Text(
+                        text = if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                        modifier = Modifier.clickable {
+                            selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds
+                        },
+                        color = IosTheme.tint,
+                        style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Cancelar",
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedLocalSongIds = emptySet() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        color = IosTheme.colors.secondaryLabel,
+                        style = SfStyle(14.sp, 18.sp),
+                    )
+                    Text(
+                        text = "Eliminar",
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFD92D20))
+                            .clickable { showDeleteLocalConfirmation = true }
+                            .padding(horizontal = 13.dp, vertical = 8.dp),
+                        color = Color.White,
+                        style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
+    }
     }
 
     if (showDeleteLocalConfirmation) {
