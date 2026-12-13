@@ -97,6 +97,10 @@ import com.convx.music.LocalPlayerConnection
 import com.convx.music.R
 import com.composables.sfsymbols.SfSymbols
 import com.convx.music.constants.ListItemHeight
+import com.convx.music.constants.InnerTubeCookieKey
+import com.convx.music.constants.SpotifySessionKey
+import com.music.innertube.utils.parseCookieString
+import com.convx.music.utils.rememberPreference
 import com.convx.music.models.toMediaMetadata
 import com.convx.music.playback.PlayerConnection
 import com.convx.music.playback.queues.YouTubeQueue
@@ -151,7 +155,19 @@ fun ExploreScreen(
     val recommended by exploreViewModel.recommendedForYou.collectAsStateWithLifecycle()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
     val art by tilesViewModel.art.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { if (chartsPage == null) chartsViewModel.loadCharts() }
+    val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
+    val spotifySession by rememberPreference(SpotifySessionKey, "")
+    val isYouTubeConnected = remember(innerTubeCookie) {
+        "SAPISID" in parseCookieString(innerTubeCookie)
+    }
+    val isSpotifyConnected = spotifySession.isNotBlank()
+
+    // Platform charts are private-to-the-connected-source in Explore: don't expose
+    // YouTube's chart shelf until its account is linked. Spotify gets its own shelf
+    // only when its integration supplies chart data.
+    LaunchedEffect(isYouTubeConnected) {
+        if (isYouTubeConnected && chartsPage == null) chartsViewModel.loadCharts()
+    }
 
     val colors = com.convx.music.ui.ios.foundation.IosTheme.colors
     val pageInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
@@ -183,7 +199,7 @@ fun ExploreScreen(
     val albums = explorePage?.newReleaseAlbums.orEmpty().distinctBy { it.id }
     val hero = albums.take(6)
     val newReleases = albums.drop(6)
-    val topSongs = chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }?.items.orEmpty().distinctBy { it.id }
+    val topSongs = if (isYouTubeConnected) chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }?.items.orEmpty().distinctBy { it.id } else emptyList()
     val moods = explorePage?.moodAndGenres.orEmpty()
     val recommendedTitle = stringResource(R.string.recommended_for_you)
     val newTitle = stringResource(R.string.new_release_albums)
