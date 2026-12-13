@@ -878,79 +878,68 @@ internal fun AppleSongList(
                 }
             }
         },
-        overlayTopInset = if (localFileActions != null && selectedIds.isNotEmpty()) 72.dp else 0.dp,
-        overlay = {
-            if (placeholder == null) {
-                ListScrollRail(
-                    lazyListState = state,
-                    itemCount = railCount,
-                    sectionIndexMap = railIndex,
-                )
-            }
-            if (localFileActions != null && selectedIds.isNotEmpty() && placeholder == null) {
+    ) {
+        if (localFileActions != null && selectedIds.isNotEmpty() && placeholder == null) {
+            item(key = "local_selection_toolbar", contentType = "selection_toolbar") {
                 val allSongIds = songs.map { it.id }.toSet()
                 val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
-                Box(
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(
-                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-                                com.convx.music.ui.component.TopBarContentHeight + 6.dp,
-                        )
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .height(60.dp)
-                        .iosGlass(
-                            shape = com.convx.music.ui.component.shapes.ContinuousRoundedRectangle(18.dp),
-                            spec = com.convx.music.ui.ios.foundation.IosGlassSpec.Chrome,
-                        )
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(IosTheme.colors.secondarySystemFill.copy(alpha = 0.72f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                "${selectedIds.size} seleccionada(s)",
-                                color = IosTheme.colors.secondaryLabel,
-                                style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                            )
-                            Text(
-                                if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
-                                modifier = Modifier.clickable {
-                                    selectedIds = if (allSelected) emptySet() else allSongIds
-                                },
-                                color = IosTheme.tint,
-                                style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Cancelar",
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedIds = emptySet() }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                color = IosTheme.colors.secondaryLabel,
-                                style = SfStyle(14.sp, 18.sp),
-                            )
-                            Text(
-                                "Eliminar",
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFD92D20))
-                                    .clickable { deleteTargets = selectedSongs }
-                                    .padding(horizontal = 13.dp, vertical = 8.dp),
-                                color = Color.White,
-                                style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
-                            )
-                        }
+                        Text(
+                            "${selectedIds.size} seleccionada(s)",
+                            color = IosTheme.colors.label,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
+                        Text(
+                            if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                            modifier = Modifier.clickable {
+                                selectedIds = if (allSelected) emptySet() else allSongIds
+                            },
+                            color = IosTheme.tint,
+                            style = SfStyle(12.sp, 16.sp, FontWeight.Medium),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(IosTheme.colors.tertiarySystemFill)
+                            .clickable { selectedIds = emptySet() }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            "Cancelar",
+                            color = IosTheme.colors.label,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xFFD92D20))
+                            .clickable { deleteTargets = selectedSongs }
+                            .padding(horizontal = 15.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            "Eliminar",
+                            color = Color.White,
+                            style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+                        )
                     }
                 }
             }
-        },
-    ) {
+        }
         if (header != null) item(key = "folders", contentType = "folders") { header() }
         if (placeholder != null) {
             item(key = "placeholder", contentType = "placeholder") { placeholder() }
