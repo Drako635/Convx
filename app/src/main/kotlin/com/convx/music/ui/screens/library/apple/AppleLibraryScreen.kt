@@ -373,8 +373,6 @@ fun AppleLibraryScreen(
         }
     }
 
-    }
-
     if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
         val allLocalIds = localSongs.map { it.song.id }.toSet()
         val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
