@@ -176,7 +176,7 @@ class KordAuthRepository(private val context: Context) {
             setRequestProperty("apikey", apiKey)
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal")
             outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         }
         try {
