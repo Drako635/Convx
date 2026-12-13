@@ -133,6 +133,7 @@ import com.convx.music.utils.listItemShape
 import com.convx.music.utils.reportException
 import com.convx.music.viewmodels.ChartsViewModel
 import com.convx.music.viewmodels.ExploreViewModel
+import com.convx.music.viewmodels.SpotifyImportViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -147,6 +148,7 @@ fun ExploreScreen(
     exploreViewModel: ExploreViewModel = koinViewModel(),
     chartsViewModel: ChartsViewModel = koinViewModel(),
     tilesViewModel: com.convx.music.ui.screens.search.AppleSearchViewModel = koinViewModel(),
+    spotifyImportViewModel: SpotifyImportViewModel = koinViewModel(),
 ) {
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -155,6 +157,7 @@ fun ExploreScreen(
     val recommended by exploreViewModel.recommendedForYou.collectAsStateWithLifecycle()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
     val art by tilesViewModel.art.collectAsStateWithLifecycle()
+    val spotifyTopSongs by spotifyImportViewModel.spotifyGlobalTopSongs.collectAsStateWithLifecycle()
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val spotifySession by rememberPreference(SpotifySessionKey, "")
     val isYouTubeConnected = remember(innerTubeCookie) {
@@ -167,6 +170,10 @@ fun ExploreScreen(
     // only when its integration supplies chart data.
     LaunchedEffect(isYouTubeConnected) {
         if (isYouTubeConnected && chartsPage == null) chartsViewModel.loadCharts()
+    }
+
+    LaunchedEffect(isSpotifyConnected) {
+        if (isSpotifyConnected) spotifyImportViewModel.loadGlobalTopSongs()
     }
 
     val colors = com.convx.music.ui.ios.foundation.IosTheme.colors
@@ -199,11 +206,12 @@ fun ExploreScreen(
     val albums = explorePage?.newReleaseAlbums.orEmpty().distinctBy { it.id }
     val hero = albums.take(6)
     val newReleases = albums.drop(6)
-    val topSongs = if (isYouTubeConnected) chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }?.items.orEmpty().distinctBy { it.id } else emptyList()
+    val topSongs = if (isYouTubeConnected) chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }?.items.orEmpty().distinctBy { it.id } else emptyList()
     val moods = explorePage?.moodAndGenres.orEmpty()
     val recommendedTitle = stringResource(R.string.recommended_for_you)
     val newTitle = stringResource(R.string.new_release_albums)
-    val topTitle = stringResource(R.string.top_songs)
+    val topTitle = stringResource(R.string.youtube_trending)
+    val spotifyTitle = stringResource(R.string.spotify_trending)
 
     @Composable
     fun Tile(item: YTItem, card: @Composable () -> Unit) = YtPopTile(
@@ -246,6 +254,9 @@ fun ExploreScreen(
             Tile(item) { ShelfCard(item) }
         }
         exploreShelf("top", topTitle, topSongs, sideInset) { item ->
+            Tile(item) { ShelfCard(item) }
+        }
+        exploreShelf("spotify_trending", spotifyTitle, spotifyTopSongs, sideInset) { item ->
             Tile(item) { ShelfCard(item) }
         }
         if (moods.isNotEmpty()) {
