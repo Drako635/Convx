@@ -300,7 +300,10 @@ internal fun AppRootContent(
             val floatingNavigationItems = navItems.floatingNavigationItems
             // Expand only at the list top; collapse as soon as the list scrolls away.
             val floatingNavBarScrollConnection = rememberFloatingTabBarScrollConnection(
-                inlineBehavior = FloatingTabBarInlineBehavior.ExpandedAtTopOnly,
+                // Hide while scrolling down; a short upward gesture restores it immediately.
+                // This connection is attached above the NavHost, so it applies to every tab.
+                expandThreshold = 8.dp,
+                inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
             )
             val glassConfigState = rememberGlassConfigState(artworkChromeDark)
             val glassEffectConfig = glassConfigState.config
