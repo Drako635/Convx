@@ -67,6 +67,8 @@ import com.convx.music.ui.ios.compat.AppTheme
 import com.convx.music.ui.ios.compat.Icon
 import com.convx.music.ui.ios.compat.Text
 import com.convx.music.ui.ios.foundation.IosTheme
+import com.convx.music.ui.ios.foundation.IosGlassSpec
+import com.convx.music.ui.ios.foundation.iosGlass
 import com.convx.music.ui.screens.library.apple.Cover
 import com.convx.music.ui.theme.LocalPageMetrics
 import com.convx.music.ui.utils.rememberGridSpacing
@@ -211,14 +213,23 @@ internal fun LazyListScope.figmaRail(
  * disc top-right and a full-width tinted "Get Started" capsule underneath.
  */
 @Composable
-internal fun HomeSignInCard(onYouTube: () -> Unit, onSpotify: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeSignInCard(
+    onYouTube: () -> Unit,
+    onSpotify: () -> Unit,
+    onDismiss: () -> Unit,
+    youtubeConnected: Boolean,
+    spotifyConnected: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val colors = IosTheme.colors
+    val youtubeEnabled = !youtubeConnected
+    val spotifyEnabled = !spotifyConnected
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(ContinuousRoundedRectangle(20.dp))
-            .background(colors.secondarySystemBackground)
+            .iosGlass(shape = ContinuousRoundedRectangle(20.dp), spec = IosGlassSpec.Chrome)
             .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -249,23 +260,25 @@ internal fun HomeSignInCard(onYouTube: () -> Unit, onSpotify: () -> Unit, onDism
         Row(modifier = Modifier.fillMaxWidth().padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.weight(1f).height(46.dp).clip(ContinuousRoundedRectangle(12.dp))
-                    .background(Color(0x1FFF0033)).clickable(onClick = onYouTube).padding(horizontal = 8.dp),
+                    .background(if (youtubeEnabled) Color(0x1FFF0033) else colors.tertiarySystemFill)
+                    .clickable(enabled = youtubeEnabled, onClick = onYouTube).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) {
                 androidx.compose.material3.Icon(painter = painterResource(R.drawable.youtube_music), contentDescription = null,
-                    tint = Color(0xFFFF0033), modifier = Modifier.size(20.dp))
+                    tint = if (youtubeEnabled) Color(0xFFFF0033) else colors.tertiaryLabel, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("YouTube Music", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF4962))
+                Text("YouTube Music", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (youtubeEnabled) Color(0xFFFF4962) else colors.secondaryLabel)
             }
             Row(
                 modifier = Modifier.weight(1f).height(46.dp).clip(ContinuousRoundedRectangle(12.dp))
-                    .background(Color(0x1F1DB954)).clickable(onClick = onSpotify).padding(horizontal = 8.dp),
+                    .background(if (spotifyEnabled) Color(0x1F1DB954) else colors.tertiarySystemFill)
+                    .clickable(enabled = spotifyEnabled, onClick = onSpotify).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) {
                 androidx.compose.material3.Icon(painter = painterResource(R.drawable.spotify), contentDescription = null,
-                    tint = Color(0xFF1DB954), modifier = Modifier.size(20.dp))
+                    tint = if (spotifyEnabled) Color(0xFF1DB954) else colors.tertiaryLabel, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Spotify", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1DB954))
+                Text("Spotify", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (spotifyEnabled) Color(0xFF1DB954) else colors.secondaryLabel)
             }
         }
     }
