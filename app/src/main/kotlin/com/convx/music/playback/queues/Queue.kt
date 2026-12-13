@@ -30,6 +30,13 @@ interface Queue {
         fun filterVideoSongs(disableVideos: Boolean = false): Status =
             if (disableVideos) filterItems { it.metadata?.isVideoSong != true } else this
 
+        /** Keeps only files that belong to the device's local music library. */
+        fun filterLocalFiles(enabled: Boolean = true): Status =
+            if (enabled) filterItems { item ->
+                val id = item.mediaId
+                id.startsWith("content://") || id.startsWith("file://") || id.startsWith("/storage/")
+            } else this
+
         private fun filterItems(keep: (MediaItem) -> Boolean): Status {
             var selectedIndex = 0
             val filtered = items.filterIndexed { index, item ->
