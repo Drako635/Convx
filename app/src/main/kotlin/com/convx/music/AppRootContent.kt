@@ -859,8 +859,8 @@ internal fun AppRootContent(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         topBar = {
                             AppTopBar(
-                                visible = shouldShowTopBar || showFallbackTopHaze,
-                                chromeVisible = shouldShowTopBar,
+                                visible = (shouldShowTopBar || showFallbackTopHaze) && !topPillScrollConnection.isHidden,
+                                chromeVisible = shouldShowTopBar && !topPillScrollConnection.isHidden,
                                 showRail = showRail,
                                 startInset = if (showRail) sideBarContentInset +
                                     (if (sideBarCollapsed) 0.dp else 10.dp) else 0.dp,
@@ -946,7 +946,7 @@ internal fun AppRootContent(
                                     )
                                     .nestedScroll(backdropFreezeConnection)
                                     .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                                    .nestedScroll(floatingNavBarScrollConnection)
+                                    // Only the top section bar responds to scroll; the bottom tab bar stays fixed.
                                     .nestedScroll(topPillScrollConnection)
                             ) {
                                 AppNavHost(
