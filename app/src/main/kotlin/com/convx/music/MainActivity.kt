@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
         val playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
-            KordAccountGate {
+            KordAccountGate(database = database) {
                 Box(Modifier.fillMaxSize()) {
                     AppRootContent(
                         activity = this@MainActivity,
