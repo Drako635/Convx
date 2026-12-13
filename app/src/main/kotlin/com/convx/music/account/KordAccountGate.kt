@@ -97,7 +97,9 @@ class KordAuthRepository(private val context: Context) {
             mutableState.value = KordAuthState.SignedOut
         } else {
             writeSession(session)
-            mutableState.value = KordAuthState.SignedIn(KordUser(id, email))
+            val kordUser = KordUser(id, email)
+            mutableState.value = KordAuthState.SignedIn(kordUser)
+            runCatching { syncAccountBasics(kordUser, session.getString("access_token")) }
         }
     }
 
@@ -133,7 +135,7 @@ class KordAuthRepository(private val context: Context) {
         mutableState.value = KordAuthState.SignedOut
     }
 
-    private fun acceptSession(response: JSONObject) {
+    private suspend fun acceptSession(response: JSONObject) {
         val user = response.optJSONObject("user") ?: error("Supabase no devolvió el usuario.")
         val access = response.optString("access_token")
         val refresh = response.optString("refresh_token")
@@ -143,9 +145,49 @@ class KordAuthRepository(private val context: Context) {
         val expiresIn = response.optLong("expires_in", 3600L)
         response.put("expires_at", System.currentTimeMillis() / 1000L + expiresIn)
         writeSession(response)
-        mutableState.value = KordAuthState.SignedIn(
-            KordUser(user.getString("id"), user.optString("email"))
-        )
+        val kordUser = KordUser(user.getString("id"), user.optString("email"))
+        mutableState.value = KordAuthState.SignedIn(kordUser)
+        syncAccountBasics(kordUser, access)
+    }
+
+    private fun syncAccountBasics(user: KordUser, accessToken: String) {
+        val displayName = user.email.substringBefore("@").takeIf { it.isNotBlank() }
+        restUpsert(
+            "profiles",
+            "id",
+            JSONObject().put("id", user.id).put("display_name", displayName)
+        , accessToken)
+        restUpsert(
+            "user_preferences",
+            "user_id",
+            JSONObject().put("user_id", user.id)
+                .put("learning_enabled", true)
+                .put("proactive_enabled", true)
+                .put("cloud_sync_enabled", true)
+        , accessToken)
+    }
+
+    private fun restUpsert(table: String, conflictColumn: String, payload: JSONObject, accessToken: String) {
+        val connection = (URL("$baseUrl/rest/v1/$table?on_conflict=$conflictColumn").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
+            outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("No se pudo sincronizar el perfil ($code): $detail")
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun refresh(refreshToken: String): JSONObject {
