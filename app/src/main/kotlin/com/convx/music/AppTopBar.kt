@@ -48,6 +48,11 @@ import com.composables.sfsymbols.monochrome.SFChartBar
 import com.composables.sfsymbols.monochrome.SFClock
 import com.composables.sfsymbols.monochrome.SFPlus
 import com.convx.music.R
+import com.convx.music.constants.SongSortType
+import com.convx.music.constants.SongSortTypeKey
+import com.convx.music.constants.SongSortDescendingKey
+import com.convx.music.utils.rememberEnumPreference
+import com.convx.music.utils.rememberPreference
 import com.convx.music.ui.component.AccountAvatar
 import com.convx.music.ui.component.CreatePlaylistDialog
 import com.convx.music.ui.component.FrostedTopBar
@@ -178,6 +183,8 @@ private fun LibraryTopBarActions(navController: NavHostController) {
     var menuExpanded by remember {
         mutableStateOf(false) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
+    var songSortType by rememberEnumPreference(SongSortTypeKey, SongSortType.NAME)
+    var songSortDescending by rememberPreference(SongSortDescendingKey, false)
 
     Box {
         Box(
@@ -206,6 +213,33 @@ private fun LibraryTopBarActions(navController: NavHostController) {
                 onClick = {
                     menuExpanded = false
                     showCreatePlaylist = true
+                },
+            )
+            IosMenuDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.local_sort_order)) },
+                leadingIcon = {
+                    if (songSortType == SongSortType.NAME && !songSortDescending) {
+                        IosGlyph(sf("checkmark"), AppTheme.colorScheme.onSurface, 18.dp, enterOnly = true)
+                    }
+                },
+                onClick = {
+                    songSortType = SongSortType.NAME
+                    songSortDescending = false
+                    menuExpanded = false
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.local_sort_recently_added)) },
+                leadingIcon = {
+                    if (songSortType == SongSortType.CREATE_DATE && songSortDescending) {
+                        IosGlyph(sf("checkmark"), AppTheme.colorScheme.onSurface, 18.dp, enterOnly = true)
+                    }
+                },
+                onClick = {
+                    songSortType = SongSortType.CREATE_DATE
+                    songSortDescending = true
+                    menuExpanded = false
                 },
             )
             IosMenuDivider()
