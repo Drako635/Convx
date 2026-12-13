@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class ExploreViewModel(
     val context: Context,
@@ -35,42 +36,70 @@ class ExploreViewModel(
 
     /** Related items seeded from the most recently played track. */
     val recommendedForYou = MutableStateFlow<List<YTItem>?>(ExploreCache.recommended)
-    val podcasts = MutableStateFlow<List<YTItem>>(emptyList())
-    val newArtists = MutableStateFlow<List<YTItem>>(emptyList())
-    val risingArtists = MutableStateFlow<List<YTItem>>(emptyList())
+    val podcasts = MutableStateFlow(ExploreCache.podcasts)
+    val newArtists = MutableStateFlow(ExploreCache.newArtists)
+    val risingArtists = MutableStateFlow(ExploreCache.risingArtists)
 
-    private suspend fun loadDiscoveryShelves() {
+    private val discoveryRefreshIntervalMs = 24 * 60 * 60_000L
+
+    private suspend fun loadDiscoveryShelves(force: Boolean = false) {
+        if (!force && ExploreCache.discoveryIsFresh) return
+
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
 
-        // Search several editorial phrases and merge unique results. A single YouTube
-        // Music query often returns only one artist or no playlist at all.
-        val podcastQueries = listOf("popular podcasts", "music podcasts", "podcast episodes")
-        podcasts.value = podcastQueries
+        // Multiple independent search phrases prevent a one-result shelf. Shuffle the
+        // merged, de-duplicated pool so its order naturally changes on each daily refresh.
+        val podcastQueries = listOf(
+            "popular podcasts", "music podcasts", "new podcasts",
+            "top podcasts", "podcast episodes", "artist interviews",
+        )
+        val foundPodcasts = podcastQueries
             .flatMap { query ->
                 YouTube.search(query, SearchFilter.FILTER_FEATURED_PLAYLIST).getOrNull()?.items.orEmpty()
             }
             .filterIsInstance<PlaylistItem>()
             .distinctBy { it.id }
+            .shuffled()
             .take(15)
 
-        val newArtistQueries = listOf("new music artists", "new artists", "debut artists")
-        newArtists.value = newArtistQueries
+        val newArtistQueries = listOf(
+            "new music artists", "new artists", "debut artists",
+            "new pop artists", "new hip hop artists", "new indie artists",
+            "new rock artists", "new latin artists",
+        )
+        val foundNewArtists = newArtistQueries
             .flatMap { query ->
                 YouTube.search(query, SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
             }
             .filterIsInstance<ArtistItem>()
             .distinctBy { it.id }
+            .shuffled()
             .take(15)
 
-        val risingArtistQueries = listOf("rising artists", "emerging music artists", "breakout artists")
-        risingArtists.value = risingArtistQueries
+        val risingArtistQueries = listOf(
+            "rising artists", "emerging music artists", "breakout artists",
+            "up and coming singers", "rising pop artists", "rising hip hop artists",
+            "rising indie artists", "rising latin artists",
+        )
+        val foundRisingArtists = risingArtistQueries
             .flatMap { query ->
                 YouTube.search(query, SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
             }
             .filterIsInstance<ArtistItem>()
             .distinctBy { it.id }
             .filterExplicit(hideExplicit)
+            .shuffled()
             .take(15)
+
+        // Keep the last good shelf if YouTube temporarily returns no results.
+        val nextPodcasts = foundPodcasts.ifEmpty { podcasts.value }
+        val nextNewArtists = foundNewArtists.ifEmpty { newArtists.value }
+        val nextRisingArtists = foundRisingArtists.ifEmpty { risingArtists.value }
+
+        podcasts.value = nextPodcasts
+        newArtists.value = nextNewArtists
+        risingArtists.value = nextRisingArtists
+        ExploreCache.putDiscovery(nextPodcasts, nextNewArtists, nextRisingArtists)
     }
 
     private suspend fun loadRecommendedForYou() {
@@ -133,6 +162,15 @@ class ExploreViewModel(
             if (recommendedForYou.value == null) loadRecommendedForYou()
             loadDiscoveryShelves()
         }
+
+        // Keep discovery shelves current while Explore remains open; cached data is
+        // also refreshed on the next app visit after its 24-hour freshness window.
+        viewModelScope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(discoveryRefreshIntervalMs)
+                loadDiscoveryShelves(force = true)
+            }
+        }
     }
 
     /** Re-fetches the explore page. Bound to the pull-to-refresh gesture. */
@@ -140,7 +178,7 @@ class ExploreViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             load()
             loadRecommendedForYou()
-            loadDiscoveryShelves()
+            loadDiscoveryShelves(force = true)
         }
     }
 }
