@@ -587,6 +587,8 @@ fun HomeScreen(
                                 onYouTube = { navController.navigate("login") },
                                 onSpotify = { navController.navigate("settings/spotify") },
                                 onDismiss = { setSignInCardDismissed(true) },
+                                youtubeConnected = isLoggedIn,
+                                spotifyConnected = isSpotifyConnected,
                                 modifier = Modifier.animateItem(),
                             )
                         }
