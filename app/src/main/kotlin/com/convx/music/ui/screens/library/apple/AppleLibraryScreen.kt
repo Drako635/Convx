@@ -14,6 +14,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import com.convx.music.ui.component.sf
 import android.content.Intent
@@ -181,6 +183,9 @@ fun AppleLibraryScreen(
     val syncUtils: SyncUtils = koinInject()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     var selectedFilter by remember { mutableStateOf("all") }
+    var localSortMenuExpanded by remember { mutableStateOf(false) }
+    var localSortType by rememberEnumPreference(SongSortTypeKey, SongSortType.NAME)
+    var localSortDescending by rememberPreference(SongSortDescendingKey, false)
     var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showDeleteLocalConfirmation by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -290,12 +295,43 @@ fun AppleLibraryScreen(
         } else if (selectedFilter == "local") {
             if (localSongs.isNotEmpty()) {
                 item(key = "local_songs_header", contentType = "section_header") {
-                    Text(
-                        text = "Canciones locales (${localSongs.size})",
-                        style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
-                        color = IosTheme.colors.label,
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Canciones locales (${localSongs.size})",
+                            style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
+                            color = IosTheme.colors.label,
+                        )
+                        Box {
+                            androidx.compose.material3.IconButton(onClick = { localSortMenuExpanded = true }) {
+                                IosGlyph(sf("line.3.horizontal.decrease"), IosTheme.colors.label, 19.dp)
+                            }
+                            DropdownMenu(
+                                expanded = localSortMenuExpanded,
+                                onDismissRequest = { localSortMenuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Order") },
+                                    onClick = {
+                                        localSortType = SongSortType.NAME
+                                        localSortDescending = false
+                                        localSortMenuExpanded = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Últimas añadidas") },
+                                    onClick = {
+                                        localSortType = SongSortType.CREATE_DATE
+                                        localSortDescending = true
+                                        localSortMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
                 items(localSongs, key = { "local_song_" + it.song.id }, contentType = { "local_song" }) { song ->
                     SongListItem(
