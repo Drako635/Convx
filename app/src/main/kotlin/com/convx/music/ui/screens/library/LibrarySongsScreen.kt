@@ -137,7 +137,7 @@ fun LibrarySongsScreen(
     val localOnly = com.convx.music.LocalLocalOnlyMode.current
     // Mirrors what the view model actually queries while local-only mode is on.
     val filter = when {
-        forceFavoritesOnly -> storedFilter
+        forceFavoritesOnly -> SongFilter.LIKED
         localOnly -> SongFilter.LOCAL
         forceLikedOnly -> SongFilter.LIKED
         else -> storedFilter
@@ -210,7 +210,10 @@ fun LibrarySongsScreen(
             songsSnapshot.hideVideoSongs == (hideVideoSongs || dataSaverEnabled)
         if (snapshotMatchesScreen) songsSnapshot.songs else emptyList()
     }
-    val filteredSongs = if (forceFavoritesOnly) favoriteSongs else regularFilteredSongs
+    // Keep the dedicated Favorites destination independent from the last-used Library
+    // filter and guard LazyColumn keys against duplicated database rows.
+    val filteredSongs = (if (forceFavoritesOnly) favoriteSongs else regularFilteredSongs)
+        .distinctBy { it.id }
 
     Box(
         modifier = Modifier.fillMaxSize(),
