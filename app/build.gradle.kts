@@ -61,7 +61,7 @@ android {
         // Supabase public client configuration. The publishable key is designed for client apps;
         // never put a service_role key in an Android build.
         val supabaseUrl = localProperties.getProperty("SUPABASE_URL") ?: System.getenv("SUPABASE_URL") ?: "https://xpmrcrokunjyeellcmmq.supabase.co"
-        val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY") ?: System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+        val supabasePublishableKey = localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY") ?: System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: "sb_publishable_OsEi0ANn8J_AuqbIENHoCA_fBQx2ZRy"
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
 
