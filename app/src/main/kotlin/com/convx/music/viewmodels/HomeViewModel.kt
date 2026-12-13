@@ -616,8 +616,10 @@ class HomeViewModel(
             .filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
         keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
 
-        topSongs.value = database.mostPlayedSongs(fromTimeStamp, limit = 10, offset = 0).first()
-            .filterVideoSongs(hideVideoSongs).filterNot { it.song.isLocal }
+        // Personal all-time listening ranking: unlike Keep Listening, this shelf
+        // must not be limited to the last 14 days and must include local-library tracks.
+        topSongs.value = database.mostPlayedSongs(fromTimeStamp = 0L, limit = 10, offset = 0).first()
+            .filterVideoSongs(hideVideoSongs)
 
         publishAllLocalItems()
     }
