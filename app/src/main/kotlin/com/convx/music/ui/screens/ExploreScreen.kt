@@ -160,13 +160,14 @@ fun ExploreScreen(
     val risingArtists by exploreViewModel.risingArtists.collectAsStateWithLifecycle()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
     val art by tilesViewModel.art.collectAsStateWithLifecycle()
-    val spotifyTopSongs by spotifyImportViewModel.spotifyGlobalTopSongs.collectAsStateWithLifecycle()
+    val spotifyGlobalTopSongs by spotifyImportViewModel.spotifyGlobalTopSongs.collectAsStateWithLifecycle()
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val spotifySession by rememberPreference(SpotifySessionKey, "")
     val isYouTubeConnected = remember(innerTubeCookie) {
         "SAPISID" in parseCookieString(innerTubeCookie)
     }
     val isSpotifyConnected = spotifySession.isNotBlank()
+    val spotifyTopSongs = if (isSpotifyConnected) spotifyGlobalTopSongs else emptyList()
 
     // Platform charts are private-to-the-connected-source in Explore: don't expose
     // YouTube's chart shelf until its account is linked. Spotify gets its own shelf
@@ -176,7 +177,11 @@ fun ExploreScreen(
     }
 
     LaunchedEffect(isSpotifyConnected) {
-        if (isSpotifyConnected) spotifyImportViewModel.loadGlobalTopSongs()
+        if (isSpotifyConnected) {
+            spotifyImportViewModel.loadGlobalTopSongs()
+        } else {
+            spotifyImportViewModel.spotifyGlobalTopSongs.value = emptyList()
+        }
     }
 
     val colors = com.convx.music.ui.ios.foundation.IosTheme.colors
