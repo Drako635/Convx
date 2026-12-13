@@ -1574,4 +1574,18 @@ actualizaciones</string>
     <string name="video_fit">Ajustar video</string>
     <string name="video_fill">Llenar pantalla</string>
     <string name="video_picture_in_picture">Imagen en imagen</string>
+
+    <!-- Kord settings translations -->
+    <string name="login_settings">Iniciar sesión</string>
+    <string name="listen_together">Escuchar juntos</string>
+    <string name="settings_section_ui">Interfaz</string>
+    <string name="settings_section_player">Reproductor y contenido</string>
+    <string name="settings_section_player_content">Reproductor y contenido</string>
+    <string name="general_settings">Ajustes generales</string>
+    <string name="liquid_glass_settings">Cristal líquido</string>
+    <string name="app_font">Fuente de la aplicación</string>
+    <string name="font_selection">Seleccionar fuente</string>
+    <string name="font_additional">Fuentes adicionales</string>
+    <string name="convx_canvas">Canvas</string>
+    <string name="new_player_design">Nuevo diseño del reproductor</string>
 </resources>
