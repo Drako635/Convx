@@ -127,7 +127,7 @@ class KordAuthRepository(private val context: Context) {
         val session = runCatching { readSession() }.getOrNull()
         val token = session?.optString("access_token").orEmpty()
         if (token.isNotBlank()) {
-            runCatching { request("/auth/v1/logout", null, token) }
+            runCatching { request("/auth/v1/logout", JSONObject(), token) }
         }
         clearSession()
         mutableState.value = KordAuthState.SignedOut
@@ -153,6 +153,7 @@ class KordAuthRepository(private val context: Context) {
             "/auth/v1/token?grant_type=refresh_token",
             JSONObject().put("refresh_token", refreshToken)
         )
+        response.put("expires_at", System.currentTimeMillis() / 1000L + response.optLong("expires_in", 3600L))
         return response
     }
 
