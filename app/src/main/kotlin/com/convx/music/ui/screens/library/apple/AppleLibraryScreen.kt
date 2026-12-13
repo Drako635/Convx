@@ -280,11 +280,11 @@ fun AppleLibraryScreen(
                                 strokeWidth = 2.dp,
                             )
                             Spacer(Modifier.width(9.dp))
-                            Text("Scanning device…", style = SfStyle(14.sp, 18.sp), color = colors.label)
+                            Text(stringResource(R.string.local_scanning_device), style = SfStyle(14.sp, 18.sp), color = colors.label)
                         } else {
                             PlaylistSourceIcon("local", Color(0xFF4DA3FF))
                             Spacer(Modifier.width(8.dp))
-                            Text("Escanear canciones locales", style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
+                            Text(stringResource(R.string.local_scan_device), style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold), color = colors.label)
                         }
                     }
                 }
@@ -306,7 +306,7 @@ fun AppleLibraryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Canciones locales (${localSongs.size})",
+                            text = stringResource(R.string.local_songs_header, localSongs.size),
                             style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
                             color = IosTheme.colors.label,
                         )
@@ -319,7 +319,7 @@ fun AppleLibraryScreen(
                                 onDismissRequest = { localSortMenuExpanded = false },
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Order") },
+                                    text = { Text(stringResource(R.string.local_sort_order)) },
                                     onClick = {
                                         localSortType = SongSortType.NAME
                                         localSortDescending = false
@@ -327,7 +327,7 @@ fun AppleLibraryScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Últimas añadidas") },
+                                    text = { Text(stringResource(R.string.local_sort_recently_added)) },
                                     onClick = {
                                         localSortType = SongSortType.CREATE_DATE
                                         localSortDescending = true
@@ -364,7 +364,7 @@ fun AppleLibraryScreen(
             if (visiblePlaylists.isNotEmpty()) {
                 item(key = "local_playlists_header", contentType = "section_header") {
                     Text(
-                        text = "Playlists locales",
+                        text = stringResource(R.string.local_playlists_header),
                         style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
                         color = IosTheme.colors.label,
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
@@ -383,7 +383,7 @@ fun AppleLibraryScreen(
             if (localSongs.isEmpty() && visiblePlaylists.isEmpty()) {
                 item(key = "library_empty", contentType = "placeholder") {
                     Text(
-                        text = if (isScanning) "Buscando canciones en el dispositivo…" else "No se encontraron canciones locales",
+                        text = if (isScanning) stringResource(R.string.local_scanning_device) else stringResource(R.string.local_empty_no_songs),
                         style = SfStyle(15.sp, 20.sp),
                         color = IosTheme.colors.secondaryLabel,
                         modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
@@ -404,7 +404,7 @@ fun AppleLibraryScreen(
         } else {
             item(key = "library_empty", contentType = "placeholder") {
                 Text(
-                    text = "No hay playlists de este origen",
+                    text = stringResource(R.string.local_empty_no_source_playlists),
                     style = SfStyle(15.sp, 20.sp),
                     color = IosTheme.colors.secondaryLabel,
                     modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
@@ -440,12 +440,12 @@ fun AppleLibraryScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        text = "${selectedLocalSongIds.size} seleccionada(s)",
+                        text = stringResource(R.string.local_selection_count, selectedLocalSongIds.size),
                         style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
                         color = IosTheme.colors.label,
                     )
                     Text(
-                        text = if (allSelected) "Deseleccionar todas" else "Seleccionar todas",
+                        text = if (allSelected) stringResource(R.string.local_deselect_all) else stringResource(R.string.local_select_all),
                         modifier = Modifier.clickable {
                             selectedLocalSongIds = if (allSelected) emptySet() else allLocalIds
                         },
@@ -455,7 +455,7 @@ fun AppleLibraryScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Cancelar",
+                        text = stringResource(R.string.local_cancel),
                         modifier = Modifier.clip(RoundedCornerShape(10.dp))
                             .clickable { selectedLocalSongIds = emptySet() }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -463,7 +463,7 @@ fun AppleLibraryScreen(
                         style = SfStyle(14.sp, 18.sp),
                     )
                     Text(
-                        text = "Eliminar",
+                        text = stringResource(R.string.local_delete),
                         modifier = Modifier.clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFFD92D20))
                             .clickable { showDeleteLocalConfirmation = true }
@@ -480,8 +480,8 @@ fun AppleLibraryScreen(
     if (showDeleteLocalConfirmation) {
         AlertDialog(
             onDismissRequest = { showDeleteLocalConfirmation = false },
-            title = { Text("Eliminar canciones") },
-            text = { Text("¿Eliminar ${selectedLocalSongIds.size} canción(es) del dispositivo? Esta acción también las quitará de la biblioteca local.") },
+            title = { Text(stringResource(R.string.local_delete_confirmation_title)) },
+            text = { Text(stringResource(R.string.local_delete_confirmation_message, selectedLocalSongIds.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteLocalConfirmation = false
@@ -494,9 +494,9 @@ fun AppleLibraryScreen(
                         viewModel.removeLocalSongs(selectedLocalSongIds.toList())
                         selectedLocalSongIds = emptySet()
                     }
-                }) { Text("Eliminar") }
+                }) { Text(stringResource(R.string.local_delete)) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteLocalConfirmation = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { showDeleteLocalConfirmation = false }) { Text(stringResource(R.string.local_cancel)) } },
         )
     }
 }
