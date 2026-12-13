@@ -221,8 +221,6 @@ fun ExploreScreen(
     val topTitle = stringResource(R.string.youtube_trending)
     val spotifyTitle = stringResource(R.string.spotify_trending)
     val podcastsTitle = stringResource(R.string.explore_podcasts)
-    val newArtistsTitle = stringResource(R.string.explore_new_artists)
-    val risingArtistsTitle = stringResource(R.string.explore_rising_artists)
 
     @Composable
     fun Tile(item: YTItem, card: @Composable () -> Unit) = YtPopTile(
@@ -271,12 +269,6 @@ fun ExploreScreen(
             Tile(item) { ShelfCard(item) }
         }
         exploreShelf("podcasts", podcastsTitle, podcasts, sideInset) { item ->
-            Tile(item) { ShelfCard(item) }
-        }
-        exploreShelf("new_artists", newArtistsTitle, newArtists, sideInset) { item ->
-            Tile(item) { ShelfCard(item) }
-        }
-        exploreShelf("rising_artists", risingArtistsTitle, risingArtists, sideInset) { item ->
             Tile(item) { ShelfCard(item) }
         }
         if (moods.isNotEmpty()) {
