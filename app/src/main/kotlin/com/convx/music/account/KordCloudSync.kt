@@ -89,6 +89,7 @@ internal object KordCloudSync {
                             .put("title", metadata.title)
                             .put("artist", artists)
                             .put("album", metadata.albumName)
+                            .put("genre", metadata.genre ?: JSONObject.NULL)
                             .put("source", if (metadata.isLocal) "local" else "kord")
                             .put("duration_ms", durationMs ?: JSONObject.NULL)
                             .put("listened_ms", listenedMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
@@ -171,7 +172,30 @@ internal object KordCloudSync {
                     .put("last_seen_at", java.time.Instant.now().toString())
             )
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
+            invokeSmartProfile(baseUrl, apiKey, token)
         }
+
+    private fun invokeSmartProfile(baseUrl: String, apiKey: String, token: String) {
+        val connection = (URL("$baseUrl/functions/v1/kord-smart-profile").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json")
+        }
+        try {
+            connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord Smart profile update failed ($code): $detail")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private fun upsertPlaylist(
         baseUrl: String,
