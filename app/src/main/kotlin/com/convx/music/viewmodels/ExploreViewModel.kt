@@ -9,7 +9,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.innertube.YouTube
+import com.music.innertube.SearchFilter
 import com.music.innertube.models.WatchEndpoint
+import com.music.innertube.models.ArtistItem
+import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.YTItem
 import com.music.innertube.models.filterExplicit
 import com.music.innertube.pages.ExplorePage
@@ -32,6 +35,34 @@ class ExploreViewModel(
 
     /** Related items seeded from the most recently played track. */
     val recommendedForYou = MutableStateFlow<List<YTItem>?>(ExploreCache.recommended)
+    val podcasts = MutableStateFlow<List<YTItem>>(emptyList())
+    val newArtists = MutableStateFlow<List<YTItem>>(emptyList())
+    val risingArtists = MutableStateFlow<List<YTItem>>(emptyList())
+
+    private suspend fun loadDiscoveryShelves() {
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val podcastResult = YouTube.search("podcasts", SearchFilter.FILTER_FEATURED_PLAYLIST).getOrNull()
+        podcasts.value = podcastResult?.items
+            ?.filterIsInstance<PlaylistItem>()
+            ?.distinctBy { it.id }
+            ?.take(15)
+            .orEmpty()
+
+        val newArtistResult = YouTube.search("new artists 2026", SearchFilter.FILTER_ARTIST).getOrNull()
+        newArtists.value = newArtistResult?.items
+            ?.filterIsInstance<ArtistItem>()
+            ?.distinctBy { it.id }
+            ?.take(15)
+            .orEmpty()
+
+        val risingArtistResult = YouTube.search("rising artists 2026", SearchFilter.FILTER_ARTIST).getOrNull()
+        risingArtists.value = risingArtistResult?.items
+            ?.filterIsInstance<ArtistItem>()
+            ?.distinctBy { it.id }
+            ?.filterExplicit(hideExplicit)
+            ?.take(15)
+            .orEmpty()
+    }
 
     private suspend fun loadRecommendedForYou() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
@@ -89,7 +120,10 @@ class ExploreViewModel(
     init {
         // Fresh data is already on screen; only fetch when there is none or it has gone stale.
         if (!ExploreCache.isFresh) refresh()
-        else viewModelScope.launch(Dispatchers.IO) { if (recommendedForYou.value == null) loadRecommendedForYou() }
+        else viewModelScope.launch(Dispatchers.IO) {
+            if (recommendedForYou.value == null) loadRecommendedForYou()
+            loadDiscoveryShelves()
+        }
     }
 
     /** Re-fetches the explore page. Bound to the pull-to-refresh gesture. */
@@ -97,6 +131,7 @@ class ExploreViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             load()
             loadRecommendedForYou()
+            loadDiscoveryShelves()
         }
     }
 }
