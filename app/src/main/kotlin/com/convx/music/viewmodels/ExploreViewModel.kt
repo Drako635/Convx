@@ -41,27 +41,36 @@ class ExploreViewModel(
 
     private suspend fun loadDiscoveryShelves() {
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-        val podcastResult = YouTube.search("podcasts", SearchFilter.FILTER_FEATURED_PLAYLIST).getOrNull()
-        podcasts.value = podcastResult?.items
-            ?.filterIsInstance<PlaylistItem>()
-            ?.distinctBy { it.id }
-            ?.take(15)
-            .orEmpty()
 
-        val newArtistResult = YouTube.search("new artists 2026", SearchFilter.FILTER_ARTIST).getOrNull()
-        newArtists.value = newArtistResult?.items
-            ?.filterIsInstance<ArtistItem>()
-            ?.distinctBy { it.id }
-            ?.take(15)
-            .orEmpty()
+        // Search several editorial phrases and merge unique results. A single YouTube
+        // Music query often returns only one artist or no playlist at all.
+        val podcastQueries = listOf("popular podcasts", "music podcasts", "podcast episodes")
+        podcasts.value = podcastQueries
+            .flatMap { query ->
+                YouTube.search(query, SearchFilter.FILTER_FEATURED_PLAYLIST).getOrNull()?.items.orEmpty()
+            }
+            .filterIsInstance<PlaylistItem>()
+            .distinctBy { it.id }
+            .take(15)
 
-        val risingArtistResult = YouTube.search("rising artists 2026", SearchFilter.FILTER_ARTIST).getOrNull()
-        risingArtists.value = risingArtistResult?.items
-            ?.filterIsInstance<ArtistItem>()
-            ?.distinctBy { it.id }
-            ?.filterExplicit(hideExplicit)
-            ?.take(15)
-            .orEmpty()
+        val newArtistQueries = listOf("new music artists", "new artists", "debut artists")
+        newArtists.value = newArtistQueries
+            .flatMap { query ->
+                YouTube.search(query, SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
+            }
+            .filterIsInstance<ArtistItem>()
+            .distinctBy { it.id }
+            .take(15)
+
+        val risingArtistQueries = listOf("rising artists", "emerging music artists", "breakout artists")
+        risingArtists.value = risingArtistQueries
+            .flatMap { query ->
+                YouTube.search(query, SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
+            }
+            .filterIsInstance<ArtistItem>()
+            .distinctBy { it.id }
+            .filterExplicit(hideExplicit)
+            .take(15)
     }
 
     private suspend fun loadRecommendedForYou() {
