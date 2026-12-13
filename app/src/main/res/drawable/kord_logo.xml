@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="196"
+    android:viewportHeight="196">
+    <!-- Rounded Kord monogram, isolated on transparency for the adaptive icon mask. -->
+    <path
+        android:pathData="M68,142 L91,51"
+        android:strokeWidth="19"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="68" android:startY="142" android:endX="91" android:endY="51">
+                <item android:offset="0" android:color="#FF55C7"/>
+                <item android:offset="1" android:color="#FF249D"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M78,108 L132,62"
+        android:strokeWidth="19"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="78" android:startY="108" android:endX="132" android:endY="62">
+                <item android:offset="0" android:color="#FF249D"/>
+                <item android:offset="1" android:color="#FF55C7"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M82,113 L128,148"
+        android:strokeWidth="19"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="82" android:startY="113" android:endX="128" android:endY="148">
+                <item android:offset="0" android:color="#FF55C7"/>
+                <item android:offset="1" android:color="#FF249D"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
