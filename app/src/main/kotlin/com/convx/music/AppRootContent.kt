@@ -555,6 +555,7 @@ internal fun AppRootContent(
             appBarScrollBehavior(
                 canScroll = {
                     !inSearchScreen &&
+                        effectiveRoute != Screens.Library.route &&
                         (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                 }
             )
@@ -562,6 +563,7 @@ internal fun AppRootContent(
             val topAppBarScrollBehavior = appBarScrollBehavior(
                 canScroll = {
                     !inSearchScreen &&
+                        effectiveRoute != Screens.Library.route &&
                         (playerBottomSheetState.isCollapsed || playerBottomSheetState.isDismissed)
                 },
             )
