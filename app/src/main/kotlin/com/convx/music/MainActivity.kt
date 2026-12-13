@@ -5,6 +5,8 @@
 
 package com.convx.music
 
+import com.convx.music.account.KordAccountGate
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
@@ -175,19 +177,21 @@ class MainActivity : ComponentActivity() {
         val playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
-            Box(Modifier.fillMaxSize()) {
-                AppRootContent(
-                    activity = this@MainActivity,
-                    intentRouter = deepLinkRouter,
-                    playerConnection = playerConnection,
-                    database = ValueProvider { database },
-                    downloadUtil = ValueProvider { downloadUtil },
-                    syncUtils = ValueProvider { syncUtils },
-                    listenHistoryRepository = ValueProvider { listenHistoryRepository },
-                    listenHistorySettingsRepository = ValueProvider { listenHistorySettingsRepository },
-                    observePlaylists = observePlaylists,
-                )
-                if (showIntro) com.convx.music.ui.component.ConvxIntro(onFinished = { showIntro = false })
+            KordAccountGate {
+                Box(Modifier.fillMaxSize()) {
+                    AppRootContent(
+                        activity = this@MainActivity,
+                        intentRouter = deepLinkRouter,
+                        playerConnection = playerConnection,
+                        database = ValueProvider { database },
+                        downloadUtil = ValueProvider { downloadUtil },
+                        syncUtils = ValueProvider { syncUtils },
+                        listenHistoryRepository = ValueProvider { listenHistoryRepository },
+                        listenHistorySettingsRepository = ValueProvider { listenHistorySettingsRepository },
+                        observePlaylists = observePlaylists,
+                    )
+                    if (showIntro) com.convx.music.ui.component.ConvxIntro(onFinished = { showIntro = false })
+                }
             }
         }
         window.decorView.doOnPreDraw {
