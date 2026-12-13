@@ -478,17 +478,17 @@ fun HomeScreen(
 
     val chartsViewModel: ChartsViewModel = koinViewModel()
     val chartsPage by chartsViewModel.chartsPage.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        if (chartsPage == null) chartsViewModel.loadCharts()
+    LaunchedEffect(isLoggedIn) {
+        if (isLoggedIn && chartsPage == null) chartsViewModel.loadCharts()
     }
     val newReleaseViewModel: NewReleaseViewModel = koinViewModel()
     val newReleaseAlbums by newReleaseViewModel.newReleaseAlbums.collectAsStateWithLifecycle()
-    val topPicks = remember(chartsPage) {
+    val topPicks = if (isLoggedIn) remember(chartsPage) {
         chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }?.items.orEmpty()
-    }
-    val trending = remember(chartsPage) {
+    } else emptyList()
+    val trending = if (isLoggedIn) remember(chartsPage) {
         chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }?.items.orEmpty()
-    }
+    } else emptyList()
     val topPicksTitle = stringResource(R.string.top_picks_for_you)
     val newReleaseTitle = stringResource(R.string.new_release_albums)
     val trendingTitle = stringResource(R.string.trending)
