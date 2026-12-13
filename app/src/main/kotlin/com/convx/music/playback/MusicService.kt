@@ -137,6 +137,8 @@ import com.convx.music.constants.EnableDiscordRPCKey
 import com.convx.music.constants.EnableLastFMScrobblingKey
 import com.convx.music.constants.HideExplicitKey
 import com.convx.music.constants.HideVideoSongsKey
+import com.convx.music.constants.InnerTubeCookieKey
+import com.convx.music.constants.SpotifySessionKey
 import com.convx.music.constants.DataSaverEnabledKey
 import com.convx.music.constants.ListenBrainzEnabledKey
 import com.convx.music.constants.ListenBrainzTokenKey
@@ -2100,7 +2102,7 @@ class MusicService :
             player.shuffleModeEnabled = false
         }
         originalQueueSize = 0
-        queue.preloadItem?.let { preloadItem ->
+        queue.preloadItem?.takeIf { hasLinkedMusicAccount() || isDeviceLocalLibraryItem(it.id) }?.let { preloadItem ->
             player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
@@ -2154,6 +2156,7 @@ class MusicService :
         .filterVideoSongs(
             dataStore.get(HideVideoSongsKey, false) || dataStore.get(DataSaverEnabledKey, false),
         )
+        .filterLocalFiles(enabled = !hasLinkedMusicAccount())
 
     /** Appends [queue] after the current items without changing the playhead. */
     fun enqueueQueue(queue: Queue) {
@@ -3522,6 +3525,19 @@ class MusicService :
         val hls: Boolean = false,
     )
 
+    /** With no linked streaming account, Kord is restricted to device-local music. */
+    private fun hasLinkedMusicAccount(): Boolean {
+        val youtubeCookie = dataStore.get(InnerTubeCookieKey, "")
+        val spotifySession = dataStore.get(SpotifySessionKey, "")
+        val youtubeConnected = youtubeCookie.split(';').any { it.trim().startsWith("SAPISID=") }
+        return youtubeConnected || spotifySession.isNotBlank()
+    }
+
+    private fun isDeviceLocalLibraryItem(mediaId: String): Boolean =
+        mediaId.startsWith("content://") ||
+            mediaId.startsWith("file://") ||
+            mediaId.startsWith("/storage/")
+
     /** Resolves stream URLs, builds data sources, and prefetches upcoming tracks. */
     inner class StreamResolver {
 
@@ -3745,6 +3761,11 @@ class MusicService :
         fun createDataSourceFactory(): DataSource.Factory {
             return ResolvingDataSource.Factory(audioSourceBuilder.createCacheDataSource()) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
+
+                // Enforce the anonymous playback policy even for cached/downloaded remote tracks.
+                if (!hasLinkedMusicAccount() && !isDeviceLocalLibraryItem(mediaId)) {
+                    throw java.io.IOException("Link Spotify or YouTube Music to play online tracks.")
+                }
 
                 // DefaultDataSource handles local URIs without YouTube resolution.
                 if (isDirectMediaSource(mediaId)) {
