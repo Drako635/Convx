@@ -871,9 +871,8 @@ internal fun AppleSongList(
             ToolbarCapsule {
                 Box(Modifier.padding(horizontal = 4.dp)) {
                     ToolbarButton(SortGlyph, menu = { dismiss ->
-                        CheckRow(stringResource(R.string.apple_sort_title), sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
+                        CheckRow("Order", sortType == SongSortType.NAME) { onSort(SongSortType.NAME, false); dismiss() }
                         CheckRow(stringResource(R.string.recently_added), sortType == SongSortType.CREATE_DATE) { onSort(SongSortType.CREATE_DATE, true); dismiss() }
-                        CheckRow(stringResource(R.string.artist), sortType == SongSortType.ARTIST) { onSort(SongSortType.ARTIST, false); dismiss() }
                     })
                 }
             }
@@ -1032,7 +1031,6 @@ private fun LocalSongRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var dots by remember { mutableStateOf(false) }
     val unselectedColor = IosTheme.colors.secondaryLabel
     ArtRow(
         art = song.song.thumbnailUrl,
@@ -1044,34 +1042,19 @@ private fun LocalSongRow(
         chevron = false,
         onClick = onClick,
         onLongClick = onLongClick,
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selectionMode) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(CircleShape)
-                            .background(if (selected) IosTheme.tint else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
-                        else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
-                            drawContent()
-                            drawCircle(unselectedColor, style = Stroke(width = 1.5.dp.toPx()))
-                        })
-                    }
-                }
-                // Keep the per-song overflow menu available even during multi-selection.
-                Box {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(36.dp).menuTrigger { dots = true },
-                    ) { IosGlyph(sf("ellipsis"), IosTheme.colors.label, 20.dp) }
-                    DropdownMenu(expanded = dots, onDismissRequest = { dots = false }) {
-                        DropdownMenuItem(text = { Text("Renombrar") }, onClick = { dots = false; onRename() })
-                        DropdownMenuItem(text = { Text("Eliminar") }, onClick = { dots = false; onDelete() })
-                    }
-                }
+        trailing = if (selectionMode) ({
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape)
+                    .background(if (selected) IosTheme.tint else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) IosGlyph(sf("checkmark"), Color.White, 18.dp)
+                else Box(Modifier.size(20.dp).clip(CircleShape).drawWithContent {
+                    drawContent()
+                    drawCircle(unselectedColor, style = Stroke(width = 1.5.dp.toPx()))
+                })
             }
-        },
+        }) else null,
     )
 }
 
