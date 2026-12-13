@@ -1550,28 +1550,28 @@
     <string name="ai_key_save_anyway">Save anyway</string>
 
     <!-- Localized Kord settings hubs -->
-    <string name="settings_hub_player">Player & Lyrics</string>
-    <string name="settings_hub_playback">Playback & Audio</string>
+    <string name="settings_hub_player">Player &amp; Lyrics</string>
+    <string name="settings_hub_playback">Playback &amp; Audio</string>
     <string name="settings_hub_appearance">Appearance</string>
-    <string name="settings_hub_accounts">Accounts & Services</string>
+    <string name="settings_hub_accounts">Accounts &amp; Services</string>
     <string name="settings_group_player">Player</string>
     <string name="settings_group_lyrics">Lyrics</string>
     <string name="settings_player_design">Player design</string>
-    <string name="settings_controls_layout">Controls & layout</string>
+    <string name="settings_controls_layout">Controls &amp; layout</string>
     <string name="settings_player_icons">Player icons</string>
     <string name="settings_lyrics_style">Lyrics style</string>
     <string name="settings_lyrics_effects">Lyrics effects</string>
     <string name="settings_group_sound">Sound</string>
     <string name="settings_equalizer">Equalizer</string>
-    <string name="settings_playback_quality">Playback quality & behavior</string>
+    <string name="settings_playback_quality">Playback quality &amp; behavior</string>
     <string name="settings_song_transitions">Song transitions</string>
-    <string name="settings_theme_colors">Theme & colors</string>
+    <string name="settings_theme_colors">Theme &amp; colors</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_make_your_own">Make your own</string>
     <string name="settings_liquid_glass">Liquid Glass</string>
     <string name="settings_group_app">App</string>
     <string name="settings_font">Font</string>
-    <string name="settings_layout_home">Layout & home</string>
+    <string name="settings_layout_home">Layout &amp; home</string>
     <string name="settings_home_feed_order">Home feed order</string>
     <string name="settings_group_accounts">Accounts</string>
     <string name="settings_desc_player_design">Card, Vinyl, Clover, Apple Music — live previews</string>
