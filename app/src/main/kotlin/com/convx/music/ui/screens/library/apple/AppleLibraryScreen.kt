@@ -280,13 +280,6 @@ fun AppleLibraryScreen(
                 }
             }
             if (selectedFilter == "local" && selectedLocalSongIds.isNotEmpty() && !needsAccess) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(18.dp)).background(colors.secondarySystemBackground)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
                 val allLocalIds = localSongs.map { it.song.id }.toSet()
                 val allSelected = allLocalIds.isNotEmpty() && selectedLocalSongIds.containsAll(allLocalIds)
                 Row(
@@ -309,7 +302,6 @@ fun AppleLibraryScreen(
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFD92D20))
                             .clickable { showDeleteLocalConfirmation = true }.padding(horizontal = 18.dp, vertical = 10.dp),
                         color = Color.White, style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold))
-                }
                 }
             }
             }
