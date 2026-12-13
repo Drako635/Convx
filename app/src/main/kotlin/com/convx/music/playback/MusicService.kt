@@ -2102,7 +2102,9 @@ class MusicService :
             player.shuffleModeEnabled = false
         }
         originalQueueSize = 0
-        queue.preloadItem?.takeIf { hasLinkedMusicAccount() || isDeviceLocalLibraryItem(it.id) }?.let { preloadItem ->
+        val allowedPreloadItem = queue.preloadItem
+            ?.takeIf { hasLinkedMusicAccount() || isDeviceLocalLibraryItem(it.id) }
+        allowedPreloadItem?.let { preloadItem ->
             player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
@@ -2113,14 +2115,14 @@ class MusicService :
                     queue.getFilteredInitialStatus()
                 }
             if (requestVersion != queueRequestVersion) return@launch
-            if (queue.preloadItem != null && player.playbackState == STATE_IDLE) return@launch
+            if (allowedPreloadItem != null && player.playbackState == STATE_IDLE) return@launch
             if (initialStatus.title != null) {
                 queueTitle = initialStatus.title
             }
             if (initialStatus.items.isEmpty()) return@launch
             // Record the original playlist boundary for shuffle-playlist-first.
             originalQueueSize = initialStatus.items.size
-            if (queue.preloadItem != null) {
+            if (allowedPreloadItem != null) {
                 player.addMediaItems(
                     0,
                     initialStatus.items.subList(0, initialStatus.mediaItemIndex)
