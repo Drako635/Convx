@@ -793,4 +793,19 @@
     <string name="jam_audio_unavailable">Audio unavailable on this device. The party continues.</string>
     <string name="jam_locally_paused">Paused on this device</string>
     <string name="jam_retry_audio">Retry audio</string>
+    <string name="local_selection_count">%1$d selected</string>
+    <string name="local_select_all">Select all</string>
+    <string name="local_deselect_all">Deselect all</string>
+    <string name="local_cancel">Cancel</string>
+    <string name="local_delete">Delete</string>
+    <string name="local_sort_order">Order</string>
+    <string name="local_sort_recently_added">Recently added</string>
+    <string name="local_scan_device">Scan local songs</string>
+    <string name="local_scanning_device">Scanning device…</string>
+    <string name="local_songs_header">Local songs (%1$d)</string>
+    <string name="local_playlists_header">Local playlists</string>
+    <string name="local_empty_no_songs">No local songs found</string>
+    <string name="local_empty_no_source_playlists">No playlists from this source</string>
+    <string name="local_delete_confirmation_title">Delete songs</string>
+    <string name="local_delete_confirmation_message">Delete %1$d song(s) from the device? This will also remove them from the local library.</string>
 </resources>
