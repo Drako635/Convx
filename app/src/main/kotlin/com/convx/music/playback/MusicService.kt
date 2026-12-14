@@ -197,6 +197,7 @@ import com.convx.music.extensions.currentMetadata
 import com.convx.music.extensions.findNextMediaItemById
 import com.convx.music.extensions.mediaItems
 import com.convx.music.extensions.metadata
+import com.convx.music.ai.AiChatClient
 import com.convx.music.extensions.setOffloadEnabled
 import com.convx.music.extensions.toEnum
 import com.convx.music.extensions.toMediaItem
@@ -2772,15 +2773,76 @@ class MusicService :
 
         scope.launch(SilentHandler) {
             val mediaItems = withContext(Dispatchers.IO) {
-                currentQueue.nextPage()
+                val fetched = currentQueue.nextPage()
                     .filterExplicit(dataStore.get(HideExplicitKey, false))
                     .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(DataSaverEnabledKey, false))
+                if (currentQueue is YouTubeQueue && currentQueue.preloadItem != null) {
+                    rankRadioQueueWithAi(fetched)
+                } else fetched
             }
             if (player.playbackState != STATE_IDLE && mediaItems.isNotEmpty()) {
                 // Appending preserves ExoPlayer's shuffle order; rebuilding it moves the current item and loses played entries.
                 player.addMediaItems(mediaItems)
             }
         }
+    }
+
+    /**
+     * The radio queue is continuous: rank each fetched page with the selected AI provider
+     * before appending it. Playlist/user queues are deliberately left in their original order.
+     * Any provider/configuration/network problem falls back to YouTube's original ordering.
+     */
+    private suspend fun rankRadioQueueWithAi(items: List<MediaItem>): List<MediaItem> {
+        if (items.size < 3) return items
+        val seed = player.currentMetadata ?: currentQueue.preloadItem ?: return items
+        val candidates = items.mapNotNull { item ->
+            val metadata = item.metadata ?: return@mapNotNull null
+            org.json.JSONObject()
+                .put("id", item.mediaId)
+                .put("title", metadata.title)
+                .put("artists", org.json.JSONArray(metadata.artists.map { it.name }))
+                .put("duration_seconds", metadata.duration)
+        }
+        if (candidates.size < 3) return items
+
+        val prompt = """
+            Sos el DJ inteligente de Kord. Ordená esta página de canciones para continuar la canción actual.
+            Evaluá compatibilidad probable de género, estilo, época, energía, ritmo y escena musical.
+            No priorices únicamente el mismo artista. Alterná artistas cuando la similitud sea comparable.
+            No inventes IDs ni elimines candidatos. Devolvé únicamente un array JSON con los IDs existentes,
+            del más compatible al menos compatible.
+            Canción actual: ${org.json.JSONObject()
+                .put("id", seed.id)
+                .put("title", seed.title)
+                .put("artists", org.json.JSONArray(seed.artists.map { it.name }))
+                .put("duration_seconds", seed.duration)}
+            Candidatas: ${org.json.JSONArray(candidates)}
+        """.trimIndent()
+
+        val response = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            AiChatClient.complete(
+                context = applicationContext,
+                systemPrompt = "Sos un DJ musical experto. Respondé solo con JSON válido.",
+                userPrompt = prompt,
+                onLog = { },
+            )
+        } ?: return items
+
+        val rankedIds = runCatching {
+            val start = response.indexOf('[')
+            val end = response.lastIndexOf(']')
+            if (start < 0 || end <= start) return@runCatching emptyList<String>()
+            val array = org.json.JSONArray(response.substring(start, end + 1))
+            (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                .distinct()
+                .filter { id -> items.any { it.mediaId == id } }
+        }.getOrDefault(emptyList())
+        if (rankedIds.isEmpty()) return items
+
+        val byId = items.associateBy { it.mediaId }
+        val ranked = rankedIds.mapNotNull(byId::get)
+        val included = ranked.mapTo(mutableSetOf()) { it.mediaId }
+        return ranked + items.filterNot { it.mediaId in included }
     }
 
     override fun onPlaybackStateChanged(
