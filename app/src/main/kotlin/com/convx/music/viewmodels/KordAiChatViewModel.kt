@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.convx.music.BuildConfig
 import com.convx.music.account.KordAuthRepository
 import com.convx.music.ai.AiChatClient
+import com.convx.music.db.MusicDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,11 +32,11 @@ data class KordAiChatState(
     val status: String? = null,
 )
 
-class KordAiChatViewModel(context: Context) : ViewModel() {
+class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel() {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("kord_ai_chat", Context.MODE_PRIVATE)
     private val authRepository = KordAuthRepository(appContext)
-    private val playbackActions = com.convx.music.ai.KordAiPlaybackActions(appContext)
+    private val playbackActions = com.convx.music.ai.KordAiPlaybackActions(appContext, database)
     private val _state = MutableStateFlow(KordAiChatState(messages = restoreMessages()))
     val state = _state.asStateFlow()
 
