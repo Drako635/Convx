@@ -7,6 +7,8 @@
 
 package com.convx.music.playback
 
+import com.convx.music.account.KordAuthRepository
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -3613,8 +3615,9 @@ class MusicService :
         val hls: Boolean = false,
     )
 
-    /** With no linked streaming account, Kord is restricted to device-local music. */
+    /** A signed-in Kord account unlocks online playback; provider accounts remain optional. */
     private fun hasLinkedMusicAccount(): Boolean {
+        if (KordAuthRepository(applicationContext).hasSignedInSession()) return true
         val youtubeCookie = dataStore.get(InnerTubeCookieKey, "")
         val spotifySession = dataStore.get(SpotifySessionKey, "")
         val youtubeConnected = youtubeCookie.split(';').any { it.trim().startsWith("SAPISID=") }
@@ -3850,9 +3853,9 @@ class MusicService :
             return ResolvingDataSource.Factory(audioSourceBuilder.createCacheDataSource()) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
 
-                // Enforce the anonymous playback policy even for cached/downloaded remote tracks.
+                // Require a Kord account for remote playback, not a separate Spotify/YouTube login.
                 if (!hasLinkedMusicAccount() && !isDeviceLocalLibraryItem(mediaId)) {
-                    throw java.io.IOException("Link Spotify or YouTube Music to play online tracks.")
+                    throw java.io.IOException("Sign in to Kord to play online tracks.")
                 }
 
                 // DefaultDataSource handles local URIs without YouTube resolution.
