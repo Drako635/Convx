@@ -13,6 +13,7 @@ import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.PlaylistSongMap
+import com.convx.music.library.DataStorePendingPlaylistDeletionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -140,6 +141,18 @@ internal object KordCloudSync {
             }
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
             preferences.edit().putBoolean("likes_initialized_" + user.id, true).apply()
+
+            // Retry queued local-playlist deletions before pulling remote rows; the queue survives offline periods.
+            val deletionQueue = DataStorePendingPlaylistDeletionRepository(context)
+            val pendingLocalPlaylistDeletes = deletionQueue.pendingBrowseIds()
+                .filter { it.startsWith("LP") && it !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL") }
+                .toSet()
+            if (pendingLocalPlaylistDeletes.isNotEmpty()) {
+                deleteCloudPlaylistsByClientKeys(
+                    baseUrl, apiKey, token, user.id, pendingLocalPlaylistDeletes.toList()
+                )
+                deletionQueue.removePendingBrowseIds(pendingLocalPlaylistDeletes)
+            }
 
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
                 .filter { playlist ->
@@ -452,6 +465,37 @@ internal object KordCloudSync {
             return JSONArray(raw).optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
         } finally {
             connection.disconnect()
+        }
+    }
+
+    /** Applies offline-queued local playlist deletions; deleting the parent cascades its cloud tracks. */
+    private fun deleteCloudPlaylistsByClientKeys(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        clientKeys: List<String>,
+    ) {
+        clientKeys.chunked(100).forEach { batch ->
+            val filter = batch.joinToString(",")
+            val url = "$baseUrl/rest/v1/kord_playlists?user_id=eq.$userId&client_playlist_key=in.($filter)"
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Prefer", "return=minimal")
+            }
+            try {
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("Kord cloud playlist deletion failed ($code): $detail")
+                }
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
