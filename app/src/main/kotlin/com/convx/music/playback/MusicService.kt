@@ -199,6 +199,7 @@ import com.convx.music.extensions.mediaItems
 import com.convx.music.extensions.metadata
 import com.convx.music.ai.AiChatClient
 import com.convx.music.ai.KordListeningEventSync
+import com.convx.music.ai.KordSavedTrackSync
 import com.convx.music.extensions.setOffloadEnabled
 import com.convx.music.extensions.toEnum
 import com.convx.music.extensions.toMediaItem
@@ -2506,6 +2507,9 @@ class MusicService :
                 database.query {
                     update(song)
                     syncUtils.likeSong(song)
+                }
+                scope.launch(Dispatchers.IO) {
+                    KordSavedTrackSync.sync(this@MusicService, it, song.liked)
                 }
                 if (song.liked && dataStore.get(AutoDownloadOnLikeKey, false)) {
                     downloadUtil.onSongLiked(song)
