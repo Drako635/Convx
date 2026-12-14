@@ -52,6 +52,12 @@ object AiChatClient {
             return@withContext null
         }
 
+        // Groq/Gemini credentials live only in Supabase Edge Function secrets.
+        // Never fall back to a key saved in Android preferences for these providers.
+        if (provider == "Groq" || provider == "Gemini") {
+            return@withContext completeWithSecureBackend(context, systemPrompt, userPrompt, onLog)
+        }
+
         val apiKey = context.dataStore.get(OpenRouterApiKey, "")
         val baseUrl = context.dataStore.get(OpenRouterBaseUrlKey, AiDefaults.BASE_URL)
         val model = context.dataStore.get(OpenRouterModelKey, AiDefaults.MODEL)
@@ -61,9 +67,6 @@ object AiChatClient {
             return@withContext null
         }
 
-        if (apiKey.isEmpty() && provider == "Groq") {
-            return@withContext completeWithSecureBackend(context, systemPrompt, userPrompt, onLog)
-        }
         if (apiKey.isEmpty()) {
             onLog("API Key is missing. Please set it in Settings.")
             return@withContext null
