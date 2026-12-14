@@ -88,7 +88,7 @@ class MusicDatabase(
     fun close() = delegate.close()
 }
 
-const val INTERNAL_DATABASE_VERSION = 42
+const val INTERNAL_DATABASE_VERSION = 43
 
 @Database(
     entities = [
@@ -183,6 +183,7 @@ abstract class InternalDatabase : RoomDatabase() {
                         MIGRATION_39_40,
                         MIGRATION_40_41,
                         MIGRATION_41_42,
+                        MIGRATION_42_43,
                     )
                     .apply {
                         if (allowDestructiveMigrationOnDowngrade) {
@@ -412,6 +413,17 @@ val MIGRATION_41_42 =
     object : Migration(41, 42) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `song` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+/** Adds an idempotency marker for listening events restored from the Kord cloud. */
+val MIGRATION_42_43 =
+    object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `event` ADD COLUMN `cloudEventId` TEXT")
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_event_cloudEventId` ON `event` (`cloudEventId`)"
+            )
         }
     }
 
