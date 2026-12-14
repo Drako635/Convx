@@ -36,6 +36,26 @@ object AiMusicalMemory {
         val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext safeCached
 
+        // Refresh the taste profile from listening_events and likes before reading it.
+        // The function verifies the user's JWT and writes only that user's own snapshot.
+        runCatching {
+            val refresh = (URL("$baseUrl/functions/v1/kord-smart-profile").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 12000
+                doOutput = true
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                refresh.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                refresh.responseCode
+            } finally {
+                refresh.disconnect()
+            }
+        }
+
         val connection = (URL("$baseUrl/rest/v1/ai_profile_snapshots?select=taste_profile,top_artists,top_genres&user_id=eq.${user.id}&limit=1").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 3500
