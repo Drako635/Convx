@@ -441,6 +441,7 @@ class MusicService :
     // One stable cloud event id per playback session; periodic stats update the same row.
     private val cloudEventIds = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val lastCloudEventSyncAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val finalizedCloudEventIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val binder = MusicBinder()
 
@@ -2687,7 +2688,10 @@ class MusicService :
             if (cloudEventIds.size > 100) {
                 val keep = mediaItem.mediaId
                 cloudEventIds.keys.filter { it != keep }.take(cloudEventIds.size - 80).forEach { staleMediaId ->
-                    cloudEventIds.remove(staleMediaId)?.let(lastCloudEventSyncAt::remove)
+                    cloudEventIds.remove(staleMediaId)?.let { staleEventId ->
+                        lastCloudEventSyncAt.remove(staleEventId)
+                        finalizedCloudEventIds.remove(staleEventId)
+                    }
                 }
             }
         }
@@ -4040,7 +4044,7 @@ class MusicService :
             val lastSync = lastCloudEventSyncAt[eventId] ?: 0L
             val sessionEnded = player.currentMediaItem?.mediaId != mediaItem.mediaId ||
                 player.playbackState == Player.STATE_ENDED
-            if (now - lastSync >= 30_000L || sessionEnded) {
+            if (now - lastSync >= 30_000L || (sessionEnded && finalizedCloudEventIds.add(eventId))) {
                 lastCloudEventSyncAt[eventId] = now
                 scope.launch(Dispatchers.IO) {
                     KordListeningEventSync.sync(
