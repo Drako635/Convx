@@ -307,18 +307,17 @@ internal object KordCloudSync {
 
             database.withTransaction {
                 val existing = playlist(localId).first()
-                insert(
-                    PlaylistEntity(
-                        id = localId,
-                        name = name,
-                        createdAt = existing?.playlist?.createdAt ?: java.time.LocalDateTime.now(),
-                        lastUpdateTime = updatedAt,
-                        isEditable = true,
-                        thumbnailUrl = artwork,
-                        description = description,
-                        isLocal = true,
-                    )
+                val cloudPlaylist = PlaylistEntity(
+                    id = localId,
+                    name = name,
+                    createdAt = existing?.playlist?.createdAt ?: java.time.LocalDateTime.now(),
+                    lastUpdateTime = updatedAt,
+                    isEditable = true,
+                    thumbnailUrl = artwork,
+                    description = description,
+                    isLocal = true,
                 )
+                if (existing == null) insert(cloudPlaylist) else update(cloudPlaylist)
                 clearPlaylist(localId)
                 var position = 0
                 for (trackIndex in 0 until tracks.length()) {
