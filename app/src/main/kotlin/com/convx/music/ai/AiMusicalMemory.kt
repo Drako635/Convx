@@ -20,15 +20,17 @@ object AiMusicalMemory {
     suspend fun load(context: Context): String = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = runCatching { KordAuthRepository(appContext).sessionForSync() }.getOrNull()
+            ?: return@withContext ""
+        val (user, token) = session
         val cached = preferences.getString(CACHE_KEY, null)
         val cachedAt = preferences.getLong(CACHE_TIME_KEY, 0L)
-        if (!cached.isNullOrBlank() && System.currentTimeMillis() - cachedAt < CACHE_TTL_MS) {
+        val cachedUserId = preferences.getString("profile_user_id", null)
+        if (cachedUserId == user.id && !cached.isNullOrBlank() &&
+            System.currentTimeMillis() - cachedAt < CACHE_TTL_MS
+        ) {
             return@withContext cached
         }
-
-        val session = runCatching { KordAuthRepository(appContext).sessionForSync() }.getOrNull()
-            ?: return@withContext cached.orEmpty()
-        val (user, token) = session
         val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
         val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext cached.orEmpty()
@@ -53,11 +55,12 @@ object AiMusicalMemory {
                 .toString()
             preferences.edit()
                 .putString(CACHE_KEY, profile)
+                .putString("profile_user_id", user.id)
                 .putLong(CACHE_TIME_KEY, System.currentTimeMillis())
                 .apply()
             profile
         } catch (_: Exception) {
-            cached.orEmpty()
+            if (cachedUserId == user.id) cached.orEmpty() else ""
         } finally {
             connection.disconnect()
         }
