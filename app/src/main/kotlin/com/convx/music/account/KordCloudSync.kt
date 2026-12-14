@@ -96,7 +96,12 @@ internal object KordCloudSync {
                             .put("completed", completed)
                             .put("skipped", skipped)
                             .put("played_at", entry.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toString())
-                            .put("context", JSONObject().put("device_id", deviceId))
+                            .put(
+                                "context",
+                                JSONObject()
+                                    .put("device_id", deviceId)
+                                    .put("artwork_url", safeArtworkUrl(metadata.thumbnailUrl) ?: JSONObject.NULL)
+                            )
                     )
                 }
                 postRows(baseUrl, apiKey, token, "listening_events", "user_id,client_event_id", eventRows)
@@ -270,7 +275,8 @@ internal object KordCloudSync {
                 lastTimestamp = playedAt
                 lastId = remoteId
 
-                val originDevice = row.optJSONObject("context")?.optString("device_id")
+                val eventContext = row.optJSONObject("context")
+                val originDevice = eventContext?.optString("device_id")
                 if (originDevice == deviceId) continue
 
                 val trackKey = row.optString("track_key")
@@ -292,7 +298,9 @@ internal object KordCloudSync {
                     title = title,
                     artists = artists.map { com.convx.music.models.MediaMetadata.Artist(null, it) },
                     duration = durationMs?.div(1000L)?.toInt() ?: -1,
-                    thumbnailUrl = null,
+                    thumbnailUrl = eventContext?.optString("artwork_url")?.takeIf {
+                        it.startsWith("https://") || it.startsWith("http://")
+                    },
                     album = album?.let {
                         com.convx.music.models.MediaMetadata.Album("cloud-album:$songId", it)
                     },
