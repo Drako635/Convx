@@ -66,6 +66,8 @@ class KordAiPlaybackActions(context: Context, private val database: MusicDatabas
                     withController { controller ->
                         if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
                             "Ahora mismo no tengo permiso para cambiar la canción en esta sesión."
+                        } else if (!controller.isCommandAvailable(Player.COMMAND_PREPARE)) {
+                            "La sesión actual no permite preparar una canción nueva."
                         } else {
                             controller.setMediaItem(mediaItem)
                             controller.prepare()
@@ -136,6 +138,7 @@ class KordAiPlaybackActions(context: Context, private val database: MusicDatabas
 
     private fun parse(rawText: String): Command? {
         val text = rawText.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+            .removePrefix("kord, ").removePrefix("kord ")
         if (Regex("^(pausa(r)?|pausá|deten(e|é)|pará|para)( la música| la reproduccion| la reproducción)?[.! ]*$").matches(text)) {
             return Command.Pause
         }
@@ -148,7 +151,7 @@ class KordAiPlaybackActions(context: Context, private val database: MusicDatabas
         if (Regex("^(anterior|canción anterior|cancion anterior|volvé a la anterior|volve a la anterior)[.! ]*$").matches(text)) {
             return Command.Previous
         }
-        val playMatch = Regex("^(?:reproducí|reproduce|poné|pone|quiero escuchar|buscá y reproducí|busca y reproduce)\\s+(.+)$").find(text)
+        val playMatch = Regex("^(?:reproducí|reproduce|poné|pone|escuchá|escucha|quiero escuchar|buscá y reproducí|busca y reproduce)\\s+(.+)$").find(text)
         val query = playMatch?.groupValues?.getOrNull(1)?.trim()?.trimEnd('.', '!', '?')
             ?.takeIf { it.length >= 2 }
         return query?.let(Command::PlaySong)
