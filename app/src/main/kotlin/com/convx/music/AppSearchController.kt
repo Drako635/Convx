@@ -145,6 +145,10 @@ fun rememberAppSearchController(
     // Let the nav bar animation finish before navigating to avoid overlapping transitions.
     val enterSearch: () -> Unit = remember(navController, coroutineScope) {
         {
+            // Switch the floating bar to its editable search pill on the first tap.
+            // Previously only the visual tab state changed, leaving the browse page
+            // visible until the user tapped Home and returned.
+            searchKeyboardActive = true
             searchVisualOverride = true
             coroutineScope.launch {
                 delay(SearchNavTransitionDelayMs)
