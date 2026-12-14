@@ -2682,9 +2682,8 @@ class MusicService :
             cloudEventIds[mediaId] = java.util.UUID.randomUUID().toString()
             if (cloudEventIds.size > 100) {
                 val keep = mediaItem.mediaId
-                cloudEventIds.keys.filter { it != keep }.take(cloudEventIds.size - 80).forEach {
-                    cloudEventIds.remove(it)
-                    lastCloudEventSyncAt.remove(it)
+                cloudEventIds.keys.filter { it != keep }.take(cloudEventIds.size - 80).forEach { staleMediaId ->
+                    cloudEventIds.remove(staleMediaId)?.let(lastCloudEventSyncAt::remove)
                 }
             }
         }
