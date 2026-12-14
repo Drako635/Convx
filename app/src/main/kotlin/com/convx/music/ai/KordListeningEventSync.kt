@@ -19,6 +19,7 @@ object KordListeningEventSync {
         eventId: String,
         durationMs: Long,
         listenedMs: Long,
+        sessionEnded: Boolean,
     ) = withContext(Dispatchers.IO) {
         val session = runCatching {
             KordAuthRepository(context.applicationContext).sessionForSync()
@@ -32,8 +33,8 @@ object KordListeningEventSync {
         val source = if (localScheme == "file" || localScheme == "content") "local" else "kord"
         val safeDuration = durationMs.takeIf { it > 0 && it < Int.MAX_VALUE }?.toInt()
         val safeListened = listenedMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        val completed = safeDuration != null && safeListened >= safeDuration * 0.8
-        val skipped = safeDuration != null && safeListened < safeDuration * 0.35
+        val completed = sessionEnded && safeDuration != null && safeListened >= safeDuration * 0.8
+        val skipped = sessionEnded && safeDuration != null && safeListened < safeDuration * 0.35
         val metadata = mediaItem.mediaMetadata
         val payload = JSONObject()
             .put("user_id", user.id)
