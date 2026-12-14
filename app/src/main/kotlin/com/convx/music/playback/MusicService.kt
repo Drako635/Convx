@@ -4038,7 +4038,9 @@ class MusicService :
             val eventId = cloudEventIds.getOrPut(mediaItem.mediaId) { java.util.UUID.randomUUID().toString() }
             val now = System.currentTimeMillis()
             val lastSync = lastCloudEventSyncAt[eventId] ?: 0L
-            if (now - lastSync >= 30_000L) {
+            val sessionEnded = player.currentMediaItem?.mediaId != mediaItem.mediaId ||
+                player.playbackState == Player.STATE_ENDED
+            if (now - lastSync >= 30_000L || sessionEnded) {
                 lastCloudEventSyncAt[eventId] = now
                 scope.launch(Dispatchers.IO) {
                     KordListeningEventSync.sync(
@@ -4047,6 +4049,7 @@ class MusicService :
                         eventId = eventId,
                         durationMs = window.durationMs,
                         listenedMs = playbackStats.totalPlayTimeMs,
+                        sessionEnded = sessionEnded,
                     )
                 }
             }
