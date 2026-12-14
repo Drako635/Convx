@@ -9,27 +9,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.convx.music.R
-import com.convx.music.ui.ios.compat.AppTheme
 
-/**
- * The Convx monogram, black on a light theme and white on a dark one. Neutral on
- * purpose: it never takes the artwork-derived accent, so the brand mark reads the
- * same on every screen.
- */
+/** Displays the Kord brand artwork without tinting or adding another background. */
 @Composable
 fun ConvxLogo(modifier: Modifier = Modifier, size: Dp = 20.dp) {
-    val isDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     Image(
-        painter = painterResource(R.drawable.convx_logo),
-        contentDescription = null,
-        colorFilter = ColorFilter.tint(if (isDark) Color.White else Color.Black),
+        painter = painterResource(R.drawable.kord_launcher),
+        contentDescription = "Kord",
         modifier = modifier.size(size),
     )
 }
