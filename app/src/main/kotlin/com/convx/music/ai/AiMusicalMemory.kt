@@ -1,0 +1,65 @@
+package com.convx.music.ai
+
+import android.content.Context
+import com.convx.music.BuildConfig
+import com.convx.music.account.KordAuthRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Small, short-lived cache so radio ranking does not repeatedly fetch the same profile. */
+object AiMusicalMemory {
+    private const val PREFS = "kord_ai_musical_memory"
+    private const val CACHE_KEY = "profile_json"
+    private const val CACHE_TIME_KEY = "profile_cached_at"
+    private const val CACHE_TTL_MS = 15 * 60 * 1000L
+
+    suspend fun load(context: Context): String = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val preferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cached = preferences.getString(CACHE_KEY, null)
+        val cachedAt = preferences.getLong(CACHE_TIME_KEY, 0L)
+        if (!cached.isNullOrBlank() && System.currentTimeMillis() - cachedAt < CACHE_TTL_MS) {
+            return@withContext cached
+        }
+
+        val session = runCatching { KordAuthRepository(appContext).sessionForSync() }.getOrNull()
+            ?: return@withContext cached.orEmpty()
+        val (user, token) = session
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext cached.orEmpty()
+
+        val connection = (URL("$baseUrl/rest/v1/ai_profile_snapshots?select=taste_profile,top_artists,top_genres&user_id=eq.${user.id}&limit=1").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 3500
+            readTimeout = 4500
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) return@withContext cached.orEmpty()
+            val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            val row = rows.optJSONObject(0) ?: return@withContext cached.orEmpty()
+            val profile = JSONObject()
+                .put("profile", row.optJSONObject("taste_profile") ?: JSONObject())
+                .put("top_artists", row.optJSONArray("top_artists") ?: JSONArray())
+                .put("top_genres", row.optJSONArray("top_genres") ?: JSONArray())
+                .toString()
+            preferences.edit()
+                .putString(CACHE_KEY, profile)
+                .putLong(CACHE_TIME_KEY, System.currentTimeMillis())
+                .apply()
+            profile
+        } catch (_: Exception) {
+            cached.orEmpty()
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
