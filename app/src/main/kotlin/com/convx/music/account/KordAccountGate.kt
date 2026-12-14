@@ -158,6 +158,7 @@ class KordAuthRepository(private val context: Context) {
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
             .setAutoSelectEnabled(false)
             .build()
+        // The token is exchanged directly with Supabase; no redirect URI or browser is involved.
         val credentialRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleOption)
             .build()
