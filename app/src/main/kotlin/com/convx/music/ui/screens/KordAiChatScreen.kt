@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,12 +33,6 @@ fun KordAiChatScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(state.messages.size, state.isSending) {
-        if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
-    }
-
     SettingsPage(
         navController = navController,
         title = "Kord AI",
@@ -66,36 +56,27 @@ fun KordAiChatScreen(
                     Text("Descubrir música")
                 }
             }
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                state = listState,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (state.messages.isEmpty()) {
-                    item {
-                        Text(
-                            text = "¡Hola! Soy Kord AI. Contame qué música te gusta o qué tenés ganas de escuchar.",
-                            modifier = Modifier.fillMaxWidth().background(AppTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(14.dp),
-                            style = AppTheme.typography.bodyMedium,
-                        )
-                    }
+                    Text(
+                        text = "¡Hola! Soy Kord AI. Contame qué música te gusta o qué tenés ganas de escuchar.",
+                        modifier = Modifier.fillMaxWidth().background(AppTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(14.dp),
+                        style = AppTheme.typography.bodyMedium,
+                    )
                 }
-                itemsIndexed(state.messages) { _, message ->
-                    ChatBubble(message)
-                }
+                state.messages.forEach { message -> ChatBubble(message) }
                 if (state.isSending) {
-                    item {
-                        Text(
-                            text = "Kord está pensando…",
-                            modifier = Modifier.fillMaxWidth().background(AppTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(14.dp),
-                            style = AppTheme.typography.bodyMedium,
-                        )
-                    }
+                    Text(
+                        text = "Kord está pensando…",
+                        modifier = Modifier.fillMaxWidth().background(AppTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(14.dp),
+                        style = AppTheme.typography.bodyMedium,
+                    )
                 }
                 state.status?.let { status ->
-                    item {
-                        Text(status, color = AppTheme.colorScheme.error, style = AppTheme.typography.bodySmall)
-                    }
+                    Text(status, color = AppTheme.colorScheme.error, style = AppTheme.typography.bodySmall)
                 }
             }
             Row(
