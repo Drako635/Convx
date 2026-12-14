@@ -11,6 +11,8 @@ import androidx.work.WorkerParameters
 import com.convx.music.constants.SongSortType
 import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
+import com.convx.music.db.entities.PlaylistEntity
+import com.convx.music.db.entities.PlaylistSongMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -168,6 +170,8 @@ internal object KordCloudSync {
                 deleteMissingPlaylistTracks(baseUrl, apiKey, token, user.id, remoteId, trackKeys)
             }
 
+            pullCloudPlaylists(baseUrl, apiKey, token, user.id, database)
+
             val device = JSONArray().put(
                 JSONObject()
                     .put("user_id", user.id)
@@ -230,6 +234,115 @@ internal object KordCloudSync {
                 database.withTransaction {
                     insert(metadata) { it.copy(liked = true, likedDate = java.time.LocalDateTime.now(), inLibrary = java.time.LocalDateTime.now()) }
                     setSongLiked(id, true)
+                }
+            }
+        }
+    }
+
+    /**
+     * Restores user-created cloud playlists on a second device. Local-file hashes are skipped
+     * because a file URI from another Android device cannot be opened on this device.
+     */
+    private suspend fun pullCloudPlaylists(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        database: MusicDatabase,
+    ) {
+        val playlistsUrl = URL("$baseUrl/rest/v1/kord_playlists?select=id,client_playlist_key,name,description,artwork_url,updated_at&user_id=eq.$userId&order=updated_at.desc&limit=500")
+        val playlistConnection = (playlistsUrl.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        val playlists = try {
+            val code = playlistConnection.responseCode
+            if (code !in 200..299) {
+                val detail = playlistConnection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord cloud playlists download failed ($code): $detail")
+            }
+            JSONArray(playlistConnection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            playlistConnection.disconnect()
+        }
+
+        for (index in 0 until playlists.length()) {
+            val remote = playlists.optJSONObject(index) ?: continue
+            val remoteId = remote.optString("id").takeIf(String::isNotBlank) ?: continue
+            val clientKey = remote.optString("client_playlist_key").takeIf(String::isNotBlank)
+            val name = remote.optString("name").takeIf(String::isNotBlank) ?: continue
+            val localId = clientKey ?: "KCS" + remoteId.replace("-", "").take(24)
+            val description = remote.optString("description").takeIf { it.isNotBlank() && it != "null" }
+            val artwork = remote.optString("artwork_url").takeIf {
+                it.startsWith("https://") || it.startsWith("http://")
+            }
+            val updatedAt = runCatching {
+                java.time.OffsetDateTime.parse(remote.optString("updated_at"))
+                    .atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+            }.getOrNull() ?: java.time.LocalDateTime.now()
+
+            val tracksUrl = URL("$baseUrl/rest/v1/kord_playlist_tracks?select=track_key,title,artist,album,source,position&user_id=eq.$userId&playlist_id=eq.$remoteId&order=position.asc&limit=2000")
+            val trackConnection = (tracksUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Accept", "application/json")
+            }
+            val tracks = try {
+                val code = trackConnection.responseCode
+                if (code !in 200..299) {
+                    val detail = trackConnection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("Kord cloud playlist tracks download failed ($code): $detail")
+                }
+                JSONArray(trackConnection.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                trackConnection.disconnect()
+            }
+
+            database.withTransaction {
+                val existing = playlist(localId).first()
+                insert(
+                    PlaylistEntity(
+                        id = localId,
+                        name = name,
+                        createdAt = existing?.playlist?.createdAt ?: java.time.LocalDateTime.now(),
+                        lastUpdateTime = updatedAt,
+                        isEditable = true,
+                        thumbnailUrl = artwork,
+                        description = description,
+                        isLocal = true,
+                    )
+                )
+                clearPlaylist(localId)
+                var position = 0
+                for (trackIndex in 0 until tracks.length()) {
+                    val track = tracks.optJSONObject(trackIndex) ?: continue
+                    if (track.optString("source") == "local") continue
+                    val trackKey = track.optString("track_key")
+                    if (!trackKey.startsWith("kord:")) continue
+                    val songId = trackKey.removePrefix("kord:").takeIf(String::isNotBlank) ?: continue
+                    val title = track.optString("title").takeIf(String::isNotBlank) ?: continue
+                    val artistText = track.optString("artist").takeIf(String::isNotBlank).orEmpty()
+                    val albumText = track.optString("album").takeIf { it.isNotBlank() && it != "null" }
+                    val metadata = com.convx.music.models.MediaMetadata(
+                        id = songId,
+                        title = title,
+                        artists = artistText.split(",").filter(String::isNotBlank).map {
+                            com.convx.music.models.MediaMetadata.Artist(null, it.trim())
+                        },
+                        duration = -1,
+                        album = albumText?.let {
+                            com.convx.music.models.MediaMetadata.Album("cloud-album:$songId", it)
+                        },
+                    )
+                    insert(metadata)
+                    insert(PlaylistSongMap(playlistId = localId, songId = songId, position = position++))
                 }
             }
         }
