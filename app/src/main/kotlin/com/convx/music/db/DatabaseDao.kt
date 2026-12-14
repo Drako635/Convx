@@ -191,6 +191,9 @@ interface DatabaseDao {
     @Query("SELECT isFavorite FROM song WHERE id = :songId LIMIT 1")
     suspend fun songFavorite(songId: String): Boolean?
 
+    @Query("UPDATE song SET liked = :liked, likedDate = CASE WHEN :liked THEN COALESCE(likedDate, :likedAt) ELSE NULL END WHERE id = :songId")
+    suspend fun setSongLiked(songId: String, liked: Boolean, likedAt: LocalDateTime = LocalDateTime.now()): Int
+
     /** Atomically ensures a streamed track exists before saving its star-favourite flag. */
     @Transaction
     suspend fun setMediaMetadataFavorite(metadata: MediaMetadata, isFavorite: Boolean) {
