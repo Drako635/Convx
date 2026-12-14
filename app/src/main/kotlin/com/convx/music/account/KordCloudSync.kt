@@ -125,20 +125,25 @@ internal object KordCloudSync {
                 )
             }
             postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
-            deleteMissingSavedTracks(
-                baseUrl, apiKey, token, user.id,
-                likedSongs.map { song ->
-                    val metadata = song.song
-                    trackKey(
-                        metadata.id,
-                        metadata.isLocal,
-                        metadata.title,
-                        song.artists.joinToString(", ") { it.name },
-                        metadata.albumName,
-                    )
-                }.filterNot { it.startsWith("local:") },
-            )
+            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val likesWereInitialized = preferences.getBoolean("likes_initialized_" + user.id, false)
+            if (likesWereInitialized) {
+                deleteMissingSavedTracks(
+                    baseUrl, apiKey, token, user.id,
+                    likedSongs.map { song ->
+                        val metadata = song.song
+                        trackKey(
+                            metadata.id,
+                            metadata.isLocal,
+                            metadata.title,
+                            song.artists.joinToString(", ") { it.name },
+                            metadata.albumName,
+                        )
+                    }.filterNot { it.startsWith("local:") },
+                )
+            }
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
+            preferences.edit().putBoolean("likes_initialized_" + user.id, true).apply()
 
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
                 .filter { playlist ->
