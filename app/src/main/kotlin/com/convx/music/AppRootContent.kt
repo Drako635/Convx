@@ -525,6 +525,21 @@ internal fun AppRootContent(
                 playerMediaMetadata != null && !showRail && shouldShowNavigationBar &&
                     (!inSearchScreen || !searchKeyboardActive)
 
+            // While a track is loaded, keep only Home and Search at the ends of
+            // the dock so the mini-player can occupy the centre. Tapping Home
+            // restores the complete five-destination navigation.
+            var compactPlayerNavigation by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(playerMediaMetadata) {
+                compactPlayerNavigation = playerMediaMetadata != null
+            }
+            val visibleFloatingNavigationItems = remember(floatingNavigationItems, compactPlayerNavigation) {
+                if (compactPlayerNavigation) {
+                    floatingNavigationItems.filter { it == Screens.Home || it == Screens.Search }
+                } else {
+                    floatingNavigationItems
+                }
+            }
+
             // Record the backdrop only when a visible component or expanded player needs it.
             // isCollapsed changes only when opening or closing, unlike per-frame progress.
             val backdropHasConsumer =
@@ -1216,9 +1231,12 @@ internal fun AppRootContent(
                                 val menuState = LocalMenuState.current
                                 val bottomSheetPageState = LocalBottomSheetPageState.current
                                 AppFloatingNavBar(
-                                    navigationItems = floatingNavigationItems,
+                                    navigationItems = visibleFloatingNavigationItems,
                                     currentRoute = effectiveRoute,
-                                    onItemClick = onNavItemClick,
+                                    onItemClick = { screen, alreadySelected ->
+                                        if (screen == Screens.Home) compactPlayerNavigation = false
+                                        onNavItemClick(screen, alreadySelected)
+                                    },
                                     scrollConnection = floatingNavBarScrollConnection,
                                     pureBlack = pureBlack,
                                     showPlayerAccessory = hasDockedPlayerAccessory,
