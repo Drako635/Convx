@@ -163,7 +163,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
-            signingConfig = signingConfigs.getByName("debug")
+            // Stable certificate keeps Google OAuth package/SHA-1 registration valid across CI builds.
+            signingConfig = signingConfigs.getByName("persistentDebug")
         }
     }
 
