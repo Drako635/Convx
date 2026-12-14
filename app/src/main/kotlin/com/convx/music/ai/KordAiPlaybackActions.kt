@@ -8,12 +8,18 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.convx.music.playback.MusicService
 import com.convx.music.extensions.toMediaItem
+import com.convx.music.db.MusicDatabase
+import com.convx.music.constants.InnerTubeCookieKey
+import com.convx.music.constants.SpotifySessionKey
+import com.convx.music.utils.dataStore
+import com.convx.music.utils.get
 import com.music.innertube.SearchFilter
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -22,7 +28,7 @@ import kotlin.coroutines.resumeWithException
  * Executes explicit playback commands from Kord AI through the app's MediaSession.
  * MediaSession command availability remains authoritative (including room/guest restrictions).
  */
-class KordAiPlaybackActions(context: Context) {
+class KordAiPlaybackActions(context: Context, private val database: MusicDatabase) {
     private val appContext = context.applicationContext
 
     private sealed interface Command {
@@ -38,18 +44,33 @@ class KordAiPlaybackActions(context: Context) {
         return try {
             when (command) {
                 is Command.PlaySong -> {
-                    val song = withContext(Dispatchers.IO) {
+                    val mediaItem = withContext(Dispatchers.IO) {
+                        val localSong = database.allSearchableSongs().first()
+                            .firstOrNull {
+                                it.song.isLocal &&
+                                    (it.song.title.contains(command.query, true) ||
+                                        it.artists.any { artist -> artist.name.contains(command.query, true) })
+                            }
+                        if (localSong != null) return@withContext localSong.toMediaItem()
+
+                        val youtubeCookie = appContext.dataStore.get(InnerTubeCookieKey, "")
+                        val spotifySession = appContext.dataStore.get(SpotifySessionKey, "")
+                        val hasLinkedAccount =
+                            youtubeCookie.split(';').any { it.trim().startsWith("SAPISID=") } ||
+                                spotifySession.isNotBlank()
+                        if (!hasLinkedAccount) return@withContext null
+
                         YouTube.search(command.query, SearchFilter.FILTER_SONG).getOrNull()
-                            ?.items?.filterIsInstance<SongItem>()?.firstOrNull()
-                    } ?: return "No encontré una canción para «${command.query}»."
+                            ?.items?.filterIsInstance<SongItem>()?.firstOrNull()?.toMediaItem()
+                    } ?: return "No encontré esa canción en tu música local. Para buscar fuera de la biblioteca, primero vinculá una cuenta musical."
                     withController { controller ->
                         if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
                             "Ahora mismo no tengo permiso para cambiar la canción en esta sesión."
                         } else {
-                            controller.setMediaItem(song.toMediaItem())
+                            controller.setMediaItem(mediaItem)
                             controller.prepare()
                             controller.play()
-                            "Reproduciendo ${song.title} — ${song.artists.joinToString { it.name }}."
+                            "Reproduciendo ${mediaItem.mediaMetadata.title ?: "la canción elegida"}."
                         }
                     }
                 }
