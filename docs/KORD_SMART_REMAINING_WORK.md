@@ -20,10 +20,12 @@ The app schedules a six-hour network-constrained WorkManager sync and also syncs
 - Playlist metadata is refreshed from cloud on subsequent syncs; the playlist track list is replaced atomically from the remote ordered rows.
 - Local playlist deletion is persisted in the existing DataStore deletion queue before the Room row is removed. The next authenticated sync deletes the matching cloud playlist by `client_playlist_key` (and cascades its tracks), then clears only the successfully processed local-playlist queue entries. The existing YouTube browse-ID deletion queue is left intact.
 - Local listening-history uploads now use a per-account SQLite event-ID cursor. Each batch advances the cursor only after Supabase accepts it, so successful syncs no longer rescan the entire local history.
+- Cloud Kord-catalog history is now pulled incrementally into Room on other devices. Imported rows carry the remote event UUID under a unique index and are excluded from re-upload; the pull cursor uses the remote timestamp/UUID pair, and events created by the current device are not duplicated.
+- Local-file history is intentionally not replayed as playable audio on another device. Its metadata and local content URI cannot recreate the original file; local-file entries remain on their source device.
 
 ## Data sync still to complete
 Current sync is primarily local-to-cloud. Still required for full multi-device parity:
-- Cloud history is not yet replayed into each device's Room event table. Local-file history entries also cannot be replayed as playable files on another device; only metadata can travel.
+- Local-file history entries are device-specific and are not replayed as playable files on another device.
 - persist per-account history cursors instead of rescanning local history on every run;
 - keep Spotify and YouTube Music OAuth tokens in their own provider integrations, not in Kord profile rows.
 
@@ -31,7 +33,7 @@ Current sync is primarily local-to-cloud. Still required for full multi-device p
 The `kord-smart-profile` Edge Function is deployed with JWT verification. It derives weighted artist and genre preferences from listening events, respects learning/proactive settings, and stores rediscovery suggestions for tracks absent from the last 45 days. The Android HomeViewModel now triggers account sync/profile refresh and fetches active rediscovery rows; Home displays a Kord Smart shelf, and selecting a Kord catalog recommendation starts that track. Kord already contains local play-count/history and DJ transition infrastructure. Catalog recommendations, global Spotify/YouTube trends, and automatic new-release discovery still require provider/catalog API access; never invent global trend rankings from private listening history.
 
 ## Latest Android cloud-sync implementation
-The latest branch changes add cloud playlist restore, guarded unlike propagation, queued cross-device playlist deletion, incremental local-history upload, and a visible cloud Kord Smart rediscovery shelf. GitHub Actions is rebuilding the latest branch commits; do not distribute an APK until the newest workflow and post-build tests finish. No real-device validation has been completed for cross-device playlist playback or conflict handling.
+The latest branch changes add cloud playlist restore, guarded unlike propagation, queued cross-device playlist deletion, incremental two-way Kord-catalog history sync, and a visible cloud Kord Smart rediscovery shelf. GitHub Actions is rebuilding the latest branch commits; do not distribute an APK until the newest workflow and post-build tests finish. No real-device validation has been completed for cross-device playlist playback or conflict handling.
 
 ## Release verification
 A successful Gradle task step is not the same as a completed workflow or a tested APK. Before distribution, wait for the workflow artifact upload, download it, install it on a real Android device, and test sign-up, sign-in, refresh, offline launch, local playback, account switching and sync conflict handling.
