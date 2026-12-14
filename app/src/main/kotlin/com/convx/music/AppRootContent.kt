@@ -299,13 +299,12 @@ internal fun AppRootContent(
             val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
             val (appleMusicUi) = rememberPreference(AppleMusicUiKey, defaultValue = true)
             val floatingNavigationItems = navItems.floatingNavigationItems
-            // Expand only at the list top; collapse as soon as the list scrolls away.
+            // The navigation morph is time-driven, not scroll-driven. Keep the bar
+            // stable while browsing; Home is the explicit way to restore all tabs.
             val floatingNavBarScrollConnection = rememberFloatingTabBarScrollConnection(
-                // Hide while scrolling down; a short upward gesture restores it immediately.
-                // This connection is attached above the NavHost, so it applies to every tab.
-                expandThreshold = 8.dp,
-                inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
+                inlineBehavior = FloatingTabBarInlineBehavior.Never,
             )
+            var navigationRestoreRequest by rememberSaveable { mutableStateOf(0) }
             // Independent scroll state for the top floating tab pill. Keeping this separate
             // prevents the top pill from changing the bottom navigation's visibility.
             val topPillScrollConnection = rememberFloatingTabBarScrollConnection(
@@ -502,6 +501,19 @@ internal fun AppRootContent(
 
             val playerMediaMetadata by playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()
                 ?: remember { mutableStateOf(null) }
+
+            // After a track is loaded, let the full five-tab glass capsule remain
+            // visible briefly, then fold it to make room for the centred player pill.
+            // The timer restarts only when Home is explicitly pressed.
+            LaunchedEffect(playerMediaMetadata != null, navigationRestoreRequest) {
+                if (playerMediaMetadata != null) {
+                    floatingNavBarScrollConnection.expand()
+                    kotlinx.coroutines.delay(5_000)
+                    floatingNavBarScrollConnection.inline()
+                } else {
+                    floatingNavBarScrollConnection.expand()
+                }
+            }
             val playerBottomSheetState = rememberBottomSheetState(
                 dismissedBound = 0.dp,
                 // Keep the sheet's own mini player hidden; the nav surface hosts it.
@@ -1231,7 +1243,13 @@ internal fun AppRootContent(
                                 AppFloatingNavBar(
                                     navigationItems = visibleFloatingNavigationItems,
                                     currentRoute = effectiveRoute,
-                                    onItemClick = onNavItemClick,
+                                    onItemClick = { screen, alreadySelected ->
+                                        if (screen == Screens.Home) {
+                                            floatingNavBarScrollConnection.expand()
+                                            navigationRestoreRequest += 1
+                                        }
+                                        onNavItemClick(screen, alreadySelected)
+                                    },
                                     scrollConnection = floatingNavBarScrollConnection,
                                     pureBlack = pureBlack,
                                     showPlayerAccessory = hasDockedPlayerAccessory && compactPlayerNavigation,
