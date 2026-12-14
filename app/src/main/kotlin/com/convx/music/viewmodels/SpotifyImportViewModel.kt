@@ -731,6 +731,8 @@ private suspend fun MusicDatabase.saveImportedPlaylistHeader(
         bookmarkedAt = existing.playlist.bookmarkedAt ?: updatedAt,
         lastUpdateTime = updatedAt,
         thumbnailUrl = importData.thumbnailUrl,
+        browseId = null,
+        isLocal = false,
         isEditable = true,
     ) ?: PlaylistEntity(
         id = importData.localPlaylistId,
@@ -738,6 +740,8 @@ private suspend fun MusicDatabase.saveImportedPlaylistHeader(
         bookmarkedAt = updatedAt,
         lastUpdateTime = updatedAt,
         thumbnailUrl = importData.thumbnailUrl,
+        browseId = null,
+        isLocal = false,
         isEditable = true,
     )
 
