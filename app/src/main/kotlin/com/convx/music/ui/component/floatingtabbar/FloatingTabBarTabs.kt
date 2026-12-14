@@ -237,6 +237,10 @@ internal fun SharedTransitionScope.ExpandedTabs(
         }
     }
 
+    // Keep the last valid tab highlighted when a detail route temporarily has no tab key.
+    // Without this fallback every icon (including Home) is dimmed while the puck remains visible.
+    val visualSelectedTabKey = selectedTabKey ?: allTabs.getOrNull(currentIndex)?.key
+
     // External navigation updates the indicator without navigating again.
     LaunchedEffect(selectedTabKey, tabsCount) {
         val index = allTabs.indexOfFirst { it.key == selectedTabKey }
@@ -324,7 +328,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
                                 .graphicsLayer {
                                     // Unselected tabs sit back; the selected one is
                                     // never dimmed, so the puck must not darken it.
-                                    alpha = if (tab.key == selectedTabKey) 1f else 0.6f
+                                    alpha = if (tab.key == visualSelectedTabKey) 1f else 0.6f
                                     // Modulate alpha directly into the draw to avoid an offscreen buffer.
                                     compositingStrategy = CompositingStrategy.ModulateAlpha
                                 }
