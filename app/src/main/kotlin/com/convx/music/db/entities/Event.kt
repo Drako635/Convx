@@ -31,4 +31,6 @@ data class Event(
     @ColumnInfo(index = true) val songId: String,
     @ColumnInfo(index = true) val timestamp: LocalDateTime,
     val playTime: Long,
+    /** Supabase event UUID; null for plays created on this device. */
+    val cloudEventId: String? = null,
 )
