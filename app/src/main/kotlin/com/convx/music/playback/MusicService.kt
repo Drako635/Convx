@@ -198,6 +198,7 @@ import com.convx.music.extensions.findNextMediaItemById
 import com.convx.music.extensions.mediaItems
 import com.convx.music.extensions.metadata
 import com.convx.music.ai.AiChatClient
+import com.convx.music.ai.KordListeningEventSync
 import com.convx.music.extensions.setOffloadEnabled
 import com.convx.music.extensions.toEnum
 import com.convx.music.extensions.toMediaItem
@@ -436,6 +437,9 @@ class MusicService :
 
     // Last database write time per media item, used to throttle stats updates.
     private val lastStatsWriteAt = HashMap<String, Long>()
+    // One stable cloud event id per playback session; periodic stats update the same row.
+    private val cloudEventIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val lastCloudEventSyncAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private val binder = MusicBinder()
 
@@ -2674,6 +2678,16 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        mediaItem?.mediaId?.let { mediaId ->
+            cloudEventIds[mediaId] = java.util.UUID.randomUUID().toString()
+            if (cloudEventIds.size > 100) {
+                val keep = mediaItem.mediaId
+                cloudEventIds.keys.filter { it != keep }.take(cloudEventIds.size - 80).forEach {
+                    cloudEventIds.remove(it)
+                    lastCloudEventSyncAt.remove(it)
+                }
+            }
+        }
         // A failed transition may need standard audio once. Let a later visit to
         // that track try the preferred lossless source again without restarting.
         forceStandardAudioMediaIds.filter { it != mediaItem?.mediaId }.forEach { departedId ->
@@ -4011,8 +4025,29 @@ class MusicService :
         eventTime: AnalyticsListener.EventTime,
         playbackStats: PlaybackStats,
     ) {
-        val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
+        val window = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window())
+        val mediaItem = window.mediaItem
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+
+        // Keep a single cloud row per play session and refresh it periodically. This
+        // captures both completed listens and early skips without touching playback.
+        if (playbackStats.totalPlayTimeMs > 0L) {
+            val eventId = cloudEventIds.getOrPut(mediaItem.mediaId) { java.util.UUID.randomUUID().toString() }
+            val now = System.currentTimeMillis()
+            val lastSync = lastCloudEventSyncAt[eventId] ?: 0L
+            if (now - lastSync >= 30_000L) {
+                lastCloudEventSyncAt[eventId] = now
+                scope.launch(Dispatchers.IO) {
+                    KordListeningEventSync.sync(
+                        context = this@MusicService,
+                        mediaItem = mediaItem,
+                        eventId = eventId,
+                        durationMs = window.durationMs,
+                        listenedMs = playbackStats.totalPlayTimeMs,
+                    )
+                }
+            }
+        }
 
         val listenHistorySettings = ListenHistorySettingsState.Ready(
             ListenHistorySettings(paused = dataStore.get(PauseListenHistoryKey, false)),
