@@ -164,6 +164,10 @@ internal object KordCloudSync {
                 deletionQueue.removePendingBrowseIds(pendingLocalPlaylistDeletes)
             }
 
+            // Apply tombstones from other devices before uploading local rows, so stale offline
+            // copies are removed instead of resurrecting a playlist deleted elsewhere.
+            pullCloudPlaylistTombstones(baseUrl, apiKey, token, user.id, database)
+
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
                 .filter { playlist ->
                     val entity = playlist.playlist
@@ -425,7 +429,7 @@ internal object KordCloudSync {
         userId: String,
         database: MusicDatabase,
     ) {
-        val playlistsUrl = URL("$baseUrl/rest/v1/kord_playlists?select=id,client_playlist_key,name,description,artwork_url,updated_at&user_id=eq.$userId&order=updated_at.desc&limit=500")
+        val playlistsUrl = URL("$baseUrl/rest/v1/kord_playlists?select=id,client_playlist_key,name,description,artwork_url,updated_at&user_id=eq.$userId&deleted_at=is.null&order=updated_at.desc&limit=500")
         val playlistConnection = (playlistsUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
@@ -586,7 +590,45 @@ internal object KordCloudSync {
         }
     }
 
-    /** Applies offline-queued local playlist deletions; deleting the parent cascades its cloud tracks. */
+    /** Removes cloud-deleted playlists from this device before local upload can resurrect them. */
+    private suspend fun pullCloudPlaylistTombstones(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        database: MusicDatabase,
+    ) {
+        val url = URL(
+            "$baseUrl/rest/v1/kord_playlists?select=client_playlist_key&user_id=eq.$userId&deleted_at=not.is.null&client_playlist_key=not.is.null&limit=1000"
+        )
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        val rows = try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord playlist tombstones download failed ($code): $detail")
+            }
+            JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+        for (index in 0 until rows.length()) {
+            val key = rows.optJSONObject(index)?.optString("client_playlist_key")
+                ?.takeIf { it.startsWith("LP") } ?: continue
+            val existing = database.playlist(key).first() ?: continue
+            if (!existing.playlist.isEditable || existing.playlist.browseId != null) continue
+            database.withTransaction { delete(existing.playlist) }
+        }
+    }
+
+    /** Applies offline-queued local playlist deletions as durable cloud tombstones. */
     private fun deleteCloudPlaylistsByClientKeys(
         baseUrl: String,
         apiKey: String,
@@ -598,14 +640,20 @@ internal object KordCloudSync {
             val filter = batch.joinToString(",")
             val url = "$baseUrl/rest/v1/kord_playlists?user_id=eq.$userId&client_playlist_key=in.($filter)"
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
+                requestMethod = "PATCH"
                 connectTimeout = 15000
                 readTimeout = 20000
+                doOutput = true
                 setRequestProperty("apikey", apiKey)
                 setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Prefer", "return=minimal")
             }
             try {
+                connection.outputStream.use {
+                    it.write(JSONObject().put("deleted_at", java.time.Instant.now().toString())
+                        .toString().toByteArray(Charsets.UTF_8))
+                }
                 val code = connection.responseCode
                 if (code !in 200..299) {
                     val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
