@@ -85,22 +85,19 @@ fun KordAiChatScreen(
         else voiceStatus = "Necesitás permitir el micrófono para hablar con Kord."
     }
 
+    var textToSpeechReady by remember { mutableStateOf(false) }
     val textToSpeech = remember(context) {
         TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                // Prefer Argentine Spanish, then fall back to the device's Spanish voice.
-                val result = TextToSpeech(context.applicationContext).let { TextToSpeech.LANG_NOT_SUPPORTED }
-                @Suppress("UNUSED_VARIABLE") val ignored = result
-            }
+            textToSpeechReady = status == TextToSpeech.SUCCESS
         }
     }
     DisposableEffect(textToSpeech) {
         onDispose { textToSpeech.stop(); textToSpeech.shutdown() }
     }
-    LaunchedEffect(textToSpeech) {
-        textToSpeech.language = Locale("es", "AR")
-        if (textToSpeech.isLanguageAvailable(Locale("es", "AR")) < TextToSpeech.LANG_AVAILABLE) {
-            textToSpeech.language = Locale("es")
+    LaunchedEffect(textToSpeechReady, textToSpeech) {
+        if (textToSpeechReady) {
+            val argentina = Locale("es", "AR")
+            textToSpeech.language = if (textToSpeech.isLanguageAvailable(argentina) >= TextToSpeech.LANG_AVAILABLE) argentina else Locale("es")
         }
     }
     val latestAssistant = state.messages.lastOrNull { it.role == "assistant" }
