@@ -334,7 +334,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
                                 }
                                 // Only the selected icon has a matching shared element in the inline tab.
                                 .then(
-                                    if (tab.key == selectedTabKey) {
+                                    if (tab.key == visualSelectedTabKey) {
                                         Modifier.sharedElement(
                                             sharedContentState = rememberSharedContentState("navIcon"),
                                             animatedVisibilityScope = animatedVisibilityScope,
