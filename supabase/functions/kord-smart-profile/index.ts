@@ -59,14 +59,21 @@ Deno.serve(async (req: Request) => {
     rows.push(...((page ?? []) as ListenEvent[]));
     if (!page || page.length < 1000) break;
   }
-  if (rows.length === 0) {
-    return json({ ok: true, analyzed_events: 0, recommendations: 0, message: "not_enough_history" });
+  const { data: likedTracks, error: likesError } = await supabase
+    .from("saved_tracks")
+    .select("track_key,title,artist,album,source")
+    .eq("user_id", userId);
+  if (likesError) return json({ error: "likes_unavailable" }, 503);
+
+  if (rows.length === 0 && (!likedTracks || likedTracks.length === 0)) {
+    return json({ ok: true, analyzed_events: 0, liked_tracks: 0, recommendations: 0, message: "not_enough_history" });
   }
 
-  const artistScores = new Map<string, { score: number; plays: number }>();
+  const artistScores = new Map<string, { score: number; plays: number; likes: number }>();
   const genreScores = new Map<string, { score: number; plays: number }>();
   const recentCutoff = Date.now() - 45 * 24 * 60 * 60 * 1000;
   const oldCutoff = Date.now() - 365 * 24 * 60 * 60 * 1000;
+  const halfLifeMs = 120 * 24 * 60 * 60 * 1000;
   const recentTracks = new Set<string>();
   const rediscovery = new Map<string, { title: string; artist: string; album: string | null; score: number; lastPlayed: number }>();
 
@@ -75,10 +82,16 @@ Deno.serve(async (req: Request) => {
     const listened = Math.max(0, event.listened_ms || 0);
     const duration = Math.max(0, event.duration_ms || 0);
     const completion = duration > 0 ? Math.min(1, listened / duration) : (event.completed ? 1 : 0.5);
-    const score = (listened / 60000) * (event.skipped ? 0.15 : 1) * (0.5 + completion * 0.5);
+    const ageMs = Math.max(0, Date.now() - playedAt);
+    const recencyWeight = Math.pow(0.5, ageMs / halfLifeMs);
+    // A quick skip is negative feedback, not a tiny positive listen.
+    const engagement = event.skipped
+      ? (completion < 0.35 ? -1.25 : 0.15)
+      : (event.completed ? 1.35 : 0.35 + completion);
+    const score = Math.max(0.25, listened / 60000) * engagement * recencyWeight;
     const artist = (event.artist ?? "").trim();
     if (artist) {
-      const current = artistScores.get(artist) ?? { score: 0, plays: 0 };
+      const current = artistScores.get(artist) ?? { score: 0, plays: 0, likes: 0 };
       current.score += score;
       current.plays += 1;
       artistScores.set(artist, current);
@@ -103,10 +116,22 @@ Deno.serve(async (req: Request) => {
   }
   for (const key of recentTracks) rediscovery.delete(key);
 
+  // A deliberate like is a stronger preference signal than an ordinary play.
+  for (const track of likedTracks ?? []) {
+    const artist = (track.artist ?? "").trim();
+    if (!artist) continue;
+    const current = artistScores.get(artist) ?? { score: 0, plays: 0, likes: 0 };
+    current.score += 8;
+    current.likes += 1;
+    artistScores.set(artist, current);
+  }
+
   const topArtists = [...artistScores.entries()]
     .sort((a, b) => b[1].score - a[1].score)
     .slice(0, 20)
-    .map(([name, value]) => ({ name, score: Math.round(value.score * 100) / 100, plays: value.plays }));
+    .map(([name, value]) => ({
+      name, score: Math.round(value.score * 100) / 100, plays: value.plays, likes: value.likes,
+    }));
   const topGenres = [...genreScores.entries()]
     .sort((a, b) => b[1].score - a[1].score)
     .slice(0, 20)
@@ -120,6 +145,8 @@ Deno.serve(async (req: Request) => {
     signals: {
       completed_plays: rows.filter((e) => e.completed).length,
       skips: rows.filter((e) => e.skipped).length,
+      liked_tracks: likedTracks?.length ?? 0,
+      recency_half_life_days: 120,
       sources: [...new Set(rows.map((e) => e.source))],
     },
   };
