@@ -225,6 +225,13 @@ class KordAuthRepository(private val context: Context) {
             .remove("oauth_pkce_verifier").apply()
     }
 
+    /** True when this installation has a persisted Kord account session. */
+    fun hasSignedInSession(): Boolean = runCatching {
+        val session = readSession() ?: return@runCatching false
+        session.optJSONObject("user")?.optString("id").orEmpty().isNotBlank() &&
+            session.optString("refresh_token").isNotBlank()
+    }.getOrDefault(false)
+
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
         val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
         val session = runCatching {
