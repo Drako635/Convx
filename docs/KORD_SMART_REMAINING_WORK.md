@@ -13,6 +13,10 @@ Google OAuth is not interchangeable with a Google session used by YouTube Music.
 ## Cloud sync now wired in the Android app
 The app schedules a six-hour network-constrained WorkManager sync and also syncs after account restoration. It uploads paginated listening history with idempotency keys, liked tracks, user-created local playlist metadata and ordered tracks, and a stable device session. It checks `cloud_sync_enabled`, hashes local track identity from metadata, filters local artwork file URLs, and invokes `kord-smart-profile` after successful uploads. Audio bytes and local filesystem paths are not uploaded.
 
+## Data sync status (2026-12-14)
+- Added a first cloud-to-device merge for saved tracks from the Kord catalog: the Android sync now reads the user's remote `saved_tracks` rows and inserts/marks those tracks as liked in Room. This is intentionally limited to non-local Kord tracks; it does not download audio files.
+- Local-file likes cannot be restored on another phone because their content URIs and audio files are device-specific.
+
 ## Data sync still to complete
 Current sync is primarily local-to-cloud. Still required for full multi-device parity:
 - download and merge remote likes and playlists into Room without creating broken local-file entries;
