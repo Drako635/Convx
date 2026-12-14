@@ -1260,7 +1260,10 @@ internal fun AppRootContent(
                                     },
                                     scrollConnection = floatingNavBarScrollConnection,
                                     pureBlack = pureBlack,
-                                    showPlayerAccessory = hasDockedPlayerAccessory && compactPlayerNavigation,
+                                    // Keep the mini player attached to the navigation morph in BOTH
+                                    // states: inline places it between Home/Search; expanded places it
+                                    // directly above the full five-tab bar. Never unmount it on expand.
+                                    showPlayerAccessory = hasDockedPlayerAccessory,
                                     onAccessoryClick = { playerBottomSheetState.expandSoft() },
                                     onAccessoryLyricsClick = {
                                         playerBottomSheetState.expandSoft()
