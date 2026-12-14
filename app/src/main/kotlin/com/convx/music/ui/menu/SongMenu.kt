@@ -514,6 +514,20 @@ fun SongMenu(
                     } else null,
                     if (!isGuest && !isLocal) {
                         IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.jam_title)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("person.2"), contentDescription = null)
+                            },
+                            onClick = {
+                                onDismiss()
+                                navController.navigate("listen_together_from_topbar") {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    } else null,
+                    if (!isGuest && !isLocal) {
+                        IosMenuItemData(
                             title = { Text(text = stringResource(R.string.start_radio)) },
                             description = { Text(text = stringResource(R.string.start_radio_desc)) },
                             icon = {
