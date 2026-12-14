@@ -24,13 +24,13 @@ The app schedules a six-hour network-constrained WorkManager sync and also syncs
 - Local-file history is intentionally not replayed as playable audio on another device. Its metadata and local content URI cannot recreate the original file; local-file entries remain on their source device.
 
 ## Data sync still to complete
-Current sync is primarily local-to-cloud. Still required for full multi-device parity:
-- Local-file history entries are device-specific and are not replayed as playable files on another device.
-- persist per-account history cursors instead of rescanning local history on every run;
-- keep Spotify and YouTube Music OAuth tokens in their own provider integrations, not in Kord profile rows.
+The Kord catalog, saved tracks, user playlists and playable catalog history now sync in both directions. Remaining boundaries:
+- Local-file history and playlist entries are device-specific and cannot recreate audio files on another device.
+- Playlist metadata edited offline on multiple devices still uses last-sync-wins; deletion uses delete-wins tombstones.
+- Spotify and YouTube Music credentials must remain in their own provider integrations, not in Kord profile rows.
 
 ## Smart recommendations / DJ
-The `kord-smart-profile` Edge Function is deployed with JWT verification. It derives weighted artist and genre preferences from listening events, respects learning/proactive settings, and stores rediscovery suggestions for tracks absent from the last 45 days. The Android HomeViewModel now triggers account sync/profile refresh and fetches active rediscovery rows; Home displays a Kord Smart shelf, and selecting a Kord catalog recommendation starts that track. Kord already contains local play-count/history and DJ transition infrastructure. Catalog recommendations, global Spotify/YouTube trends, and automatic new-release discovery still require provider/catalog API access; never invent global trend rankings from private listening history.
+The `kord-smart-profile` Edge Function is deployed with JWT verification. It derives weighted artist and genre preferences from listening events, respects learning/proactive settings, and stores rediscovery suggestions for tracks absent from the last 45 days. The Android HomeViewModel now triggers account sync/profile refresh and fetches active rediscovery rows; Home displays a Kord Smart shelf, and selecting a Kord catalog recommendation starts that track. Kord already contains local play-count/history and DJ transition infrastructure. Explore already gates Spotify Global Top 50 and YouTube Music trending shelves behind their respective linked accounts. A Kord-wide global ranking still needs privacy-preserving aggregation across enough opted-in Kord listeners; catalog recommendations and automatic new-release discovery need provider/catalog access. Never invent global trend rankings from private listening history.
 
 ## Latest Android cloud-sync implementation
 The latest branch changes add cloud playlist restore, guarded unlike propagation, durable delete-wins playlist tombstones, incremental two-way Kord-catalog history sync, and a visible cloud Kord Smart rediscovery shelf. GitHub Actions is rebuilding the latest branch commits; do not distribute an APK until the newest workflow and post-build tests finish. No real-device validation has been completed for cross-device playlist playback or conflict handling.
