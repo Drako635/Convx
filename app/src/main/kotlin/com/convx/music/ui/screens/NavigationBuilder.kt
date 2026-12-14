@@ -52,6 +52,7 @@ import com.convx.music.ui.screens.artist.ArtistScreen
 import com.convx.music.ui.screens.artist.ArtistSongsScreen
 import com.convx.music.ui.screens.equalizer.EqScreen
 import com.convx.music.ui.screens.library.AiDjSetScreen
+import com.convx.music.ui.screens.KordAiChatScreen
 import com.convx.music.ui.screens.library.LocalFolderScreen
 import com.convx.music.ui.screens.library.LocalMusicScreen
 import com.convx.music.ui.screens.library.LibraryScreen
@@ -192,6 +193,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable(Screens.Settings.route) {
         SettingsScreen(navController, scrollBehavior)
+    }
+
+    sharedComposable("kord_ai") {
+        KordAiChatScreen(navController)
     }
 
     sharedComposable(
