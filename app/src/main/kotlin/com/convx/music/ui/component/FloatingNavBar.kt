@@ -156,7 +156,7 @@ fun AppFloatingNavBar(
         searchModeActive = navSearch.visualActive,
         keyboardActive = navSearch.keyboardActive,
         navSearch = navSearch,
-        modifier = modifier.fillMaxWidth().then(if (keyboardActive) Modifier.imePadding() else Modifier),
+        modifier = modifier.fillMaxWidth().then(if (navSearch.keyboardActive) Modifier.imePadding() else Modifier),
     )
     }}
 
