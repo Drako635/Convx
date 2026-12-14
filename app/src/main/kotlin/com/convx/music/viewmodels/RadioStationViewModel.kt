@@ -98,11 +98,14 @@ class RadioStationViewModel(
                     .put("artists", JSONArray(song.artists.map { it.name }))
             )
         }
+        val musicalMemory = com.convx.music.ai.AiMusicalMemory.load(context).take(6000)
         val prompt = """
             Sos el selector musical del IA DJ de Kord. Ordená candidatos para continuar la canción semilla.
             Priorizá similitud musical probable (género, estilo, época, energía y escena), no solo artistas iguales.
             Alterná artistas cuando haya opciones igualmente buenas, evitá elecciones obviamente ajenas y no inventes IDs.
             Devolvé exclusivamente un array JSON con los IDs existentes, del mejor al peor. No agregues explicación.
+            Memoria musical y rechazos del usuario (respetalos; no recomiendes repetidamente lo rechazado):
+            $musicalMemory
             Semilla: ${JSONObject().put("id", seedId).put("artists", JSONArray(seedArtists))}
             Candidatos: $candidatePayload
         """.trimIndent()
