@@ -365,9 +365,21 @@ class HomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations) {
-                quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations ->
-            HomeUiFeedA(quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations)
+        combine(
+            combine(quickPicks, forgottenFavorites, listenAgain, topSongs) {
+                    quickPicks, forgottenFavorites, listenAgain, topSongs ->
+                HomeUiFeedA(
+                    quickPicks, forgottenFavorites, listenAgain, topSongs,
+                    emptyList(), null,
+                )
+            },
+            kordSmartRecommendations,
+            similarRecommendations,
+        ) { base, cloudRecommendations, similar ->
+            base.copy(
+                kordSmartRecommendations = cloudRecommendations,
+                similarRecommendations = similar,
+            )
         },
         combine(accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists) {
                 accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists ->
