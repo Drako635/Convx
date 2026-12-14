@@ -217,7 +217,7 @@ fun RadioScreen(
                         RadioStationCard(
                             song = song,
                             onClick = { navController.navigate(song.radioStationRoute()) },
-                            onPlay = { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata())) },
+                            onPlay = { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()), force = true) },
                         )
                     }
                 }
@@ -267,7 +267,7 @@ fun RadioStationScreen(
                 title = title,
                 artist = seedArtist,
                 thumbnail = seedThumbnail,
-                onPlay = { playerConnection.playQueue(YouTubeQueue.radio(seedMetadata)) },
+                onPlay = { playerConnection.playQueue(YouTubeQueue.radio(seedMetadata), force = true) },
             )
         }
 
@@ -314,7 +314,7 @@ fun RadioStationScreen(
                     flat = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata())) },
+                        .clickable { playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()), force = true) },
                     trailingContent = {
                         IosGlyph(sf("SFDotRadiowavesLeftAndRight"),
                             IosTheme.colors.secondaryLabel,
