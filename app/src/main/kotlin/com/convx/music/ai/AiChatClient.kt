@@ -6,6 +6,11 @@
 package com.convx.music.ai
 
 import android.content.Context
+import com.convx.music.BuildConfig
+import com.convx.music.account.KordAuthRepository
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import com.convx.music.constants.AiProviderKey
 import com.convx.music.constants.OpenRouterApiKey
 import com.convx.music.constants.OpenRouterBaseUrlKey
@@ -56,6 +61,9 @@ object AiChatClient {
             return@withContext null
         }
 
+        if (apiKey.isEmpty() && provider == "Groq") {
+            return@withContext completeWithSecureBackend(context, systemPrompt, userPrompt, onLog)
+        }
         if (apiKey.isEmpty()) {
             onLog("API Key is missing. Please set it in Settings.")
             return@withContext null
@@ -84,6 +92,35 @@ object AiChatClient {
         }
     }
 
+    /** Uses the server-held Groq/Gemini credentials when the selected default is Groq. */
+    private suspend fun completeWithSecureBackend(
+        context: Context, systemPrompt: String, userPrompt: String, onLog: suspend (String) -> Unit,
+    ): String? {
+        val session = runCatching { KordAuthRepository(context.applicationContext).sessionForSync() }.getOrNull()
+        val token = session?.second ?: run { onLog("Iniciá sesión en Kord para usar la IA segura."); return null }
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || publishableKey.isBlank()) { onLog("Supabase no está configurado."); return null }
+        val connection = (URL("$baseUrl/functions/v1/kord-ai-chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 10000; readTimeout = 55000; doOutput = true
+            setRequestProperty("apikey", publishableKey); setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            val body = JSONObject().put("system_prompt", systemPrompt).put("user_prompt", userPrompt)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) { onLog("IA segura: HTTP $code"); null }
+            else {
+                val json = JSONObject(response)
+                onLog("Using secure backend / ${json.optString("provider", "AI")}")
+                json.optString("text").takeIf { it.isNotBlank() }
+            }
+        } catch (error: Exception) { onLog("Secure AI network error: ${error.message}"); null }
+        finally { connection.disconnect() }
+    }
     private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { cancel() }
         enqueue(object : Callback {
