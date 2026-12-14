@@ -9,6 +9,7 @@ import com.convx.music.ui.component.sf
 import com.convx.music.ui.component.SymbolIcon
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -140,6 +141,67 @@ internal fun LazyListScope.homeSectionsContent(
             )
             is HomeSection.HomePageSection -> homePageSection(section, deps, ui.homePage)
             HomeSection.MoodAndGenres -> moodAndGenresSection(deps, ui.explorePage)
+        }
+    }
+
+    if (ui.kordSmartRecommendations.isNotEmpty()) {
+        item(key = "kord_smart_rediscovery", contentType = "kord_smart") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Kord Smart",
+                    modifier = Modifier.padding(horizontal = AppPage.Gutter, vertical = 8.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = AppPage.Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(ui.kordSmartRecommendations, key = { it.id }) { recommendation ->
+                        Column(
+                            modifier = Modifier
+                                .width(220.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF202124))
+                                .then(
+                                    Modifier.clickable {
+                                        val metadata = MediaMetadata(
+                                            id = recommendation.id,
+                                            title = recommendation.title,
+                                            artists = listOf(MediaMetadata.Artist(null, recommendation.artist)),
+                                            duration = -1,
+                                            thumbnailUrl = null,
+                                            album = recommendation.album?.let {
+                                                MediaMetadata.Album("cloud-album:${recommendation.id}", it)
+                                            },
+                                        )
+                                        deps.playerConnection.playQueue(
+                                            ListQueue(
+                                                title = recommendation.title,
+                                                items = listOf(metadata.toMediaItem()),
+                                            )
+                                        )
+                                    }
+                                )
+                                .padding(14.dp),
+                        ) {
+                            Text(
+                                text = recommendation.title,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                maxLines = 2,
+                            )
+                            Text(
+                                text = recommendation.artist,
+                                maxLines = 1,
+                                color = Color.LightGray,
+                            )
+                            Text(
+                                text = recommendation.reason,
+                                maxLines = 3,
+                                color = Color.LightGray,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
