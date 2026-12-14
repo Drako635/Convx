@@ -525,13 +525,11 @@ internal fun AppRootContent(
                 playerMediaMetadata != null && !showRail && shouldShowNavigationBar &&
                     (!inSearchScreen || !searchKeyboardActive)
 
-            // While a track is loaded, keep only Home and Search at the ends of
-            // the dock so the mini-player can occupy the centre. Tapping Home
-            // restores the complete five-destination navigation.
-            var compactPlayerNavigation by rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(playerMediaMetadata) {
-                compactPlayerNavigation = playerMediaMetadata != null
-            }
+            // The dock follows the bar's fold state: while expanded, show all five
+            // destinations as one glass capsule; while folded, leave Home and Search
+            // as separate end pills and place the player accessory between them.
+            val compactPlayerNavigation =
+                playerMediaMetadata != null && floatingNavBarScrollConnection.isInline
             val visibleFloatingNavigationItems = remember(floatingNavigationItems, compactPlayerNavigation) {
                 if (compactPlayerNavigation) {
                     floatingNavigationItems.filter { it == Screens.Home || it == Screens.Search }
@@ -1233,13 +1231,10 @@ internal fun AppRootContent(
                                 AppFloatingNavBar(
                                     navigationItems = visibleFloatingNavigationItems,
                                     currentRoute = effectiveRoute,
-                                    onItemClick = { screen, alreadySelected ->
-                                        if (screen == Screens.Home) compactPlayerNavigation = false
-                                        onNavItemClick(screen, alreadySelected)
-                                    },
+                                    onItemClick = onNavItemClick,
                                     scrollConnection = floatingNavBarScrollConnection,
                                     pureBlack = pureBlack,
-                                    showPlayerAccessory = hasDockedPlayerAccessory,
+                                    showPlayerAccessory = hasDockedPlayerAccessory && compactPlayerNavigation,
                                     onAccessoryClick = { playerBottomSheetState.expandSoft() },
                                     onAccessoryLyricsClick = {
                                         playerBottomSheetState.expandSoft()
