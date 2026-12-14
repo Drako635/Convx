@@ -125,6 +125,7 @@ object AiDjSetBuilder {
 
             val response = AiChatClient.complete(context, systemPrompt, conceptLabel, onLog)
             chosenSongs += parseAiResponse(response, onLog)
+                .distinctBy { normalizeTrackKey(it.title, it.artist) }
             usedAi = chosenSongs.isNotEmpty()
             if (usedAi) {
                 onLog("AI picked: " + chosenSongs.joinToString { "${it.title} — ${it.artist} [${it.role}]" })
@@ -138,12 +139,16 @@ object AiDjSetBuilder {
         if (usedAi && chosenSongs.isNotEmpty()) {
             onLog("Resolving ${chosenSongs.size} songs...")
             val results = resolveChosenSongs(chosenSongs, related.values, onLog)
+            val acceptedTrackKeys = mutableSetOf<String>()
             results.forEach { (chosen, item) ->
-                if (item != null) {
+                val key = item?.let { normalizeTrackKey(it.title, it.artists.joinToString { artist -> artist.name }) }
+                if (item != null && !resolved.containsKey(item.id) && key != null && acceptedTrackKeys.add(key)) {
                     resolved[item.id] = item
                     roleById[item.id] = chosen.role
-                } else {
+                } else if (item == null) {
                     unmatched += chosen.title
+                } else {
+                    onLog("Skipped duplicate: ${chosen.title}")
                 }
             }
         } else {
@@ -198,14 +203,19 @@ object AiDjSetBuilder {
         targetDurationSeconds: Long?,
         songCount: Int,
     ) {
+        val uniqueSongs = relatedSongs.distinctBy {
+            normalizeTrackKey(it.title, it.artists.joinToString { artist -> artist.name })
+        }.distinctBy { it.id }
         if (targetDurationSeconds == null) {
-            relatedSongs.take(songCount).forEach { target[it.id] = it }
+            uniqueSongs.asSequence().filterNot { it.id in target }.take(songCount)
+                .forEach { target[it.id] = it }
             return
         }
 
         var totalSeconds = 0L
-        for (song in relatedSongs) {
+        for (song in uniqueSongs) {
             if (totalSeconds >= targetDurationSeconds) break
+            if (song.id in target) continue
             target[song.id] = song
             totalSeconds += song.duration ?: ASSUMED_AVERAGE_SONG_SECONDS
         }
@@ -274,24 +284,24 @@ object AiDjSetBuilder {
         val completedCount = AtomicInteger(0)
 
         // awaitAll preserves the AI's order even when searches finish out of order.
-        chosenSongs.map { chosen ->
+        chosenSongs.distinctBy { normalizeTrackKey(it.title, it.artist) }.map { chosen ->
             async {
                 semaphore.withPermit {
-                    val relatedMatch = relatedSongs.firstOrNull {
-                        it.title.equals(chosen.title, ignoreCase = true)
+                    val relatedMatch = relatedSongs.firstOrNull { candidate ->
+                        isCredibleTrackMatch(chosen.title, chosen.artist, candidate)
                     }
                     val song = relatedMatch ?: run {
-                        val query = if (chosen.artist.isBlank()) {
-                            chosen.title
-                        } else {
-                            "${chosen.title} ${chosen.artist}"
+                        val query = if (chosen.artist.isBlank()) chosen.title else "${chosen.title} ${chosen.artist}"
+                        val candidates = YouTube.search(query, SearchFilter.FILTER_SONG).getOrNull()
+                            ?.items?.filterIsInstance<SongItem>().orEmpty()
+                        candidates.firstOrNull { candidate ->
+                            isCredibleTrackMatch(chosen.title, chosen.artist, candidate)
                         }
-                        YouTube.search(query, SearchFilter.FILTER_SONG).getOrNull()
-                            ?.items?.filterIsInstance<SongItem>()?.firstOrNull()
                     }
 
                     val completed = completedCount.incrementAndGet()
                     onLog("Resolving [$completed/${chosenSongs.size}]: ${chosen.title}")
+                    if (song == null) onLog("Rejected an uncertain match for ${chosen.title}; it won't be replaced by an unrelated song.")
                     chosen to song
                 }
             }
@@ -381,32 +391,79 @@ object AiDjSetBuilder {
                 """.trimIndent()
             } else {
                 """
-                    You are a DJ curating a set for the user. They describe a vibe or mood.
-                    Candidate songs, prefer these when they fit (title/artist pairs):
+                    You are a specialist music curator. Treat the user's requested mood/style as a
+                    HARD REQUIREMENT, not a loose inspiration. Identify the exact emotional and
+                    musical meaning of the request, then select only songs that genuinely fit it.
+                    Do not drift into adjacent genres, popular unrelated hits, or generic party music.
+                    For "triste/sad/melancólico", choose genuinely melancholic, reflective, heartbreak
+                    or down-tempo songs; reject celebratory, flirtatious, club, party, upbeat
+                    dance/reggaeton/trap tracks unless that specific song is clearly sad in mood.
+                    For "alegre/feliz", choose upbeat/positive tracks, not sad heartbreak songs.
+                    For a genre request, stay inside that genre. If mood and genre are combined,
+                    satisfy BOTH. Judge the actual song, not an artist stereotype or popularity.
+
+                    Candidate songs (title/artist pairs):
                     $poolJson
 
-                    Pick exactly $songCount songs that best match the requested vibe. You may
-                    suggest a well-known song not in the candidate list if nothing there fits.
+                    Pick up to $songCount distinct songs that strongly match the user's request.
+                    Never repeat the same song, alternate upload, remix, or live version to fill
+                    the count. If there are not enough reliable matches, return fewer songs rather
+                    than padding with unrelated music. Prefer candidates when they truly fit; you
+                    may suggest a known track outside the list only when confident it fits.
                     Output ONLY a JSON array of objects: [{"title": "...", "artist": "..."}].
                     Do NOT include markdown formatting, explanations, or any other text.
                 """.trimIndent()
             }
 
-    private fun buildCandidatePool(relatedSongs: Collection<SongItem>, librarySongs: List<Song>): String =
-        JSONArray().apply {
+    private fun buildCandidatePool(relatedSongs: Collection<SongItem>, librarySongs: List<Song>): String {
+        val seen = mutableSetOf<String>()
+        return JSONArray().apply {
             relatedSongs.forEach { song ->
-                put(JSONObject().apply {
+                val artist = song.artists.joinToString { it.name }
+                if (seen.add(normalizeTrackKey(song.title, artist))) put(JSONObject().apply {
                     put("title", song.title)
-                    put("artist", song.artists.joinToString { it.name })
+                    put("artist", artist)
                 })
             }
             librarySongs.forEach { song ->
-                put(JSONObject().apply {
+                val artist = song.artists.joinToString { it.name }
+                if (seen.add(normalizeTrackKey(song.song.title, artist))) put(JSONObject().apply {
                     put("title", song.song.title)
-                    put("artist", song.artists.firstOrNull()?.name.orEmpty())
+                    put("artist", artist)
                 })
             }
         }.toString()
+    }
+
+    private fun normalizeTrackKey(title: String, artist: String): String =
+        "${normalizeTrackText(title)}|${normalizeTrackText(artist)}"
+
+    private fun normalizeTrackText(value: String): String =
+        value.lowercase()
+            .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+
+    private fun isCredibleTrackMatch(
+        requestedTitle: String,
+        requestedArtist: String,
+        candidate: SongItem,
+    ): Boolean {
+        val wantedTitle = normalizeTrackText(requestedTitle)
+        val actualTitle = normalizeTrackText(candidate.title)
+        if (wantedTitle.isBlank() || actualTitle.isBlank()) return false
+        val titleMatches = wantedTitle == actualTitle ||
+            actualTitle.startsWith(wantedTitle) ||
+            wantedTitle.startsWith(actualTitle)
+        if (!titleMatches) return false
+
+        val wantedArtist = normalizeTrackText(requestedArtist)
+        if (wantedArtist.isBlank()) return true
+        val actualArtists = normalizeTrackText(candidate.artists.joinToString { it.name })
+        return actualArtists.contains(wantedArtist) ||
+            (actualArtists.isNotBlank() && wantedArtist.contains(actualArtists))
+    }
 
     private suspend fun parseAiResponse(
         response: String?,
@@ -445,7 +502,7 @@ object AiDjSetBuilder {
                 isEditable = true,
             )
         )
-        result.orderedIds.forEachIndexed { index, id ->
+        result.orderedIds.distinct().forEachIndexed { index, id ->
             // The seed is already in the database; only insert its playlist mapping.
             result.songsById[id]?.let { item ->
                 database.upsert(
