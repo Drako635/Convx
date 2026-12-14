@@ -26,6 +26,7 @@ object AiMusicalMemory {
         val cached = preferences.getString(CACHE_KEY, null)
         val cachedAt = preferences.getLong(CACHE_TIME_KEY, 0L)
         val cachedUserId = preferences.getString("profile_user_id", null)
+        val safeCached = cached.takeIf { cachedUserId == user.id }.orEmpty()
         if (cachedUserId == user.id && !cached.isNullOrBlank() &&
             System.currentTimeMillis() - cachedAt < CACHE_TTL_MS
         ) {
@@ -33,7 +34,7 @@ object AiMusicalMemory {
         }
         val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
         val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
-        if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext cached.orEmpty()
+        if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext safeCached
 
         val connection = (URL("$baseUrl/rest/v1/ai_profile_snapshots?select=taste_profile,top_artists,top_genres&user_id=eq.${user.id}&limit=1").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -45,9 +46,9 @@ object AiMusicalMemory {
         }
         try {
             val code = connection.responseCode
-            if (code !in 200..299) return@withContext cached.orEmpty()
+            if (code !in 200..299) return@withContext safeCached
             val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val row = rows.optJSONObject(0) ?: return@withContext cached.orEmpty()
+            val row = rows.optJSONObject(0) ?: return@withContext safeCached
             val profile = JSONObject()
                 .put("profile", row.optJSONObject("taste_profile") ?: JSONObject())
                 .put("top_artists", row.optJSONArray("top_artists") ?: JSONArray())
@@ -60,7 +61,7 @@ object AiMusicalMemory {
                 .apply()
             profile
         } catch (_: Exception) {
-            if (cachedUserId == user.id) cached.orEmpty() else ""
+            safeCached
         } finally {
             connection.disconnect()
         }
