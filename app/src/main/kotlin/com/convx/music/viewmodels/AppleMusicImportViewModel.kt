@@ -236,7 +236,6 @@ class AppleMusicImportViewModel(
                         insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id, position = index))
                     }
                 }
-                syncUtils.uploadPlaylistInBackground(playlist.id, songs.map { it.id })
                 withContext(Dispatchers.Main) {
                     mutableState.update { it.copy(visible = false, choosingDestination = false, busy = false, creatingPlaylist = false, ready = false, error = null) }
                     onCreated(playlist.id)

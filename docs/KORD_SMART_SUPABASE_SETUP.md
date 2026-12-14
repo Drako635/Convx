@@ -21,7 +21,7 @@ The existing app already contains local Room history/library data, audio analysi
 - `user_preferences`: cloud sync, learning and proactive-assistant consent.
 - `listening_events`: play, skip and completion signals used to learn taste.
 - `saved_tracks`: likes and saved tracks.
-- `kord_playlists` and `kord_playlist_tracks`: Kord-owned playlists and their order.
+- Kord playlists are stored only in the device's Room database; playlist names, artwork and track lists are not cloud-synced.
 - `ai_profile_snapshots`: compact taste profile, top artists and genres.
 - `ai_recommendations`: discoveries, rediscoveries, playlist ideas and smart tips.
 - `connected_services`: connection metadata only; no Spotify/Google refresh tokens.
@@ -34,7 +34,8 @@ Every user-owned table has Row Level Security policies scoped to `auth.uid()`. T
 - Local audio files and downloaded media are **not** uploaded to Supabase.
 - Listening history and taste learning are controlled by `learning_enabled`.
 - Proactive notifications/suggestions are controlled by `proactive_enabled`.
-- Cloud sync can be disabled with `cloud_sync_enabled`.
+- Cloud sync can be disabled with `cloud_sync_enabled`; this does not enable playlist sync.
+- Imported Spotify, YouTube Music and Apple Music playlists are created locally in Kord and are not automatically copied back to a provider or to Supabase.
 - Spotify and YouTube Music credentials are never stored in these tables. Their OAuth flows must remain separate and revocable.
 - Never put a Supabase `service_role` secret or an AI provider secret in the Android app. Any privileged AI calls must go through a protected server/Edge Function with rate limits and user authorization.
 - Provide export and account deletion flows before public launch.
@@ -42,7 +43,7 @@ Every user-owned table has Row Level Security policies scoped to `auth.uid()`. T
 ## Implementation phases
 
 1. **Foundation and auth:** Supabase client configuration, email/password sign-up and sign-in, Google OAuth, secure session persistence, mandatory Kord account gate, sign-out and account deletion.
-2. **Cloud sync:** sync profile, preferences, likes, Kord playlists, listening history and playback-independent metadata. Add conflict handling and retry/offline queue.
+2. **Cloud sync:** sync profile, preferences, likes and listening history only. Kord playlists remain device-local and must be imported again on another installation/device.
 3. **Kord Intelligence:** derive a taste profile from opted-in listening events; start with transparent, on-device ranking and explainable recommendations.
 4. **Smart Discover and Memory:** personalized discovery, rediscovery, listening summaries and evolving taste history.
 5. **Kord DJ and Assistant:** smart queue, transitions, playlist creation/modification and natural-language control. Reuse the app's existing audio and AI components.
@@ -52,3 +53,7 @@ Every user-owned table has Row Level Security policies scoped to `auth.uid()`. T
 ## Important implementation boundary
 
 The Android client may contain only the Supabase project URL and publishable/anon key. All table access must rely on authenticated user JWTs and RLS. Service-role keys, provider secrets and privileged recommendation logic belong on a server, never in the APK.
+
+## Playlist storage policy
+
+Kord playlist rows are not part of cloud sync. The legacy `kord_playlists` and `kord_playlist_tracks` tables are emptied and access is revoked for client roles. Playlist imports continue to write to the local Room database only. A playlist will appear on a device only after the user imports it there.
