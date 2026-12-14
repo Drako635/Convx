@@ -28,12 +28,14 @@ class RadioStationViewModel(
     private val _hasError = MutableStateFlow(false)
     val hasError = _hasError.asStateFlow()
 
-    private var requestedSeedId: String? = null
+    private var requestedSeedKey: String? = null
     private var loadJob: Job? = null
 
-    fun load(seedId: String) {
-        if (seedId == requestedSeedId && (_tracks.value != null || _isLoading.value)) return
-        requestedSeedId = seedId
+    fun load(seedId: String, seedArtists: List<String> = emptyList()) {
+        val normalizedArtists = seedArtists.map { it.trim().lowercase() }.filter(String::isNotBlank).toSet()
+        val seedKey = seedId + "|" + normalizedArtists.sorted().joinToString("|")
+        if (seedKey == requestedSeedKey && (_tracks.value != null || _isLoading.value)) return
+        requestedSeedKey = seedKey
         loadJob?.cancel()
         _tracks.value = null
         _hasError.value = false
@@ -41,17 +43,26 @@ class RadioStationViewModel(
             _isLoading.value = true
             try {
                 val next = YouTube.next(WatchEndpoint(videoId = seedId)).getOrThrow()
-                var tracks = next.items.filterNot { it.id == seedId }
-                val relatedEndpoint = next.relatedEndpoint
-                if (tracks.isEmpty() && relatedEndpoint != null) {
-                    tracks = YouTube.related(relatedEndpoint).getOrThrow().songs
-                }
+                // YouTube's radio queue and related shelf can contain different candidates.
+                // Merge both sources, deduplicate, and put exact seed-artist matches first.
+                val relatedTracks = next.relatedEndpoint?.let { endpoint ->
+                    runCatching { YouTube.related(endpoint).getOrThrow().songs }.getOrDefault(emptyList())
+                }.orEmpty()
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                _tracks.value = tracks.asSequence()
+                val candidates = (next.items + relatedTracks)
+                    .asSequence()
+                    .filterNot { it.id == seedId || it.isVideoSong }
                     .filter { !hideExplicit || !it.explicit }
                     .distinctBy { it.id }
-                    .take(24)
                     .toList()
+                _tracks.value = candidates.withIndex()
+                    .sortedWith(
+                        compareByDescending<IndexedValue<SongItem>> { candidate ->
+                            candidate.value.artists.count { it.name.trim().lowercase() in normalizedArtists }
+                        }.thenBy { it.index }
+                    )
+                    .take(24)
+                    .map { it.value }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
