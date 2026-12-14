@@ -123,6 +123,7 @@ internal object KordCloudSync {
                 )
             }
             postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
+            pullSavedTracks(baseUrl, apiKey, token, user.id, database)
 
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
                 .filter { playlist ->
@@ -178,6 +179,61 @@ internal object KordCloudSync {
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
             invokeSmartProfile(baseUrl, apiKey, token)
         }
+
+    /** Pulls cloud likes into Room so a newly signed-in device receives the account's saved tracks. */
+    private suspend fun pullSavedTracks(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        database: MusicDatabase,
+    ) {
+        val url = URL("$baseUrl/rest/v1/saved_tracks?select=track_key,title,artist,album,artwork_url&user_id=eq.$userId&source=eq.kord&order=saved_at.desc&limit=1000")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        val rows = try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord cloud likes download failed ($code): $detail")
+            }
+            JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+        rows.length().let { count ->
+            for (index in 0 until count) {
+                val row = rows.optJSONObject(index) ?: continue
+                val id = row.optString("track_key").removePrefix("kord:").takeIf(String::isNotBlank) ?: continue
+                val title = row.optString("title").takeIf(String::isNotBlank) ?: continue
+                val artist = row.optString("artist").takeIf(String::isNotBlank) ?: continue
+                val artwork = row.optString("artwork_url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                val metadata = com.convx.music.models.MediaMetadata(
+                    id = id,
+                    title = title,
+                    artists = artist.split(",").map { com.convx.music.models.MediaMetadata.Artist(null, it.trim()) },
+                    duration = -1,
+                    thumbnailUrl = artwork,
+                    album = row.optString("album").takeIf(String::isNotBlank)?.let {
+                        com.convx.music.models.MediaMetadata.Album("cloud-album:$id", it)
+                    },
+                    liked = true,
+                    likedDate = java.time.LocalDateTime.now(),
+                    inLibrary = java.time.LocalDateTime.now(),
+                )
+                database.withTransaction {
+                    insert(metadata) { it.copy(liked = true, likedDate = java.time.LocalDateTime.now(), inLibrary = java.time.LocalDateTime.now()) }
+                    setSongLiked(id, true)
+                }
+            }
+        }
+    }
 
     private fun invokeSmartProfile(baseUrl: String, apiKey: String, token: String) {
         val connection = (URL("$baseUrl/functions/v1/kord-smart-profile").openConnection() as HttpURLConnection).apply {
