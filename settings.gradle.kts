@@ -27,6 +27,9 @@ pluginManagement {
         maven { url = uri("https://plugins.gradle.org/m2/") }
         google()
         mavenCentral()
+        // Fallback mirrors keep cold CI builds working if the primary Maven endpoints are unavailable.
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
     }
 }
 
