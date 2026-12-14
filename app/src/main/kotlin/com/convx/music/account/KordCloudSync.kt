@@ -125,6 +125,19 @@ internal object KordCloudSync {
                 )
             }
             postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
+            deleteMissingSavedTracks(
+                baseUrl, apiKey, token, user.id,
+                likedSongs.map { song ->
+                    val metadata = song.song
+                    trackKey(
+                        metadata.id,
+                        metadata.isLocal,
+                        metadata.title,
+                        song.artists.joinToString(", ") { it.name },
+                        metadata.albumName,
+                    )
+                }.filterNot { it.startsWith("local:") },
+            )
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
 
             val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
@@ -183,6 +196,36 @@ internal object KordCloudSync {
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
             invokeSmartProfile(baseUrl, apiKey, token)
         }
+
+    /** Removes cloud-catalog likes that were explicitly unliked on a device. Local-file likes are device-specific. */
+    private fun deleteMissingSavedTracks(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        currentKeys: List<String>,
+    ) {
+        val staleFilter = if (currentKeys.isEmpty()) "" else
+            "&track_key=not.in.(" + currentKeys.joinToString(",") + ")"
+        val url = "$baseUrl/rest/v1/saved_tracks?user_id=eq.$userId&source=eq.kord$staleFilter"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "DELETE"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Prefer", "return=minimal")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Kord cloud unlike sync failed ($code): $detail")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     /** Pulls cloud likes into Room so a newly signed-in device receives the account's saved tracks. */
     private suspend fun pullSavedTracks(
