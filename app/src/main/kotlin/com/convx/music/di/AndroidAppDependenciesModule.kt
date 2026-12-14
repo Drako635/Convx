@@ -92,7 +92,7 @@ val androidAppDependenciesModule = module {
     single<ListenHistorySettingsRepository> {
         DataStoreListenHistorySettingsRepository(androidContext())
     }
-    single<RoomPlaylistRepository> { RoomPlaylistRepository(get()) }
+    single<RoomPlaylistRepository> { RoomPlaylistRepository(get(), get()) }
     single<PlaylistRepository> { get<RoomPlaylistRepository>() }
     single<LocalPlaylistSongDataSource> { get<RoomPlaylistRepository>() }
     single<PlaylistDisplayPreferencesRepository> {
