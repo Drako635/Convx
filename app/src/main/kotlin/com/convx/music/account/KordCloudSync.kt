@@ -12,6 +12,7 @@ import com.convx.music.constants.SongSortType
 import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
+import com.convx.music.db.entities.Event
 import com.convx.music.db.entities.PlaylistSongMap
 import com.convx.music.library.DataStorePendingPlaylistDeletionRepository
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,10 @@ internal object KordCloudSync {
                 preferences.edit().putLong("history_cursor_" + user.id, historyCursor).apply()
                 if (events.size < 500) break
             }
+
+            // Merge catalog listening history from other Kord devices into Room.
+            // Cloud event UUIDs are unique in Room, so retries never duplicate plays.
+            pullCloudHistory(baseUrl, apiKey, token, user.id, deviceId, database, preferences)
 
             val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
             val savedRows = JSONArray()
@@ -210,6 +215,111 @@ internal object KordCloudSync {
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
             invokeSmartProfile(baseUrl, apiKey, token)
         }
+
+    /**
+     * Restores Kord-catalog plays from other devices. Local-file events are excluded because
+     * their content URIs and audio bytes are private to the device that recorded them.
+     */
+    private suspend fun pullCloudHistory(
+        baseUrl: String,
+        apiKey: String,
+        token: String,
+        userId: String,
+        deviceId: String,
+        database: MusicDatabase,
+        preferences: android.content.SharedPreferences,
+    ) {
+        var cursorTimestamp = preferences.getString("history_pull_timestamp_" + userId, null)
+        var cursorId = preferences.getString("history_pull_id_" + userId, null)
+        while (true) {
+            val cursorFilter = if (!cursorTimestamp.isNullOrBlank() && !cursorId.isNullOrBlank()) {
+                val expression = "(played_at.gt.$cursorTimestamp,and(played_at.eq.$cursorTimestamp,id.gt.$cursorId))"
+                "&or=" + java.net.URLEncoder.encode(expression, Charsets.UTF_8.name())
+            } else ""
+            val url = URL(
+                "$baseUrl/rest/v1/listening_events?select=id,track_key,title,artist,album,source,duration_ms,listened_ms,played_at,context" +
+                    "&user_id=eq.$userId&source=neq.local&track_key=like.kord:*" +
+                    "&order=played_at.asc,id.asc&limit=500$cursorFilter"
+            )
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15000
+                readTimeout = 20000
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Accept", "application/json")
+            }
+            val rows = try {
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    throw IllegalStateException("Kord cloud history download failed ($code): $detail")
+                }
+                JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                connection.disconnect()
+            }
+            if (rows.length() == 0) break
+
+            var lastTimestamp = cursorTimestamp
+            var lastId = cursorId
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val remoteId = row.optString("id").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val playedAt = row.optString("played_at").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                lastTimestamp = playedAt
+                lastId = remoteId
+
+                val originDevice = row.optJSONObject("context")?.optString("device_id")
+                if (originDevice == deviceId) continue
+
+                val trackKey = row.optString("track_key")
+                val songId = trackKey.removePrefix("kord:").takeIf {
+                    trackKey.startsWith("kord:") && it.isNotBlank()
+                } ?: continue
+                val title = row.optString("title").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val artistText = row.optString("artist").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val artists = artistText.split(",").map { it.trim() }.filter(String::isNotBlank)
+                val durationMs = row.optLong("duration_ms", 0L).takeIf { it > 0L }
+                val listenedMs = row.optLong("listened_ms", 0L).coerceAtLeast(0L)
+                val timestamp = runCatching {
+                    java.time.OffsetDateTime.parse(playedAt)
+                        .atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+                }.getOrNull() ?: continue
+                val album = row.optString("album").takeIf { it.isNotBlank() && it != "null" }
+                val metadata = com.convx.music.models.MediaMetadata(
+                    id = songId,
+                    title = title,
+                    artists = artists.map { com.convx.music.models.MediaMetadata.Artist(null, it) },
+                    duration = durationMs?.div(1000L)?.toInt() ?: -1,
+                    thumbnailUrl = null,
+                    album = album?.let {
+                        com.convx.music.models.MediaMetadata.Album("cloud-album:$songId", it)
+                    },
+                )
+                database.withTransaction {
+                    insert(metadata)
+                    insert(
+                        Event(
+                            songId = songId,
+                            timestamp = timestamp,
+                            playTime = listenedMs,
+                            cloudEventId = remoteId,
+                        )
+                    )
+                }
+            }
+            if (!lastTimestamp.isNullOrBlank() && !lastId.isNullOrBlank()) {
+                cursorTimestamp = lastTimestamp
+                cursorId = lastId
+                preferences.edit()
+                    .putString("history_pull_timestamp_" + userId, cursorTimestamp)
+                    .putString("history_pull_id_" + userId, cursorId)
+                    .apply()
+            }
+            if (rows.length() < 500) break
+        }
+    }
 
     /** Removes cloud-catalog likes that were explicitly unliked on a device. Local-file likes are device-specific. */
     private fun deleteMissingSavedTracks(
