@@ -517,7 +517,15 @@ fun OldPlayerMenu(
                             icon = {
                                 SymbolIcon(symbol = sf("person.2.fill"), contentDescription = null, size = 24.dp)
                             },
-                            onClick = { onDismiss(); navController.navigate("listen_together/party") }
+                            onClick = {
+                                // Close the full-screen player sheet before opening Listen Together.
+                                // Otherwise the destination is navigated underneath the song player.
+                                playerBottomSheetState.dismiss()
+                                onDismiss()
+                                navController.navigate("listen_together/party") {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     )
                     if (isListenTogetherGuest) {
