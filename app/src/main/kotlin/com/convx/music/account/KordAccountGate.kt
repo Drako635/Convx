@@ -152,7 +152,7 @@ class KordAuthRepository(private val context: Context) {
     }
 
     // Credential Manager shows Google's account chooser as an in-app system bottom sheet.
-    suspend fun signInWithGoogle() {
+    suspend fun signInWithGoogle(activityContext: Context) {
         val googleOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
@@ -162,7 +162,7 @@ class KordAuthRepository(private val context: Context) {
         val credentialRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleOption)
             .build()
-        val credential = CredentialManager.create(context).getCredential(context, credentialRequest).credential
+        val credential = CredentialManager.create(activityContext).getCredential(activityContext, credentialRequest).credential
         require(credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             "Google no devolvió una credencial válida."
@@ -478,7 +478,7 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
                                 scope.launch {
                                     busy = true
                                     message = null
-                                    runCatching { repository.signInWithGoogle() }
+                                    runCatching { repository.signInWithGoogle(context) }
                                         .onFailure { message = it.message ?: if (spanish) "No se pudo iniciar sesión con Google." else "Google sign-in failed." }
                                     busy = false
                                 }
