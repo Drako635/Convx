@@ -106,7 +106,7 @@ fun KordAiChatScreen(
     }
     LaunchedEffect(latestAssistant?.id, speakReplies) {
         val message = latestAssistant
-        if (speakReplies && message != null && message.id != lastSpokenMessageId) {
+        if (textToSpeechReady && speakReplies && message != null && message.id != lastSpokenMessageId) {
             textToSpeech.speak(message.text, TextToSpeech.QUEUE_FLUSH, null, message.id)
             lastSpokenMessageId = message.id
             voiceStatus = "Kord respondió por voz."
