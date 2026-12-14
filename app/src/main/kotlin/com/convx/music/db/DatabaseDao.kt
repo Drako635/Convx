@@ -1553,6 +1553,11 @@ interface DatabaseDao {
         query: String,
     ): List<EventWithSong>
 
+    /** Incremental cloud sync page; SQLite event IDs are monotonically increasing on this device. */
+    @Transaction
+    @Query("SELECT * FROM event WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun historyEventsAfterId(afterId: Long, limit: Int): List<EventWithSong>
+
     /** Newest [limit] plays, for Home's Recently Played — bounded so it never loads the whole event table. */
     @Transaction
     @Query("SELECT * FROM event ORDER BY rowId DESC LIMIT :limit")
