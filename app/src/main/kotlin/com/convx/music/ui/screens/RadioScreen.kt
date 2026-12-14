@@ -255,7 +255,7 @@ fun RadioStationScreen(
         )
     }
 
-    LaunchedEffect(seedId) { viewModel.load(seedId) }
+    LaunchedEffect(seedId, seedMetadata.artists) { viewModel.load(seedId, seedMetadata.artists.map { it.name }) }
 
     AppleSubpage(
         title = stationTitle,
@@ -291,7 +291,7 @@ fun RadioStationScreen(
                         text = stringResource(R.string.radio_station_load_error),
                         color = IosTheme.colors.secondaryLabel,
                     )
-                    TextButton(onClick = { viewModel.load(seedId) }) {
+                    TextButton(onClick = { viewModel.load(seedId, seedMetadata.artists.map { it.name }) }) {
                         Text(stringResource(R.string.retry))
                     }
                 }
