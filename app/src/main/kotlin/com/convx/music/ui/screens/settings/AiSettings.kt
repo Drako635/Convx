@@ -121,6 +121,7 @@ fun AiSettings(
             // gpt-oss verified working (200) against a real free-tier key.
             "openai/gpt-oss-120b",
             "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
         ),
         "OpenAI" to listOf(
             "gpt-4o-mini",
@@ -484,6 +485,20 @@ fun AiSettings(
         pageColor = AppTheme.colorScheme.background,
         horizontalPadding = 16.dp,
     ) {
+        IosSettingsGroup(
+            title = "Kord AI",
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.chat_msg),
+                    title = { Text("Conversar con Kord AI") },
+                    description = { Text("Chat musical con memoria de esta conversación") },
+                    onClick = { navController.navigate("kord_ai") },
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
         IosSettingsGroup(
             title = stringResource(R.string.ai_provider),
             items = listOf(
