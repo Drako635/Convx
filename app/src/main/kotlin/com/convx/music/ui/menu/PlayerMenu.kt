@@ -522,7 +522,15 @@ fun PlayerMenu(
                                     }
                                 }
                             },
-                            onClick = { onDismiss(); navController.navigate("listen_together/party") }
+                            onClick = {
+                                // Close the full-screen player sheet before opening Listen Together.
+                                // Otherwise the destination is navigated underneath the song player.
+                                playerBottomSheetState.dismiss()
+                                onDismiss()
+                                navController.navigate("listen_together/party") {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     )
                     if (isListenTogetherGuest) {
