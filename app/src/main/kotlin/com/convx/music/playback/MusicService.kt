@@ -4038,7 +4038,7 @@ class MusicService :
 
         // Keep a single cloud row per play session and refresh it periodically. This
         // captures both completed listens and early skips without touching playback.
-        if (playbackStats.totalPlayTimeMs > 0L) {
+        if (!dataStore.get(PauseListenHistoryKey, false) && playbackStats.totalPlayTimeMs > 0L) {
             val eventId = cloudEventIds.getOrPut(mediaItem.mediaId) { java.util.UUID.randomUUID().toString() }
             val now = System.currentTimeMillis()
             val lastSync = lastCloudEventSyncAt[eventId] ?: 0L
