@@ -3,6 +3,7 @@ package com.convx.music.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.convx.music.ai.AiChatClient
 import com.convx.music.constants.HideExplicitKey
 import com.convx.music.utils.dataStore
 import com.convx.music.utils.get
@@ -15,6 +16,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
 
 class RadioStationViewModel(
     private val context: Context,
@@ -43,8 +47,6 @@ class RadioStationViewModel(
             _isLoading.value = true
             try {
                 val next = YouTube.next(WatchEndpoint(videoId = seedId)).getOrThrow()
-                // YouTube's radio queue and related shelf can contain different candidates.
-                // Merge both sources, deduplicate, and put exact seed-artist matches first.
                 val relatedTracks = next.relatedEndpoint?.let { endpoint ->
                     runCatching { YouTube.related(endpoint).getOrThrow().songs }.getOrDefault(emptyList())
                 }.orEmpty()
@@ -55,14 +57,22 @@ class RadioStationViewModel(
                     .filter { !hideExplicit || !it.explicit }
                     .distinctBy { it.id }
                     .toList()
-                _tracks.value = candidates.withIndex()
+
+                val heuristicOrder = candidates.withIndex()
                     .sortedWith(
                         compareByDescending<IndexedValue<SongItem>> { candidate ->
                             candidate.value.artists.count { it.name.trim().lowercase() in normalizedArtists }
                         }.thenBy { it.index }
                     )
-                    .take(24)
                     .map { it.value }
+
+                // AI refines the order from the current seed and available metadata.
+                // A missing key, timeout, or invalid answer safely falls back to local ranking.
+                val aiOrder = rankWithAi(seedId, seedArtists, candidates)
+                val byId = candidates.associateBy { it.id }
+                val ranked = aiOrder?.mapNotNull(byId::get)?.distinctBy { it.id }.orEmpty()
+                val rankedIds = ranked.mapTo(mutableSetOf()) { it.id }
+                _tracks.value = (ranked + heuristicOrder.filterNot { it.id in rankedIds }).take(24)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -71,5 +81,50 @@ class RadioStationViewModel(
                 _isLoading.value = false
             }
         }
+    }
+
+    private suspend fun rankWithAi(
+        seedId: String,
+        seedArtists: List<String>,
+        candidates: List<SongItem>,
+    ): List<String>? {
+        if (candidates.size < 2) return null
+        val candidatePayload = JSONArray()
+        candidates.take(40).forEach { song ->
+            candidatePayload.put(
+                JSONObject()
+                    .put("id", song.id)
+                    .put("title", song.title)
+                    .put("artists", JSONArray(song.artists.map { it.name }))
+            )
+        }
+        val prompt = """
+            Sos el selector musical del IA DJ de Kord. Ordená candidatos para continuar la canción semilla.
+            Priorizá similitud musical probable (género, estilo, época, energía y escena), no solo artistas iguales.
+            Alterná artistas cuando haya opciones igualmente buenas, evitá elecciones obviamente ajenas y no inventes IDs.
+            Devolvé exclusivamente un array JSON con los IDs existentes, del mejor al peor. No agregues explicación.
+            Semilla: ${JSONObject().put("id", seedId).put("artists", JSONArray(seedArtists))}
+            Candidatos: $candidatePayload
+        """.trimIndent()
+
+        val response = withTimeoutOrNull(12_000) {
+            AiChatClient.complete(
+                context = context.applicationContext,
+                systemPrompt = "Sos un DJ musical experto. Respondé únicamente JSON válido.",
+                userPrompt = prompt,
+                onLog = { },
+            )
+        } ?: return null
+
+        return runCatching {
+            val start = response.indexOf('[')
+            val end = response.lastIndexOf(']')
+            if (start < 0 || end <= start) return@runCatching null
+            val array = JSONArray(response.substring(start, end + 1))
+            (0 until array.length())
+                .mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                .distinct()
+                .filter { id -> candidates.any { it.id == id } }
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
 }
