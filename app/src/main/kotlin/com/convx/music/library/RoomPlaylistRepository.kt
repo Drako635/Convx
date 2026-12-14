@@ -16,6 +16,7 @@ import java.time.ZoneId
 
 class RoomPlaylistRepository(
     private val database: MusicDatabase,
+    private val pendingPlaylistDeletionRepository: PendingPlaylistDeletionRepository,
 ) : PlaylistRepository, LocalPlaylistSongDataSource {
 
     override fun observeSongs(playlistId: String): Flow<List<LocalPlaylistSong>> =
@@ -150,7 +151,14 @@ class RoomPlaylistRepository(
 
     override suspend fun deletePlaylist(playlistId: String): Boolean = withContext(Dispatchers.IO) {
         val playlist = database.playlist(playlistId).firstOrNull() ?: return@withContext false
-        database.withTransaction { delete(playlist.playlist) }
+        val entity = playlist.playlist
+        if (entity.isEditable && entity.browseId == null &&
+            entity.id !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL")
+        ) {
+            // Persist before deleting locally so an offline deletion is propagated later.
+            pendingPlaylistDeletionRepository.recordPendingDelete(entity.id)
+        }
+        database.withTransaction { delete(entity) }
         true
     }
 
