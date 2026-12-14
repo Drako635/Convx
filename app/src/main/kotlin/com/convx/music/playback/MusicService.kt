@@ -4044,7 +4044,12 @@ class MusicService :
             val lastSync = lastCloudEventSyncAt[eventId] ?: 0L
             val sessionEnded = player.currentMediaItem?.mediaId != mediaItem.mediaId ||
                 player.playbackState == Player.STATE_ENDED
-            if (now - lastSync >= 30_000L || (sessionEnded && finalizedCloudEventIds.add(eventId))) {
+            val shouldSyncCloudEvent = if (sessionEnded) {
+                finalizedCloudEventIds.add(eventId)
+            } else {
+                now - lastSync >= 30_000L
+            }
+            if (shouldSyncCloudEvent) {
                 lastCloudEventSyncAt[eventId] = now
                 scope.launch(Dispatchers.IO) {
                     KordListeningEventSync.sync(
