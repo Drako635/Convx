@@ -170,34 +170,22 @@ fun AppFloatingNavBar(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            AnimatedVisibility(
-                visible = !scrollConnection.isHidden,
-                enter = slideInVertically(
-                    animationSpec = tween(180),
-                    initialOffsetY = { it },
-                ) + fadeIn(animationSpec = tween(150)),
-                exit = slideOutVertically(
-                    animationSpec = tween(140),
-                    targetOffsetY = { it },
-                ) + fadeOut(animationSpec = tween(120)),
-            ) {
-                AppFloatingNavBarChrome(
-                    navigationItems = navigationItems,
-                    currentRoute = currentRoute,
-                    onItemClick = onItemClick,
-                    scrollConnection = scrollConnection,
-                    pureBlack = pureBlack,
-                    showPlayerAccessory = showPlayerAccessory,
-                    onAccessoryClick = onAccessoryClick,
-                    onAccessoryLyricsClick = onAccessoryLyricsClick,
-                    onAccessoryQueueClick = onAccessoryQueueClick,
-                    onAccessoryLongClick = onAccessoryLongClick,
-                    tabContextMenu = tabContextMenu,
-                    searchModeActive = navSearch.visualActive,
-                    navSearch = navSearch,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            AppFloatingNavBarChrome(
+                navigationItems = navigationItems,
+                currentRoute = currentRoute,
+                onItemClick = onItemClick,
+                scrollConnection = scrollConnection,
+                pureBlack = pureBlack,
+                showPlayerAccessory = showPlayerAccessory,
+                onAccessoryClick = onAccessoryClick,
+                onAccessoryLyricsClick = onAccessoryLyricsClick,
+                onAccessoryQueueClick = onAccessoryQueueClick,
+                onAccessoryLongClick = onAccessoryLongClick,
+                tabContextMenu = tabContextMenu,
+                searchModeActive = navSearch.visualActive,
+                navSearch = navSearch,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
     }
