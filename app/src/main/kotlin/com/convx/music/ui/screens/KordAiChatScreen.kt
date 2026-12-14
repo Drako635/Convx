@@ -44,7 +44,7 @@ fun KordAiChatScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "Hablá con Kord sobre música, descubrí artistas y contale qué te gusta.",
+                text = "Hablá con Kord sobre música, descubrí artistas y contale qué te gusta. También podés decir: «pausá», «siguiente» o «reproducí [canción]».",
                 style = AppTheme.typography.bodyMedium,
                 color = AppTheme.colorScheme.onSurfaceVariant,
             )
