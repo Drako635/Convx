@@ -168,6 +168,22 @@ class KordAuthRepository(private val context: Context) {
             JSONObject().put("provider", "google").put("id_token", idToken),
         )
         acceptSession(response)
+    }    
+    /** Compatibility handler for OAuth callbacks created by older installed builds. */
+    suspend fun completeGoogleSignIn(uri: Uri) = withContext(Dispatchers.IO) {
+        require(uri.scheme == "com.convx.music" && uri.host == "auth" && uri.path == "/callback") {
+            "Enlace de inicio de sesión de Kord no válido."
+        }
+        uri.getQueryParameter("error_description")?.let { error(it) }
+        val code = uri.getQueryParameter("code").orEmpty()
+        require(code.isNotBlank()) { "Google no devolvió el código de autorización." }
+        val verifier = readOAuthVerifier() ?: error("La solicitud de Google venció. Volvé a intentarlo.")
+        val response = request(
+            "/auth/v1/token?grant_type=pkce",
+            JSONObject().put("auth_code", code).put("code_verifier", verifier),
+        )
+        acceptSession(response)
+        clearOAuthVerifier()
     }
 
     private fun writeOAuthVerifier(verifier: String) {
