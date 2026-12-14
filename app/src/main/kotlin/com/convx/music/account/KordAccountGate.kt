@@ -6,7 +6,7 @@ import android.net.Uri
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -153,16 +153,19 @@ class KordAuthRepository(private val context: Context) {
 
     // Credential Manager shows Google's account chooser as an in-app system bottom sheet.
     suspend fun signInWithGoogle(activityContext: Context) {
-        val googleOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
-            .setAutoSelectEnabled(false)
-            .build()
+        // This is an explicit sign-in button, so use Google's dedicated
+        // Sign in with Google option. GetGoogleIdOption can return
+        // NoCredentialException on devices without an already-authorized
+        // credential, even when a Google account is present on the phone.
+        val googleOption = GetSignInWithGoogleOption.Builder(
+            BuildConfig.GOOGLE_WEB_CLIENT_ID
+        ).build()
         // The token is exchanged directly with Supabase; no redirect URI or browser is involved.
         val credentialRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleOption)
             .build()
-        val credential = CredentialManager.create(activityContext).getCredential(activityContext, credentialRequest).credential
+        val credential = CredentialManager.create(activityContext)
+            .getCredential(activityContext, credentialRequest).credential
         require(credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             "Google no devolvió una credencial válida."
