@@ -2805,6 +2805,7 @@ class MusicService :
         }
         if (candidates.size < 3) return items
 
+        val musicalMemory = com.convx.music.ai.AiMusicalMemory.load(applicationContext).take(6000)
         val prompt = """
             Sos el DJ inteligente de Kord. Ordená esta página de canciones para continuar la canción actual.
             Evaluá compatibilidad probable de género, estilo, época, energía, ritmo y escena musical.
@@ -2816,6 +2817,8 @@ class MusicService :
                 .put("title", seed.title)
                 .put("artists", org.json.JSONArray(seed.artists.map { it.name }))
                 .put("duration_seconds", seed.duration)}
+            Memoria musical y rechazos del usuario (respetalos; evitá repetir artistas o canciones rechazadas):
+            $musicalMemory
             Candidatas: ${org.json.JSONArray(candidates)}
         """.trimIndent()
 
