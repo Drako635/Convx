@@ -156,7 +156,7 @@ fun AppFloatingNavBar(
         searchModeActive = navSearch.visualActive,
         keyboardActive = navSearch.keyboardActive,
         navSearch = navSearch,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (keyboardActive) Modifier.imePadding() else Modifier),
     )
     }}
 
@@ -298,6 +298,7 @@ private fun AppFloatingNavBarChrome(
                     state = navSearch,
                     pureBlack = pureBlack,
                     modifier = contentModifier,
+                    embedded = true,
                 )
             } else {
                 SearchBarPlaceholder(
@@ -490,6 +491,7 @@ fun NavBarSearchInputBar(
     state: NavSearchState,
     pureBlack: Boolean,
     modifier: Modifier,
+    embedded: Boolean = false,
 ) {
     val glassConfig = LocalGlassEffectConfig.current
     val useGlass = glassConfig.isEnabledFor(GlassComponent.NAV_BAR) && isGlassAllowed()
