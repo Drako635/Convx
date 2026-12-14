@@ -110,12 +110,9 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
                 Memoria musical del usuario:
                 $musicalMemory
             """.trimIndent()
-            var providerStatus: String? = null
-            val answer = AiChatClient.complete(
-                context = appContext,
+            val (answer, providerStatus) = completeWithSupabaseAi(
                 systemPrompt = systemPrompt,
                 userPrompt = "Conversación reciente:\n$transcript\n\nRespondé al último mensaje del usuario.",
-                onLog = { providerStatus = it },
             )
             if (answer.isNullOrBlank()) {
                 _state.value = _state.value.copy(
@@ -131,6 +128,51 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
         }
     }
 
+    /**
+     * Calls the authenticated Supabase Edge Function. Provider credentials never enter the APK;
+     * the function tries Groq first and Gemini as a fallback.
+     */
+    private suspend fun completeWithSupabaseAi(
+        systemPrompt: String,
+        userPrompt: String,
+    ): Pair<String?, String?> = withContext(Dispatchers.IO) {
+        val session = runCatching { authRepository.sessionForSync() }.getOrNull()
+            ?: return@withContext null to "Iniciá sesión en Kord para usar su IA."
+        val (_, token) = session
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || publishableKey.isBlank()) {
+            return@withContext null to "Supabase no está configurado en esta compilación."
+        }
+        val connection = (URL("$baseUrl/functions/v1/kord-ai-chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10000
+            readTimeout = 55000
+            doOutput = true
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val body = JSONObject().put("system_prompt", systemPrompt).put("user_prompt", userPrompt)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val message = runCatching { JSONObject(response).optString("error") }.getOrDefault("")
+                return@withContext null to "La IA no respondió (HTTP $code${message.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""})."
+            }
+            val json = JSONObject(response)
+            json.optString("text").takeIf { it.isNotBlank() } to
+                json.optString("provider").takeIf { it.isNotBlank() }?.let { "Proveedor: $it" }
+        } catch (error: Exception) {
+            null to "No se pudo conectar con la IA de Kord: ${error.message ?: "error de red"}."
+        } finally {
+            connection.disconnect()
+        }
+    }
     private suspend fun syncCloudConversation() = withContext(Dispatchers.IO) {
         val session = runCatching { authRepository.sessionForSync() }.getOrNull() ?: return@withContext
         val (user, token) = session
