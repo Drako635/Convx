@@ -3,9 +3,11 @@ package com.convx.music.account
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.tasks.Tasks
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -149,25 +151,29 @@ class KordAuthRepository(private val context: Context) {
         }
     }
 
-    // Native Play Services account chooser: no browser redirect or external OAuth tab.
-    fun googleSignInIntent(): Intent {
-        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
-            .requestEmail()
+    // Credential Manager shows Google's account chooser as an in-app system bottom sheet.
+    suspend fun signInWithGoogle() {
+        val googleOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+            .setAutoSelectEnabled(false)
             .build()
-        return GoogleSignIn.getClient(context, options).signInIntent
-    }
-
-    suspend fun completeGoogleSignIn(data: Intent?) = withContext(Dispatchers.IO) {
-        val account = Tasks.await(GoogleSignIn.getSignedInAccountFromIntent(data))
-        val idToken = account.idToken
-        require(!idToken.isNullOrBlank()) {
-            "Google no devolvió un token. Revisá el cliente OAuth web configurado en Kord."
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleOption)
+            .build()
+        val credential = CredentialManager.create(context).getCredential(context, request).credential
+        require(credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            "Google no devolvió una credencial válida."
         }
-        val response = request(
-            "/auth/v1/token?grant_type=id_token",
-            JSONObject().put("provider", "google").put("id_token", idToken),
-        )
+        val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+        require(idToken.isNotBlank()) { "Google no devolvió un token de acceso." }
+        val response = withContext(Dispatchers.IO) {
+            request(
+                "/auth/v1/token?grant_type=id_token",
+                JSONObject().put("provider", "google").put("id_token", idToken),
+            )
+        }
         acceptSession(response)
     }    
     /** Compatibility handler for OAuth callbacks created by older installed builds. */
@@ -393,18 +399,6 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val spanish = remember { java.util.Locale.getDefault().language == "es" }
-    val googleSignInLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        scope.launch {
-            busy = true
-            message = null
-            runCatching { repository.completeGoogleSignIn(result.data) }
-                .onFailure { message = it.message ?: if (spanish) "No se pudo iniciar sesión con Google." else "Google sign-in failed." }
-            busy = false
-        }
-    }
-
     LaunchedEffect(repository) { repository.restore() }
 
     LaunchedEffect(state) {
@@ -480,9 +474,13 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
-                                runCatching { repository.googleSignInIntent() }
-                                    .onSuccess { googleSignInLauncher.launch(it) }
-                                    .onFailure { message = it.message ?: if (spanish) "No se pudo abrir Google." else "Could not open Google." }
+                                scope.launch {
+                                    busy = true
+                                    message = null
+                                    runCatching { repository.signInWithGoogle() }
+                                        .onFailure { message = it.message ?: if (spanish) "No se pudo iniciar sesión con Google." else "Google sign-in failed." }
+                                    busy = false
+                                }
                             },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
