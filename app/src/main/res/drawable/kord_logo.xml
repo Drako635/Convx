@@ -5,7 +5,16 @@
     android:height="108dp"
     android:viewportWidth="196"
     android:viewportHeight="196">
-    <!-- Rounded Kord monogram, isolated on transparency for the adaptive icon mask. -->
+    <!-- The rounded dark tile is part of the logo artwork; the launcher background stays transparent. -->
+    <path android:pathData="M38,0 H158 Q196,0 196,38 V158 Q196,196 158,196 H38 Q0,196 0,158 V38 Q0,0 38,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="12" android:startY="0" android:endX="184" android:endY="196">
+                <item android:offset="0" android:color="#30252E"/>
+                <item android:offset="0.48" android:color="#17161D"/>
+                <item android:offset="1" android:color="#343044"/>
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
         android:pathData="M68,142 L91,51"
         android:strokeWidth="19"
@@ -19,26 +28,26 @@
         </aapt:attr>
     </path>
     <path
-        android:pathData="M78,108 L132,62"
+        android:pathData="M60,145 L130,80"
         android:strokeWidth="19"
         android:strokeLineCap="round"
         android:strokeLineJoin="round">
         <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="78" android:startY="108" android:endX="132" android:endY="62">
-                <item android:offset="0" android:color="#FF249D"/>
-                <item android:offset="1" android:color="#FF55C7"/>
+            <gradient android:type="linear" android:startX="60" android:startY="145" android:endX="130" android:endY="80">
+                <item android:offset="0" android:color="#FF9BEA"/>
+                <item android:offset="1" android:color="#E92DFF"/>
             </gradient>
         </aapt:attr>
     </path>
     <path
-        android:pathData="M82,113 L128,148"
+        android:pathData="M105,102 L126,146"
         android:strokeWidth="19"
         android:strokeLineCap="round"
         android:strokeLineJoin="round">
         <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="82" android:startY="113" android:endX="128" android:endY="148">
-                <item android:offset="0" android:color="#FF55C7"/>
-                <item android:offset="1" android:color="#FF249D"/>
+            <gradient android:type="linear" android:startX="105" android:startY="102" android:endX="126" android:endY="146">
+                <item android:offset="0" android:color="#FF249D"/>
+                <item android:offset="1" android:color="#FF55C7"/>
             </gradient>
         </aapt:attr>
     </path>
