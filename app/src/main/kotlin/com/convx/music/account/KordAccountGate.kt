@@ -7,6 +7,14 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import com.convx.music.ui.ios.compat.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -388,77 +397,117 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
 
     when (state) {
         is KordAuthState.SignedIn -> content()
-        KordAuthState.Loading -> Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text(if (spanish) "Conectando con Kord…" else "Connecting to Kord…")
+        KordAuthState.Loading -> MaterialTheme(
+            colorScheme = darkColorScheme(
+                background = Color(0xFF050609),
+                surface = Color(0xFF0B0E14),
+                onSurface = Color(0xFFF5F6FA),
+                primary = Color(0xFFB8C9FF),
+            )
+        ) {
+            Surface(Modifier.fillMaxSize(), color = Color(0xFF050609)) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    CircularProgressIndicator(color = Color(0xFFB8C9FF))
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (spanish) "Conectando con Kord…" else "Connecting to Kord…")
+                }
             }
         }
-        KordAuthState.SignedOut -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text("Kord", style = MaterialTheme.typography.displayMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (spanish) "Tu música, tu cuenta, en todos tus dispositivos." else "Your music, your account, across your devices.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Spacer(Modifier.height(28.dp))
-                OutlinedTextField(
-                    value = email, onValueChange = { email = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (spanish) "Correo electrónico" else "Email") },
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(if (spanish) "Contraseña" else "Password") },
-                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                )
-                message?.let {
-                    Spacer(Modifier.height(12.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            message = null
-                            runCatching {
-                                if (isRegister) repository.signUp(email.trim(), password)
-                                else repository.signIn(email.trim(), password)
-                            }.onSuccess { message = it }
-                                .onFailure { message = it.message ?: if (spanish) "No se pudo conectar." else "Could not connect." }
-                            busy = false
-                        }
-                    },
-                    enabled = !busy && email.contains("@") && password.length >= 6,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp)
+        KordAuthState.SignedOut -> MaterialTheme(
+            colorScheme = darkColorScheme(
+                background = Color(0xFF050609),
+                surface = Color(0xFF111722),
+                onSurface = Color(0xFFF5F6FA),
+                onSurfaceVariant = Color(0xFFA5ADBC),
+                primary = Color(0xFFB8C9FF),
+                onPrimary = Color(0xFF111722),
+                error = Color(0xFFFF8B9A),
+            )
+        ) {
+            Surface(Modifier.fillMaxSize(), color = Color(0xFF050609)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color(0xFF111827), Color(0xFF050609), Color(0xFF020306))
+                            )
+                        )
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (busy) CircularProgressIndicator()
-                    else Text(if (isRegister) { if (spanish) "Crear cuenta" else "Create account" } else { if (spanish) "Iniciar sesión" else "Sign in" })
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 440.dp)
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(Color.White.copy(alpha = 0.075f))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(32.dp))
+                            .padding(horizontal = 24.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text("Kord", style = MaterialTheme.typography.displayMedium, color = Color.White)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (spanish) "Tu música, tu cuenta, en todos tus dispositivos." else "Your music, your account, across your devices.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color(0xFFD5DAE5),
+                        )
+                        Spacer(Modifier.height(28.dp))
+                        OutlinedTextField(
+                            value = email, onValueChange = { email = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(if (spanish) "Correo electrónico" else "Email") },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(if (spanish) "Contraseña" else "Password") },
+                            singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        )
+                        message?.let {
+                            Spacer(Modifier.height(12.dp))
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    message = null
+                                    runCatching {
+                                        if (isRegister) repository.signUp(email.trim(), password)
+                                        else repository.signIn(email.trim(), password)
+                                    }.onSuccess { message = it }
+                                        .onFailure { message = it.message ?: if (spanish) "No se pudo conectar." else "Could not connect." }
+                                    busy = false
+                                }
+                            },
+                            enabled = !busy && email.contains("@") && password.length >= 6,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            if (busy) CircularProgressIndicator()
+                            else Text(if (isRegister) { if (spanish) "Crear cuenta" else "Create account" } else { if (spanish) "Iniciar sesión" else "Sign in" })
+                        }
+                        TextButton(onClick = { runCatching { repository.beginGoogleSignIn() }.onFailure { message = it.message } }) {
+                            Text(if (spanish) "Continuar con Google" else "Continue with Google")
+                        }
+                        TextButton(onClick = { isRegister = !isRegister; message = null }) {
+                            Text(if (isRegister) { if (spanish) "Ya tengo una cuenta · Iniciar sesión" else "I already have an account · Sign in" } else { if (spanish) "Crear una cuenta Kord" else "Create a Kord account" })
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            if (spanish) "Tu música local permanece en el dispositivo. La cuenta permite sincronizar tus datos y preferencias." else "Your local music stays on your device. Your account enables syncing your data and preferences.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                TextButton(onClick = { runCatching { repository.beginGoogleSignIn() }.onFailure { message = it.message } }) {
-                    Text(if (spanish) "Continuar con Google" else "Continue with Google")
-                }
-                TextButton(onClick = { isRegister = !isRegister; message = null }) {
-                    Text(if (isRegister) { if (spanish) "Ya tengo una cuenta · Iniciar sesión" else "I already have an account · Sign in" } else { if (spanish) "Crear una cuenta Kord" else "Create a Kord account" })
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    if (spanish) "Tu música local permanece en el dispositivo. La cuenta permite sincronizar tus datos y preferencias." else "Your local music stays on your device. Your account enables syncing your data and preferences.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
