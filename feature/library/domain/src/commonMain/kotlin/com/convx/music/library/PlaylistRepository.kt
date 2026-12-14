@@ -260,7 +260,7 @@ class ObserveLibraryPlaylists(
         repository.observePlaylists(order, descending).map { playlists ->
             playlists
                 .distinctBy(PlaylistSummary::id)
-                .filter { !localOnly || it.browseId == null }
+                .filter { !localOnly || (it.browseId == null && !it.id.startsWith("SPOTIFY_")) }
                 .filterNot { hideYoutubeShorts && it.browseId?.startsWith("SS") == true }
         }
 }
