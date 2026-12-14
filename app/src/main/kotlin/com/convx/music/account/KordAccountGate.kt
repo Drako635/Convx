@@ -3,6 +3,9 @@ package com.convx.music.account
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.tasks.Tasks
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -146,35 +149,25 @@ class KordAuthRepository(private val context: Context) {
         }
     }
 
-    fun beginGoogleSignIn() {
-        val verifierBytes = ByteArray(32).also(SecureRandom()::nextBytes)
-        val verifier = Base64.encodeToString(verifierBytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
-        val challenge = Base64.encodeToString(
-            MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)),
-            Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-        )
-        writeOAuthVerifier(verifier)
-        val redirect = "com.convx.music://auth/callback"
-        val url = "$baseUrl/auth/v1/authorize?provider=google" +
-            "&redirect_to=" + URLEncoder.encode(redirect, "UTF-8") +
-            "&code_challenge=$challenge&code_challenge_method=s256"
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun googleSignInIntent(): Intent {
+        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+            .requestEmail()
+            .build()
+        return GoogleSignIn.getClient(context, options).signInIntent
     }
 
-    suspend fun completeGoogleSignIn(uri: Uri) = withContext(Dispatchers.IO) {
-        require(uri.scheme == "com.convx.music" && uri.host == "auth" && uri.path == "/callback") {
-            "Enlace de inicio de sesión de Kord no válido."
+    suspend fun completeGoogleSignIn(data: Intent?) = withContext(Dispatchers.IO) {
+        val account = Tasks.await(GoogleSignIn.getSignedInAccountFromIntent(data))
+        val idToken = account.idToken
+        require(!idToken.isNullOrBlank()) {
+            "Google no devolvió un token. Revisá el cliente OAuth web configurado en Kord."
         }
-        uri.getQueryParameter("error_description")?.let { error(it) }
-        val code = uri.getQueryParameter("code").orEmpty()
-        require(code.isNotBlank()) { "Google no devolvió el código de autorización." }
-        val verifier = readOAuthVerifier() ?: error("La solicitud de Google venció. Volvé a intentarlo.")
         val response = request(
-            "/auth/v1/token?grant_type=pkce",
-            JSONObject().put("auth_code", code).put("code_verifier", verifier),
+            "/auth/v1/token?grant_type=id_token",
+            JSONObject().put("provider", "google").put("id_token", idToken),
         )
         acceptSession(response)
-        clearOAuthVerifier()
     }
 
     private fun writeOAuthVerifier(verifier: String) {
@@ -380,12 +373,20 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
     val repository = remember(context) { KordAuthRepository(context.applicationContext) }
     val state by repository.state.collectAsState()
     val scope = rememberCoroutineScope()
-    var isRegister by remember { mutableStateOf(false) }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val spanish = remember { java.util.Locale.getDefault().language == "es" }
+    val googleSignInLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        scope.launch {
+            busy = true
+            message = null
+            runCatching { repository.completeGoogleSignIn(result.data) }
+                .onFailure { message = it.message ?: if (spanish) "No se pudo iniciar sesión con Google." else "Google sign-in failed." }
+            busy = false
+        }
+    }
 
     LaunchedEffect(repository) { repository.restore() }
 
@@ -455,51 +456,30 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
                             color = Color(0xFFD5DAE5),
                         )
                         Spacer(Modifier.height(28.dp))
-                        OutlinedTextField(
-                            value = email, onValueChange = { email = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(if (spanish) "Correo electrónico" else "Email") },
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = password, onValueChange = { password = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(if (spanish) "Contraseña" else "Password") },
-                            singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                        )
-                        message?.let {
+                        if (message != null) {
                             Spacer(Modifier.height(12.dp))
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Text(message!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = {
-                                scope.launch {
-                                    busy = true
-                                    message = null
-                                    runCatching {
-                                        if (isRegister) repository.signUp(email.trim(), password)
-                                        else repository.signIn(email.trim(), password)
-                                    }.onSuccess { message = it }
-                                        .onFailure { message = it.message ?: if (spanish) "No se pudo conectar." else "Could not connect." }
-                                    busy = false
-                                }
+                                runCatching { repository.googleSignInIntent() }
+                                    .onSuccess { googleSignInLauncher.launch(it) }
+                                    .onFailure { message = it.message ?: if (spanish) "No se pudo abrir Google." else "Could not open Google." }
                             },
-                            enabled = !busy && email.contains("@") && password.length >= 6,
+                            enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             if (busy) CircularProgressIndicator()
-                            else Text(if (isRegister) { if (spanish) "Crear cuenta" else "Create account" } else { if (spanish) "Iniciar sesión" else "Sign in" })
+                            else Text(if (spanish) "Continuar con Google" else "Continue with Google")
                         }
-                        TextButton(onClick = { runCatching { repository.beginGoogleSignIn() }.onFailure { message = it.message } }) {
-                            Text(if (spanish) "Continuar con Google" else "Continue with Google")
-                        }
-                        TextButton(onClick = { isRegister = !isRegister; message = null }) {
-                            Text(if (isRegister) { if (spanish) "Ya tengo una cuenta · Iniciar sesión" else "I already have an account · Sign in" } else { if (spanish) "Crear una cuenta Kord" else "Create a Kord account" })
-                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (spanish) "Iniciá sesión de forma segura con tu cuenta de Google. Kord no utiliza acceso por correo y contraseña." else "Sign in securely with your Google account. Kord does not use email and password sign-in.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Spacer(Modifier.height(24.dp))
                         Text(
                             if (spanish) "Tu música local permanece en el dispositivo. La cuenta permite sincronizar tus datos y preferencias." else "Your local music stays on your device. Your account enables syncing your data and preferences.",
