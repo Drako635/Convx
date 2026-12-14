@@ -158,10 +158,10 @@ class KordAuthRepository(private val context: Context) {
             .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
             .setAutoSelectEnabled(false)
             .build()
-        val request = GetCredentialRequest.Builder()
+        val credentialRequest = GetCredentialRequest.Builder()
             .addCredentialOption(googleOption)
             .build()
-        val credential = CredentialManager.create(context).getCredential(context, request).credential
+        val credential = CredentialManager.create(context).getCredential(context, credentialRequest).credential
         require(credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             "Google no devolvió una credencial válida."
