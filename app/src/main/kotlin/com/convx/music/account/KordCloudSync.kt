@@ -65,14 +65,10 @@ internal object KordCloudSync {
                         .putString(DEVICE_KEY, it).apply()
                 }
 
-            var historyOffset = 0
+            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            var historyCursor = preferences.getLong("history_cursor_" + user.id, 0L)
             while (true) {
-                val events = database.historyEventsPage(
-                    limit = 500,
-                    offset = historyOffset,
-                    hideVideoSongs = true,
-                    query = "",
-                )
+                val events = database.historyEventsAfterId(afterId = historyCursor, limit = 500)
                 if (events.isEmpty()) break
                 val eventRows = JSONArray()
                 events.forEach { entry ->
@@ -102,7 +98,8 @@ internal object KordCloudSync {
                     )
                 }
                 postRows(baseUrl, apiKey, token, "listening_events", "user_id,client_event_id", eventRows)
-                historyOffset += events.size
+                historyCursor = events.last().event.id
+                preferences.edit().putLong("history_cursor_" + user.id, historyCursor).apply()
                 if (events.size < 500) break
             }
 
@@ -125,7 +122,6 @@ internal object KordCloudSync {
                 )
             }
             postRows(baseUrl, apiKey, token, "saved_tracks", "user_id,track_key", savedRows)
-            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val likesWereInitialized = preferences.getBoolean("likes_initialized_" + user.id, false)
             if (likesWereInitialized) {
                 deleteMissingSavedTracks(
