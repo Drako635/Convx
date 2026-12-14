@@ -380,6 +380,7 @@ internal fun SharedTransitionScope.SearchExpandedBar(
         verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
         modifier = Modifier.fillMaxWidth()
     ) {
+        // Search screen only: Home and Search remain separate end pills.
         if (accessorySlots != null) {
             Box(
                 targetWidthModifier
@@ -391,17 +392,11 @@ internal fun SharedTransitionScope.SearchExpandedBar(
         Row(
             horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
             verticalAlignment = Alignment.CenterVertically,
-            // Fixed rather than IntrinsicSize.Max: matches the mini player's own
-            // inline (shrunk) height exactly instead of letting a short
-            // searchBarContent under-report its intrinsic height and shrink the row.
             modifier = Modifier.height(SearchBarRowHeight).then(targetWidthModifier)
         ) {
             if (inlineTab != null) {
                 InlineTab(
                     inlineTab = inlineTab,
-                    // Already expanded — a tap here should just navigate
-                    // (inlineTab.onClick, fired inside InlineTab itself), not
-                    // trigger the inline scroll-connection's expand().
                     onInlineTabClick = {},
                     shapes = shapes,
                     sizes = sizes,
@@ -413,29 +408,35 @@ internal fun SharedTransitionScope.SearchExpandedBar(
                 )
             }
 
-            searchBarContent(
+            Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    // Share the search tab's element key so the circle expands into this bar.
-                    // Keep the draw-only stretch outside sharedElement so bounds stay stable.
-                    .graphicsLayer(elasticStretchLayerBlock(searchStretch))
-                    .sharedElement(
-                        sharedContentState = rememberSharedContentState("standaloneTab"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        boundsTransform = LocalBarBoundsTransforms.current.bar,
-                        zIndexInOverlay = 1f
-                    )
-                    .then(searchStretch.gestureModifier)
-                    // clip = false: see ExpandedTabs -- no per-frame CPU path mask.
                     .shadow(shape = shapes.tabBarShape.shadowShape, elevation = elevations.expandedElevation, clip = false)
                     .background(color = colors.backgroundColor, shape = shapes.tabBarShape)
-                    // No clip: the background above already draws the pill, and
-                    // any clip here would cut the outer elastic stretch to bounds.
                     .then(tabBarContentModifier)
-            )
+            ) {
+                searchBarContent(Modifier.fillMaxSize())
+            }
+
+            if (standaloneTab != null) {
+                ExpandedStandaloneTab(
+                    standaloneTab = standaloneTab,
+                    shapes = shapes,
+                    sizes = sizes,
+                    colors = colors,
+                    elevations = elevations,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    tabBarContentModifier = tabBarContentModifier,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .fillMaxHeight()
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                )
+            }
         }
     }
+}
 }
 
 @Composable

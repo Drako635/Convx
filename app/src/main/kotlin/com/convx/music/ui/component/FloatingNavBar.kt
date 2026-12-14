@@ -141,55 +141,24 @@ fun AppFloatingNavBar(
     // Plain chrome: the old backdrop-pixel sampler flipped the bar between light and dark while scrolling.
     androidx.compose.runtime.CompositionLocalProvider(LocalSampledChromeDark provides (if (com.convx.music.ui.theme.LocalForcedDark.current) true else null)) {
 
-    AnimatedContent(
-        targetState = navSearch.keyboardActive,
-        modifier = modifier,
-        transitionSpec = {
-            if (targetState) {
-                (slideInVertically(
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                ) { it / 2 } + fadeIn()) togetherWith
-                    (slideOutVertically(
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                    ) { it } + fadeOut())
-            } else {
-                (slideInVertically(
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-                ) { it } + fadeIn()) togetherWith
-                    (slideOutVertically(
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-                    ) { it / 2 } + fadeOut())
-            }
-        },
-        label = "navBarKeyboardActive",
-    ) { keyboardActive ->
-        if (keyboardActive) {
-            NavBarSearchInputBar(
-                state = navSearch,
-                pureBlack = pureBlack,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            AppFloatingNavBarChrome(
-                navigationItems = navigationItems,
-                currentRoute = currentRoute,
-                onItemClick = onItemClick,
-                scrollConnection = scrollConnection,
-                pureBlack = pureBlack,
-                showPlayerAccessory = showPlayerAccessory,
-                onAccessoryClick = onAccessoryClick,
-                onAccessoryLyricsClick = onAccessoryLyricsClick,
-                onAccessoryQueueClick = onAccessoryQueueClick,
-                onAccessoryLongClick = onAccessoryLongClick,
-                tabContextMenu = tabContextMenu,
-                searchModeActive = navSearch.visualActive,
-                navSearch = navSearch,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-    }
-}
+    AppFloatingNavBarChrome(
+        navigationItems = navigationItems,
+        currentRoute = currentRoute,
+        onItemClick = onItemClick,
+        scrollConnection = scrollConnection,
+        pureBlack = pureBlack,
+        showPlayerAccessory = showPlayerAccessory,
+        onAccessoryClick = onAccessoryClick,
+        onAccessoryLyricsClick = onAccessoryLyricsClick,
+        onAccessoryQueueClick = onAccessoryQueueClick,
+        onAccessoryLongClick = onAccessoryLongClick,
+        tabContextMenu = tabContextMenu,
+        searchModeActive = navSearch.visualActive,
+        keyboardActive = navSearch.keyboardActive,
+        navSearch = navSearch,
+        modifier = modifier.fillMaxWidth(),
+    )
+    }}
 
 @Composable
 private fun AppFloatingNavBarChrome(
@@ -205,6 +174,7 @@ private fun AppFloatingNavBarChrome(
     onAccessoryLongClick: (() -> Unit)?,
     tabContextMenu: (@Composable (Screens) -> List<IosMenuSection>)?,
     searchModeActive: Boolean,
+    keyboardActive: Boolean,
     navSearch: NavSearchState,
     modifier: Modifier,
 ) {
@@ -265,7 +235,7 @@ private fun AppFloatingNavBarChrome(
     val tabScreens = remember(navigationItems) { navigationItems.filter { it != Screens.Search } }
 
     // Search is not a content tab; detail routes keep the indicator on the last tab.
-    val selectedTabKey = rememberStickySelectedRoute(currentRoute, tabScreens)
+    val selectedTabKey = if (searchModeActive) Screens.Home.route else rememberStickySelectedRoute(currentRoute, tabScreens)
 
     val accessoryContentColor = when {
         appTextColorInt != 0 -> Color(appTextColorInt)
@@ -323,12 +293,20 @@ private fun AppFloatingNavBarChrome(
         accessory = playerAccessory,
         searchMode = searchModeActive,
         searchBarContent = { contentModifier ->
-            SearchBarPlaceholder(
-                state = navSearch,
-                contentColor = accessoryContentColor,
-                modifier = contentModifier,
-                useGlass = useGlass,
-            )
+            if (keyboardActive) {
+                NavBarSearchInputBar(
+                    state = navSearch,
+                    pureBlack = pureBlack,
+                    modifier = contentModifier,
+                )
+            } else {
+                SearchBarPlaceholder(
+                    state = navSearch,
+                    contentColor = accessoryContentColor,
+                    modifier = contentModifier,
+                    useGlass = useGlass,
+                )
+            }
         },
         expandedTabs = { tabs, surfaceBackdrop ->
             val selectedIndex = tabs.indexOfFirst { it.key == selectedTabKey }.coerceAtLeast(0)
