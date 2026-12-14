@@ -3,14 +3,27 @@ package com.convx.music.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.convx.music.BuildConfig
+import com.convx.music.account.KordAuthRepository
 import com.convx.music.ai.AiChatClient
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.Instant
+import java.util.UUID
 
-data class KordChatMessage(val role: String, val text: String)
+data class KordChatMessage(
+    val role: String,
+    val text: String,
+    val id: String = UUID.randomUUID().toString(),
+    val createdAt: String = Instant.now().toString(),
+)
 
 data class KordAiChatState(
     val messages: List<KordChatMessage> = emptyList(),
@@ -19,9 +32,18 @@ data class KordAiChatState(
 )
 
 class KordAiChatViewModel(context: Context) : ViewModel() {
-    private val preferences = context.applicationContext.getSharedPreferences("kord_ai_chat", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("kord_ai_chat", Context.MODE_PRIVATE)
+    private val authRepository = KordAuthRepository(appContext)
     private val _state = MutableStateFlow(KordAiChatState(messages = restoreMessages()))
     val state = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            runCatching { authRepository.restore() }
+            syncCloudConversation()
+        }
+    }
 
     private fun restoreMessages(): List<KordChatMessage> = runCatching {
         val array = JSONArray(preferences.getString("messages", "[]"))
@@ -29,14 +51,26 @@ class KordAiChatViewModel(context: Context) : ViewModel() {
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             val role = item.optString("role")
             val text = item.optString("text")
-            if (role in setOf("user", "assistant") && text.isNotBlank()) KordChatMessage(role, text) else null
+            if (role !in setOf("user", "assistant") || text.isBlank()) return@mapNotNull null
+            KordChatMessage(
+                role = role,
+                text = text,
+                id = item.optString("id").takeIf(String::isNotBlank) ?: UUID.randomUUID().toString(),
+                createdAt = item.optString("created_at").takeIf(String::isNotBlank) ?: Instant.now().toString(),
+            )
         }.takeLast(100)
     }.getOrDefault(emptyList())
 
     private fun persist(messages: List<KordChatMessage>) {
         val array = JSONArray()
         messages.takeLast(100).forEach { message ->
-            array.put(JSONObject().put("role", message.role).put("text", message.text))
+            array.put(
+                JSONObject()
+                    .put("id", message.id)
+                    .put("role", message.role)
+                    .put("text", message.text)
+                    .put("created_at", message.createdAt)
+            )
         }
         preferences.edit().putString("messages", array.toString()).apply()
     }
@@ -49,33 +83,172 @@ class KordAiChatViewModel(context: Context) : ViewModel() {
         persist(updated)
 
         viewModelScope.launch {
-            val transcript = updated.takeLast(16).joinToString("\n") {
+            syncCloudConversation()
+            val transcript = _state.value.messages.takeLast(20).joinToString("\n") {
                 (if (it.role == "user") "Usuario" else "Kord") + ": " + it.text
             }
-            val systemPrompt = """Sos Kord AI, el asistente musical integrado en Kord. Respondé siempre en español rioplatense, con tono natural, claro y útil. Ayudá con música, artistas, géneros, estados de ánimo, organización de biblioteca y uso de Kord. Recordá el contexto incluido en la conversación reciente. No inventes funciones ni afirmes que cambiaste la reproducción, listas o ajustes: por ahora solo podés conversar y orientar. Si una acción no está disponible, explicalo brevemente. No inventes datos de canciones ni disponibilidad de servicios."""
+            val musicalMemory = loadMusicalMemory()
+            val systemPrompt = """
+                Sos Kord AI, el asistente musical integrado en Kord. Respondé siempre en español rioplatense,
+                con tono natural, claro y útil. Ayudá con música, artistas, géneros, estados de ánimo,
+                organización de biblioteca y uso de Kord. Usá el perfil musical provisto como memoria a largo
+                plazo: respetá gustos, evitá insistir con artistas rechazados y diferenciá preferencias fuertes
+                de señales débiles. Si no hay datos suficientes, decilo y seguí aprendiendo.
+                No afirmes que controlaste la reproducción, listas o ajustes: esta interfaz de chat todavía no
+                expone acciones directas del reproductor. No inventes datos de canciones ni disponibilidad.
+                Memoria musical del usuario:
+                $musicalMemory
+            """.trimIndent()
             var providerStatus: String? = null
             val answer = AiChatClient.complete(
-                context = preferencesContext(),
+                context = appContext,
                 systemPrompt = systemPrompt,
                 userPrompt = "Conversación reciente:\n$transcript\n\nRespondé al último mensaje del usuario.",
                 onLog = { providerStatus = it },
             )
             if (answer.isNullOrBlank()) {
-                _state.value = _state.value.copy(isSending = false, status = providerStatus ?: "No se pudo obtener una respuesta. Revisá el proveedor y la clave de IA en Ajustes → IA.")
+                _state.value = _state.value.copy(
+                    isSending = false,
+                    status = providerStatus ?: "No se pudo obtener una respuesta. Revisá el proveedor y la clave de IA en Ajustes → IA."
+                )
             } else {
                 val completed = _state.value.messages + KordChatMessage("assistant", answer.trim())
                 persist(completed)
                 _state.value = KordAiChatState(messages = completed)
+                pushCloudMessages(completed.takeLast(100))
             }
         }
     }
 
-    // Keep the application context used by AiChatClient without retaining an Activity.
-    private fun preferencesContext(): Context = appContext
-    private val appContext = context.applicationContext
+    private suspend fun syncCloudConversation() = withContext(Dispatchers.IO) {
+        val session = runCatching { authRepository.sessionForSync() }.getOrNull() ?: return@withContext
+        val (user, token) = session
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext
+
+        val connection = (URL("$baseUrl/rest/v1/ai_chat_messages?select=client_message_id,role,content,created_at&user_id=eq.${user.id}&order=created_at.asc&limit=100").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        val cloud = try {
+            val code = connection.responseCode
+            if (code !in 200..299) return@withContext
+            JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+        val merged = (_state.value.messages + (0 until cloud.length()).mapNotNull { index ->
+            val row = cloud.optJSONObject(index) ?: return@mapNotNull null
+            val role = row.optString("role")
+            val text = row.optString("content")
+            if (role !in setOf("user", "assistant") || text.isBlank()) return@mapNotNull null
+            KordChatMessage(
+                role = role,
+                text = text,
+                id = row.optString("client_message_id"),
+                createdAt = row.optString("created_at").ifBlank { Instant.now().toString() },
+            )
+        }).distinctBy { it.id }.sortedBy { it.createdAt }.takeLast(100)
+        persist(merged)
+        _state.value = _state.value.copy(messages = merged)
+        pushCloudMessages(merged)
+    }
+
+    private suspend fun pushCloudMessages(messages: List<KordChatMessage>) = withContext(Dispatchers.IO) {
+        val session = runCatching { authRepository.sessionForSync() }.getOrNull() ?: return@withContext
+        val (user, token) = session
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || apiKey.isBlank() || messages.isEmpty()) return@withContext
+        val rows = JSONArray()
+        messages.forEach { message ->
+            rows.put(
+                JSONObject()
+                    .put("user_id", user.id)
+                    .put("client_message_id", message.id)
+                    .put("role", message.role)
+                    .put("content", message.text)
+                    .put("created_at", message.createdAt)
+            )
+        }
+        val connection = (URL("$baseUrl/rest/v1/ai_chat_messages?on_conflict=user_id,client_message_id").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal")
+        }
+        try {
+            connection.outputStream.use { it.write(rows.toString().toByteArray(Charsets.UTF_8)) }
+            if (connection.responseCode !in 200..299) {
+                connection.errorStream?.close()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun loadMusicalMemory(): String = withContext(Dispatchers.IO) {
+        val session = runCatching { authRepository.sessionForSync() }.getOrNull()
+            ?: return@withContext "Sin sesión de Kord: usar solo el contexto de esta conversación."
+        val (user, token) = session
+        val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+        val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext "Memoria en la nube no configurada."
+        val url = "$baseUrl/rest/v1/ai_profile_snapshots?select=taste_profile,top_artists,top_genres&user_id=eq.${user.id}&limit=1"
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 12000
+            setRequestProperty("apikey", apiKey)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) return@withContext "No se pudo recuperar el perfil musical guardado."
+            val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            if (rows.length() == 0) return@withContext "Todavía no hay suficientes reproducciones para crear un perfil."
+            val row = rows.optJSONObject(0) ?: return@withContext "Perfil musical vacío."
+            JSONObject()
+                .put("profile", row.optJSONObject("taste_profile") ?: JSONObject())
+                .put("top_artists", row.optJSONArray("top_artists") ?: JSONArray())
+                .put("top_genres", row.optJSONArray("top_genres") ?: JSONArray())
+                .toString()
+        } catch (_: Exception) {
+            "No se pudo consultar la memoria musical en este momento."
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     fun clearConversation() {
         preferences.edit().remove("messages").apply()
         _state.value = KordAiChatState()
+        viewModelScope.launch(Dispatchers.IO) {
+            val session = runCatching { authRepository.sessionForSync() }.getOrNull() ?: return@launch
+            val (user, token) = session
+            val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+            val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+            if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@launch
+            val url = "$baseUrl/rest/v1/ai_chat_messages?user_id=eq.${user.id}"
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                connectTimeout = 10000
+                readTimeout = 12000
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Prefer", "return=minimal")
+            }
+            try { connection.responseCode } finally { connection.disconnect() }
+        }
     }
 }
