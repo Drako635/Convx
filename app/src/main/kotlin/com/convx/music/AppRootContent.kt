@@ -521,6 +521,14 @@ internal fun AppRootContent(
                 expandedBound = maxHeight,
             )
 
+            // Listen Together is a destination, not a layer behind the expanded song player.
+            // Collapse the player whenever a song menu opens that destination directly.
+            LaunchedEffect(currentRoute, playerBottomSheetState) {
+                if (currentRoute == "listen_together_from_topbar" && playerBottomSheetState.isExpanded) {
+                    playerBottomSheetState.collapseSoft()
+                }
+            }
+
             // Both ends of the mini-to-full morph are recorded into GraphicsLayers
             // owned here, above both the player and the nav bar the pill docks into --
             // remembering them any lower would release them mid-gesture.
