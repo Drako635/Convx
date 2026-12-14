@@ -35,6 +35,7 @@ class KordAiChatViewModel(context: Context) : ViewModel() {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("kord_ai_chat", Context.MODE_PRIVATE)
     private val authRepository = KordAuthRepository(appContext)
+    private val playbackActions = com.convx.music.ai.KordAiPlaybackActions(appContext)
     private val _state = MutableStateFlow(KordAiChatState(messages = restoreMessages()))
     val state = _state.asStateFlow()
 
@@ -84,6 +85,14 @@ class KordAiChatViewModel(context: Context) : ViewModel() {
 
         viewModelScope.launch {
             syncCloudConversation()
+            val playbackReply = playbackActions.execute(prompt)
+            if (playbackReply != null) {
+                val completed = _state.value.messages + KordChatMessage("assistant", playbackReply)
+                persist(completed)
+                _state.value = KordAiChatState(messages = completed)
+                pushCloudMessages(completed.takeLast(100))
+                return@launch
+            }
             val transcript = _state.value.messages.takeLast(20).joinToString("\n") {
                 (if (it.role == "user") "Usuario" else "Kord") + ": " + it.text
             }
@@ -94,8 +103,9 @@ class KordAiChatViewModel(context: Context) : ViewModel() {
                 organización de biblioteca y uso de Kord. Usá el perfil musical provisto como memoria a largo
                 plazo: respetá gustos, evitá insistir con artistas rechazados y diferenciá preferencias fuertes
                 de señales débiles. Si no hay datos suficientes, decilo y seguí aprendiendo.
-                No afirmes que controlaste la reproducción, listas o ajustes: esta interfaz de chat todavía no
-                expone acciones directas del reproductor. No inventes datos de canciones ni disponibilidad.
+                Las órdenes explícitas de reproducir, pausar, continuar y pasar canciones se ejecutan fuera
+                del chat antes de pedirte una respuesta. No afirmes que ejecutaste acciones que no se confirmaron.
+                No inventes datos de canciones ni disponibilidad.
                 Memoria musical del usuario:
                 $musicalMemory
             """.trimIndent()
