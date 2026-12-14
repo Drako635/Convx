@@ -988,6 +988,32 @@ class HomeViewModel(
                 val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
                 val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
                 if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@runCatching
+                val preferencesUrl = java.net.URL(
+                    "$baseUrl/rest/v1/user_preferences?select=learning_enabled,proactive_enabled,cloud_sync_enabled&user_id=eq.${user.id}"
+                )
+                val preferencesConnection = (preferencesUrl.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    setRequestProperty("apikey", apiKey)
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val userPreferences = try {
+                    val code = preferencesConnection.responseCode
+                    if (code !in 200..299) error("Kord Smart preferences unavailable ($code)")
+                    org.json.JSONArray(preferencesConnection.inputStream.bufferedReader().use { it.readText() })
+                } finally {
+                    preferencesConnection.disconnect()
+                }
+                val preference = userPreferences.optJSONObject(0)
+                if (preference == null || !preference.optBoolean("learning_enabled", true) ||
+                    !preference.optBoolean("proactive_enabled", true) ||
+                    !preference.optBoolean("cloud_sync_enabled", true)
+                ) {
+                    kordSmartRecommendations.value = emptyList()
+                    return@runCatching
+                }
                 val url = java.net.URL(
                     "$baseUrl/rest/v1/ai_recommendations?select=id,payload,reason&user_id=eq.${user.id}" +
                         "&kind=eq.rediscovery&dismissed_at=is.null&acted_at=is.null&order=created_at.desc&limit=10"
