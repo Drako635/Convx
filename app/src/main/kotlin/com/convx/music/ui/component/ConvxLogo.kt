@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.convx.music.R
 
 /** Displays the Kord brand artwork without tinting or adding another background. */
+// The source bitmap already contains its rounded dark tile and transparent outer corners.
 @Composable
 fun ConvxLogo(modifier: Modifier = Modifier, size: Dp = 20.dp) {
     Image(
