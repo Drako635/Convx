@@ -85,6 +85,14 @@ data class DailyDiscoverItem(
     val relatedEndpoint: BrowseEndpoint?
 )
 
+data class KordCloudRecommendation(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val album: String?,
+    val reason: String,
+)
+
 data class CommunityPlaylistItem(
     val playlist: PlaylistItem,
     val songs: List<SongItem>
@@ -96,6 +104,7 @@ data class HomeUiState(
     val forgottenFavorites: List<Song>? = null,
     val listenAgain: HomePage.Section? = null,
     val topSongs: List<Song>? = null,
+    val kordSmartRecommendations: List<KordCloudRecommendation> = emptyList(),
     val similarRecommendations: List<SimilarRecommendation>? = null,
     val accountPlaylists: List<PlaylistItem>? = null,
     val homePage: HomePage? = null,
@@ -119,6 +128,7 @@ private data class HomeUiFeedA(
     val forgottenFavorites: List<Song>?,
     val listenAgain: HomePage.Section?,
     val topSongs: List<Song>?,
+    val kordSmartRecommendations: List<KordCloudRecommendation>,
     val similarRecommendations: List<SimilarRecommendation>?,
 )
 
@@ -208,6 +218,7 @@ class HomeViewModel(
     val keepListening = MutableStateFlow<List<LocalItem>?>(null)
     val listenAgain = MutableStateFlow<HomePage.Section?>(null)
     val topSongs = MutableStateFlow<List<Song>?>(null)
+    val kordSmartRecommendations = MutableStateFlow<List<KordCloudRecommendation>>(emptyList())
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
     val accountPlaylists = MutableStateFlow<List<PlaylistItem>?>(null)
     val homePage = MutableStateFlow<HomePage?>(null)
@@ -354,9 +365,9 @@ class HomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.Lazily, false)
 
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations) {
-                quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations ->
-            HomeUiFeedA(quickPicks, forgottenFavorites, listenAgain, topSongs, similarRecommendations)
+        combine(quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations) {
+                quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations ->
+            HomeUiFeedA(quickPicks, forgottenFavorites, listenAgain, topSongs, kordSmartRecommendations, similarRecommendations)
         },
         combine(accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists) {
                 accountPlaylists, homePage, explorePage, dailyDiscover, communityPlaylists ->
@@ -379,6 +390,7 @@ class HomeViewModel(
             forgottenFavorites = a.forgottenFavorites,
             listenAgain = a.listenAgain,
             topSongs = a.topSongs,
+            kordSmartRecommendations = a.kordSmartRecommendations,
             similarRecommendations = a.similarRecommendations,
             accountPlaylists = b.accountPlaylists,
             homePage = b.homePage,
@@ -952,6 +964,60 @@ class HomeViewModel(
                 .distinctUntilChanged()
                 .first()
             load()
+        }
+
+        // Refresh account-wide Kord Smart rediscovery after local listening data has synced.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val auth = com.convx.music.account.KordAuthRepository(context)
+                auth.restore()
+                com.convx.music.account.KordCloudSync.sync(context, database, auth)
+                val (user, token) = auth.sessionForSync() ?: return@runCatching
+                val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
+                val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
+                if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@runCatching
+                val url = java.net.URL(
+                    "$baseUrl/rest/v1/ai_recommendations?select=id,payload,reason&user_id=eq.${user.id}" +
+                        "&kind=eq.rediscovery&dismissed_at=is.null&acted_at=is.null&order=created_at.desc&limit=10"
+                )
+                val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                    setRequestProperty("apikey", apiKey)
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val rows = try {
+                    val code = connection.responseCode
+                    if (code !in 200..299) error("Kord Smart recommendations unavailable ($code)")
+                    org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                } finally {
+                    connection.disconnect()
+                }
+                kordSmartRecommendations.value = buildList {
+                    for (index in 0 until rows.length()) {
+                        val row = rows.optJSONObject(index) ?: continue
+                        val payload = row.optJSONObject("payload") ?: continue
+                        val trackKey = payload.optString("track_key")
+                        val id = trackKey.removePrefix("kord:").takeIf {
+                            trackKey.startsWith("kord:") && it.isNotBlank()
+                        } ?: continue
+                        val title = payload.optString("title").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                        val artist = payload.optString("artist").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                        add(
+                            KordCloudRecommendation(
+                                id = id,
+                                title = title,
+                                artist = artist,
+                                album = payload.optString("album").takeIf { it.isNotBlank() && it != "null" },
+                                reason = row.optString("reason").takeIf { it.isNotBlank() && it != "null" }
+                                    ?: "Una canción que solías escuchar.",
+                            )
+                        )
+                    }
+                }
+            }.onFailure { com.convx.music.utils.reportException(it) }
         }
 
         viewModelScope.launch(Dispatchers.IO) {
