@@ -256,6 +256,25 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
         val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
         val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext "Memoria en la nube no configurada."
+        // Recalculate the user's taste profile from recent listening and likes before
+        // constructing the assistant prompt, rather than relying on a stale snapshot.
+        runCatching {
+            val refresh = (URL("$baseUrl/functions/v1/kord-smart-profile").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 12000
+                doOutput = true
+                setRequestProperty("apikey", apiKey)
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                refresh.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                refresh.responseCode
+            } finally {
+                refresh.disconnect()
+            }
+        }
         val url = "$baseUrl/rest/v1/ai_profile_snapshots?select=taste_profile,top_artists,top_genres&user_id=eq.${user.id}&limit=1"
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
