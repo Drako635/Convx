@@ -92,6 +92,12 @@ sealed class Screens(
         icon = R.drawable.sparks,
     )
 
+    object KordAI : Screens(
+        titleId = R.string.kord_ai_assistant,
+        route = "kord_ai",
+        icon = R.drawable.sparks,
+    )
+
     object Settings : Screens(
         titleId = R.string.settings,
         route = "settings",
@@ -101,13 +107,13 @@ sealed class Screens(
     companion object {
         // Keep Listen Together out of the tab pager to avoid showing it during tab switches.
         // Lazy initialization avoids reading singleton routes before their objects initialize.
-        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Favorites, Library) }
+        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Favorites, Library, KordAI) }
 
         /**
          * Local-only mode promotes [Songs] and omits online destinations.
          */
         fun mainScreens(localOnly: Boolean): List<Screens> =
-            if (localOnly) listOf(Home, Songs, Search, Library) else MainScreens
+            if (localOnly) listOf(Home, Songs, Search, Library, KordAI) else MainScreens
 
         /** Every route that counts as a tab root, in either mode. */
         val MainRoutes: Set<String> by lazy { (MainScreens + Songs).map { it.route }.toSet() }
