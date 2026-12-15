@@ -148,11 +148,11 @@ fun darkIosColors(accent: Color = ConvxDesignTokens.Colors.AccentRed): IosColors
     separator = Color(0x99545458),
     opaqueSeparator = Color(0xFF38383A),
     // Dark system backgrounds use true black.
-    systemBackground = Color(0xFF000000),
-    secondarySystemBackground = Color(0xFF1C1C1E),
-    tertiarySystemBackground = Color(0xFF2C2C2E),
-    systemGroupedBackground = Color(0xFF000000),
-    secondarySystemGroupedBackground = Color(0xFF1C1C1E),
-    tertiarySystemGroupedBackground = Color(0xFF2C2C2E),
+    systemBackground = Color(0xFF080D18),
+    secondarySystemBackground = Color(0xFF101A2A),
+    tertiarySystemBackground = Color(0xFF1B2D46),
+    systemGroupedBackground = Color(0xFF080D18),
+    secondarySystemGroupedBackground = Color(0xFF101A2A),
+    tertiarySystemGroupedBackground = Color(0xFF1B2D46),
     accent = accent,
 )
