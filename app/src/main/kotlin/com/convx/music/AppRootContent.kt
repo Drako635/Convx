@@ -16,8 +16,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -1312,116 +1310,7 @@ internal fun AppRootContent(
 
                                         }
                                 )
-                                AnimatedVisibility(
-                                    visible = !topPillScrollConnection.isHidden,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .padding(start = AppleTokens.Gutter, bottom = bottomInset + 16.dp)
-                                        .zIndex(3f),
-                                    enter = fadeIn(animationSpec = tween(180)),
-                                    exit = fadeOut(animationSpec = tween(120)),
-                                ) {
-                                    AiQuickAccessPills(
-                                        onAssistantClick = {
-                                            navController.navigate("kord_ai") { launchSingleTop = true }
-                                        },
-                                        onDjClick = {
-                                            navController.navigate("ai_dj_set") { launchSingleTop = true }
-                                        },
-                                    )
-                                }
-                            }
-                            }
-                        }
-                    } else {
-                        if (AppRoutePolicy.showsBottomSheetPlayer(currentRoute) && !isSettingsRoute) {
-                            ForcedDarkScope {
-                                CompositionLocalProvider(com.convx.music.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
-                                    BottomSheetPlayer(
-                                        state = playerBottomSheetState,
-                                        navController = navController,
-                                        pureBlack = pureBlack
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .height(bottomInsetDp)
-                                .graphicsLayer {
-                                    val progress = playerBottomSheetState.progress
-                                    alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
-                                }
-                                .background(baseBg)
-                        )
-                    }
-                }
-            } // Box end
-
-                com.convx.music.core.updater.FloatingUpdaterHost(
-                    visible = currentRoute == "home" && playerBottomSheetState.progress == 0f &&
-                        !LocalMenuState.current.isVisible && !LocalBottomSheetPageState.current.isVisible,
-                    backdrop = menuBackdrop,
-                    onDetails = { navController.navigate("update") { launchSingleTop = true } },
-                )
-
-            // menuBackdrop records the entire preceding Box, including the player.
-            // Keep the same glass material over the expanded player as over Home.
-                // Menus on album, artist, playlist and player surfaces use the dark palette too.
-                val menuDark = com.convx.music.ui.theme.isForcedDarkRoute(currentRoute) || currentRoute?.startsWith("search") == true ||
-                    playerBottomSheetState.progress > 0f
-                ForcedDarkScope(enabled = menuDark) {
-                OverlayMenu(
-                    state = LocalMenuState.current,
-                    glass = true,
-                    backdrop = menuSourceBackdrop,
-                    liquid = true,
-                )
-                }
-
-                ForcedDarkScope(enabled = menuDark) {
-                BottomSheetPage(
-                    state = LocalBottomSheetPageState.current,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    liveBackdrop = menuSourceBackdrop,
-                    liquidGlassPlayerMode = playerBackgroundStyle == PlayerBackgroundStyle.GLASS,
-                )
-                }
-
-                // Show join requests at the app root; the host may be on another screen.
-                ListenTogetherOverlay(
-                    manager = LocalListenTogetherManager.current,
-                    playerConnection = playerConnection,
-                )
-
-                // Queue actions share one entry point, so host the conflict prompt here.
-                QueueConflictDialog(playerConnection = playerConnection)
-
-                // Player design and Lyrics style open as full-screen page sheets from anywhere.
-                com.convx.music.ui.screens.settings.SettingsSheetHost(navController)
-                QueueReplacedUndoSnackbar(
-                    playerConnection = playerConnection,
-                    snackbarHostState = snackbarHostState,
-                )
-
-                sharedSong?.let { song ->
-                    playerConnection?.let {
-                        Dialog(
-                            onDismissRequest = { sharedSong = null },
-                            properties = DialogProperties(usePlatformDefaultWidth = false),
-                        ) {
-                            Surface(
-                                modifier = Modifier.padding(24.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                color = AlertDialogDefaults.containerColor,
-                                tonalElevation = AlertDialogDefaults.TonalElevation,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
+ {
                                     YouTubeSongMenu(
                                         song = song,
                                         navController = navController,
