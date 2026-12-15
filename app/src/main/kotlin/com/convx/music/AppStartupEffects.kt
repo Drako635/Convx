@@ -14,14 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import com.convx.music.R
-import androidx.datastore.preferences.core.edit
-import com.convx.music.constants.DemucsAutoDownloadKey
 import com.convx.music.constants.EnableHighRefreshRateKey
-import com.convx.music.constants.StemQualityKey
 import com.convx.music.playback.PlayerConnection
-import com.convx.music.playback.smart.DemucsModel
-import com.convx.music.playback.smart.StemQuality
-import com.convx.music.utils.dataStore
 import com.convx.music.utils.rememberPreference
 
 /** One-shot app effects: update check, refresh-rate request, and the owner-room toast. */
@@ -34,16 +28,9 @@ import com.convx.music.utils.rememberPreference
 fun AppStartupEffects(activity: android.app.Activity, playerConnection: PlayerConnection?) {
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
 
-    // Demucs is the selected separator. Install its validated ONNX model automatically
-    // on an unmetered connection; the model is kept in app-private storage, not bundled.
-    LaunchedEffect(activity) {
-        val appContext = activity.applicationContext
-        appContext.dataStore.edit { preferences ->
-            preferences[StemQualityKey] = StemQuality.DEMUCS.name
-            preferences[DemucsAutoDownloadKey] = true
-        }
-        DemucsModel.autoDownloadIfWanted(appContext, enabled = true)
-    }
+    // Do not silently download or select Demucs: the currently configured weights are
+    // CC BY-NC 4.0, which is not a permissive license for unrestricted app distribution.
+    // Keep the MIT-licensed UVR-MDX-NET-9482 two-stem separator as the safe default.
 
     LaunchedEffect(enableHighRefreshRate) {
         val window = activity.window
@@ -52,8 +39,6 @@ fun AppStartupEffects(activity: android.app.Activity, playerConnection: PlayerCo
             val modes = window.windowManager.defaultDisplay.supportedModes
             val currentMode = window.windowManager.defaultDisplay.mode
             if (enableHighRefreshRate) {
-                // Zero means no preference. Choose the fastest mode at the current
-                // resolution so refresh rate changes do not reflow the UI.
                 val fastest = modes
                     .filter {
                         it.physicalWidth == currentMode.physicalWidth &&
@@ -64,22 +49,14 @@ fun AppStartupEffects(activity: android.app.Activity, playerConnection: PlayerCo
             } else {
                 val mode60 = modes.firstOrNull { kotlin.math.abs(it.refreshRate - 60f) < 1f }
                     ?: modes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
-
-                if (mode60 != null) {
-                    layoutParams.preferredDisplayModeId = mode60.modeId
-                }
+                if (mode60 != null) layoutParams.preferredDisplayModeId = mode60.modeId
             }
             window.attributes = layoutParams
         } else {
             val params = window.attributes
             params.preferredRefreshRate = if (enableHighRefreshRate) {
-                // Zero means no preference, so request the fastest supported rate.
-                window.windowManager.defaultDisplay.supportedRefreshRates
-                    .maxOrNull()
-                    ?: 0f
-            } else {
-                60f
-            }
+                window.windowManager.defaultDisplay.supportedRefreshRates.maxOrNull() ?: 0f
+            } else 60f
             window.attributes = params
         }
     }
