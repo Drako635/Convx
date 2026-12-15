@@ -95,7 +95,7 @@ private val listenTogetherLink = SettingsLink("Listen Together", R.drawable.grou
 /** The root, grouped the way the categories are read: what you hear, what you see, your stuff, help. */
 private val rootGroups = listOf(
     listOf(listenTogetherLink),
-    listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink()),
+    listOf(SettingsHubs.player.asLink(), SettingsHubs.playback.asLink(), SettingsHubs.appearance.asLink(), SettingsHubs.ai.asLink()),
     listOf(SettingsHubs.accounts.asLink()),
 )
 
