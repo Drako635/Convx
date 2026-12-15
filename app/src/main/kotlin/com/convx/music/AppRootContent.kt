@@ -884,9 +884,12 @@ internal fun AppRootContent(
                 // Capture the page and chrome behind the menu. Keep the menu as a sibling
                 // to avoid a RenderNode cycle.
                 Box(
-                    Modifier.fillMaxSize().then(
-                        if (AppRoutePolicy.isWebViewRoute(currentRoute)) Modifier else Modifier.layerBackdrop(menuBackdrop),
-                    ),
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(topPillScrollConnection)
+                        .then(
+                            if (AppRoutePolicy.isWebViewRoute(currentRoute)) Modifier else Modifier.layerBackdrop(menuBackdrop),
+                        ),
                 ) {
                     Scaffold(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1309,11 +1312,14 @@ internal fun AppRootContent(
 
                                         }
                                 )
-                                Box(
+                                AnimatedVisibility(
+                                    visible = !topPillScrollConnection.isHidden,
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(start = AppleTokens.Gutter, bottom = bottomInset + 82.dp)
                                         .zIndex(3f),
+                                    enter = fadeIn(animationSpec = tween(180)),
+                                    exit = fadeOut(animationSpec = tween(120)),
                                 ) {
                                     AiQuickAccessPills(
                                         onAssistantClick = {
