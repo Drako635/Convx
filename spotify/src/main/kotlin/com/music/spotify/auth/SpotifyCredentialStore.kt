@@ -24,7 +24,12 @@ sealed interface SpotifySessionState {
 
 enum class SpotifyAuthFailure { DENIED, EXPIRED, CONNECTION, INVALID_RESPONSE, STORAGE, BUSY, TIMEOUT }
 
-class SpotifyAuthException(val reason: SpotifyAuthFailure, cause: Throwable? = null) : Exception(reason.name, cause)
+/** Safe, user-visible OAuth failure. Detail may contain the provider's error description, never credentials. */
+class SpotifyAuthException(
+    val reason: SpotifyAuthFailure,
+    val detail: String? = null,
+    cause: Throwable? = null,
+) : Exception(detail?.takeIf(String::isNotBlank) ?: reason.name, cause)
 
 interface SpotifySession {
     val state: StateFlow<SpotifySessionState>
