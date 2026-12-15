@@ -1338,3 +1338,4 @@ internal fun AppRootContent(
         }
     }
 }
+}
