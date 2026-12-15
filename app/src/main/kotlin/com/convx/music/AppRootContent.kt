@@ -1312,9 +1312,9 @@ internal fun AppRootContent(
 
                                         }
                                 )
- {
+                                if (sharedSong != null) {
                                     YouTubeSongMenu(
-                                        song = song,
+                                        song = sharedSong!!,
                                         navController = navController,
                                         onDismiss = { sharedSong = null },
                                     )
