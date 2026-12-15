@@ -119,10 +119,14 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
                     Memoria musical del usuario:
                     $musicalMemory
                 """.trimIndent()
-                val (answer, providerStatus) = completeWithSupabaseAi(
+                val providerLogs = mutableListOf<String>()
+                val answer = AiChatClient.complete(
+                    context = appContext,
                     systemPrompt = systemPrompt,
                     userPrompt = "Conversación reciente:\n$transcript\n\nRespondé al último mensaje del usuario.",
+                    onLog = { line -> providerLogs += line },
                 )
+                val providerStatus = providerLogs.lastOrNull()
                 if (answer.isNullOrBlank()) {
                     _state.value = _state.value.copy(
                         isSending = false,
