@@ -7,6 +7,7 @@ package com.convx.music.ui.screens.library
 
 import com.convx.music.ui.component.sf
 import com.convx.music.ui.component.SymbolIcon
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
