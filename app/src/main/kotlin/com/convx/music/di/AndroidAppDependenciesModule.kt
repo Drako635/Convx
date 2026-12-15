@@ -48,6 +48,13 @@ import com.convx.music.utils.SyncUtils
 import com.convx.music.utils.dataStore
 import com.convx.music.utils.get
 import com.convx.music.widget.ConvxWidgetManager
+import com.convx.music.spotify.SpotifyOAuthManager
+import com.music.spotify.auth.EncryptedSpotifyCredentialStore
+import com.music.spotify.auth.SpotifyAuthorizationService
+import com.music.spotify.auth.SpotifyCredentialPurpose
+import com.music.spotify.auth.SpotifyOAuthApi
+import com.music.spotify.auth.SpotifyTokenSession
+import com.music.spotify.auth.SpotifySession
 import com.convx.storage.data.EncryptedNetworkServerStore
 import com.convx.storage.data.NetworkMusicRepository
 import com.convx.storage.domain.NetworkServerStore
@@ -61,6 +68,9 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val androidAppDependenciesModule = module {
+    single<SpotifyAuthorizationService> { SpotifyOAuthApi() }
+    single<SpotifySession> { SpotifyTokenSession(EncryptedSpotifyCredentialStore(androidContext()), get(), SpotifyCredentialPurpose.CATALOG) }
+    single { SpotifyOAuthManager(androidContext(), get(), get()) }
     single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<MusicDatabase> { InternalDatabase.newInstance(androidContext()) }
     single<InternalDatabase> { get<MusicDatabase>().delegate }

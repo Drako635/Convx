@@ -105,6 +105,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.convx.music" android:host="auth" android:path="/callback" />
+                <data android:scheme="com.convx.music" android:host="spotify" android:path="/login" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
