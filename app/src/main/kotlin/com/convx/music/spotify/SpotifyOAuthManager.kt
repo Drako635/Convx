@@ -24,13 +24,13 @@ class SpotifyOAuthManager(context: Context, private val session: SpotifySession,
     }
     suspend fun completeCallback(uri: Uri): Boolean = mutex.withLock {
         if (uri.scheme != "com.convx.music" || uri.host != "spotify" || uri.path != "/login") return@withLock false
-        val state = prefs.getString("state", null) ?: return@withLock false
-        val verifier = prefs.getString("verifier", null) ?: return@withLock false
-        val redirect = prefs.getString("redirect", null) ?: return@withLock false
-        if (uri.getQueryParameter("state") != state) return@withLock false
+        val state = prefs.getString("state", null) ?: throw IllegalStateException("Spotify: no se encontró la autorización pendiente. Volvé a iniciar la conexión.")
+        val verifier = prefs.getString("verifier", null) ?: throw IllegalStateException("Spotify: falta el verificador PKCE. Volvé a iniciar la conexión.")
+        val redirect = prefs.getString("redirect", null) ?: throw IllegalStateException("Spotify: falta la dirección de retorno. Volvé a iniciar la conexión.")
+        if (uri.getQueryParameter("state") != state) throw IllegalStateException("Spotify devolvió un estado de autorización distinto. Cerrá el flujo e intentá conectar otra vez.")
         val error = uri.getQueryParameter("error")
         if (!error.isNullOrBlank()) { prefs.edit().clear().commit(); throw IllegalStateException("Spotify authorization was denied: $error") }
-        val code = uri.getQueryParameter("code")?.takeIf(String::isNotBlank) ?: return@withLock false
+        val code = uri.getQueryParameter("code")?.takeIf(String::isNotBlank) ?: throw IllegalStateException("Spotify volvió a Kord sin un código de autorización.")
         session.accept(api.exchange(CLIENT_ID, code, verifier, redirect))
         prefs.edit().clear().commit()
         true
