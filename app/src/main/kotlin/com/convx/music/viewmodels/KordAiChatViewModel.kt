@@ -7,6 +7,7 @@ import com.convx.music.BuildConfig
 import com.convx.music.account.KordAuthRepository
 import com.convx.music.ai.AiChatClient
 import com.convx.music.db.MusicDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,6 +87,8 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
 
         viewModelScope.launch {
             try {
+                // Make sure a persisted Kord session is restored before any authenticated call.
+                runCatching { authRepository.restore() }
                 // Cloud history is best-effort: a temporary REST/network failure must never
                 // leave the composer stuck in "thinking" or prevent the AI request.
                 runCatching { syncCloudConversation() }
@@ -131,6 +134,8 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
                     _state.value = KordAiChatState(messages = completed)
                     runCatching { pushCloudMessages(completed.takeLast(100)) }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 _state.value = _state.value.copy(
                     isSending = false,
