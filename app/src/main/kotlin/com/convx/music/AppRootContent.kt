@@ -1316,7 +1316,7 @@ internal fun AppRootContent(
                                     visible = !topPillScrollConnection.isHidden,
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
-                                        .padding(start = AppleTokens.Gutter, bottom = bottomInset + 82.dp)
+                                        .padding(start = AppleTokens.Gutter, bottom = bottomInset + 16.dp)
                                         .zIndex(3f),
                                     enter = fadeIn(animationSpec = tween(180)),
                                     exit = fadeOut(animationSpec = tween(120)),
