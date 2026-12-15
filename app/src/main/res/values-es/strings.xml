@@ -745,4 +745,5 @@ Kord solo extrae tu token; todo lo demás se almacena localmente.</string>
     <string name="explore_podcasts">Podcasts</string>
     <string name="explore_new_artists">Artistas nuevos</string>
     <string name="explore_rising_artists">Futuras promesas</string>
+    <string name="kord_ai_assistant">Asistente</string>
 </resources>
