@@ -59,6 +59,9 @@ internal class ResolvingMediaSource(
                 playbackHandler.post {
                     if (currentGeneration == generation) {
                         error = if (e is IOException) e else IOException("Could not resolve playback source", e)
+                        // Wake Media3's source manager so it re-checks maybeThrowSourceInfoRefreshError().
+                        // Without a source-info refresh, a failed async resolver can remain buffering forever.
+                        refreshSourceInfo(Timeline.EMPTY)
                     }
                 }
             }
