@@ -201,6 +201,29 @@ fun AiDjSetScreen(
 
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(androidx.compose.ui.graphics.Color(0xFF173B63), androidx.compose.ui.graphics.Color(0xFF512A68), androidx.compose.ui.graphics.Color(0xFF241B3C))
+                                ),
+                                RoundedCornerShape(28.dp),
+                            )
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(painterResource(R.drawable.equalizer), contentDescription = null)
+                            Text("KORD DJ", style = AppTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White)
+                        }
+                        Text("DJ autónomo", style = AppTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+                        Text(
+                            "Creá una sesión continua a partir de una canción o de tu idea. Kord selecciona y ordena la música.",
+                            style = AppTheme.typography.bodyMedium,
+                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f),
+                        )
+                    }
                     if (state.failed) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
