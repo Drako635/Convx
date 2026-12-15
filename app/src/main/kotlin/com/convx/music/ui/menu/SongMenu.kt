@@ -171,7 +171,7 @@ fun SongMenu(
 
     var showCoverSearch by rememberSaveable { mutableStateOf(false) }
     var showSplitNotice by rememberSaveable { mutableStateOf(false) }
-    val (stemQuality) = com.convx.music.utils.rememberEnumPreference(com.convx.music.constants.StemQualityKey, com.convx.music.playback.smart.StemQuality.FAST)
+    val (stemQuality) = com.convx.music.utils.rememberEnumPreference(com.convx.music.constants.StemQualityKey, com.convx.music.playback.smart.StemQuality.DEMUCS)
     val stemCount = if (stemQuality == com.convx.music.playback.smart.StemQuality.DEMUCS && com.convx.music.playback.smart.DemucsModel.isInstalled(context)) 4 else 2
     if (showSplitNotice) {
         com.convx.music.ui.component.StemNoticeDialog(

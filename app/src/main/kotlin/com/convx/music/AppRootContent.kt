@@ -1309,6 +1309,21 @@ internal fun AppRootContent(
 
                                         }
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = AppleTokens.Gutter, bottom = bottomInset + 82.dp)
+                                        .zIndex(3f),
+                                ) {
+                                    AiQuickAccessPills(
+                                        onAssistantClick = {
+                                            navController.navigate("kord_ai") { launchSingleTop = true }
+                                        },
+                                        onDjClick = {
+                                            navController.navigate("settings/song_transitions") { launchSingleTop = true }
+                                        },
+                                    )
+                                }
                             }
                             }
                         }

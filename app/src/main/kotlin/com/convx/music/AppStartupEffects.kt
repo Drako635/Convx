@@ -14,8 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import com.convx.music.R
+import androidx.datastore.preferences.core.edit
+import com.convx.music.constants.DemucsAutoDownloadKey
 import com.convx.music.constants.EnableHighRefreshRateKey
+import com.convx.music.constants.StemQualityKey
 import com.convx.music.playback.PlayerConnection
+import com.convx.music.playback.smart.DemucsModel
+import com.convx.music.playback.smart.StemQuality
+import com.convx.music.utils.dataStore
 import com.convx.music.utils.rememberPreference
 
 /** One-shot app effects: update check, refresh-rate request, and the owner-room toast. */
@@ -27,6 +33,17 @@ import com.convx.music.utils.rememberPreference
 @Composable
 fun AppStartupEffects(activity: android.app.Activity, playerConnection: PlayerConnection?) {
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
+
+    // Demucs is the selected separator. Install its validated ONNX model automatically
+    // on an unmetered connection; the model is kept in app-private storage, not bundled.
+    LaunchedEffect(activity) {
+        val appContext = activity.applicationContext
+        appContext.dataStore.edit { preferences ->
+            preferences[StemQualityKey] = StemQuality.DEMUCS.name
+            preferences[DemucsAutoDownloadKey] = true
+        }
+        DemucsModel.autoDownloadIfWanted(appContext, enabled = true)
+    }
 
     LaunchedEffect(enableHighRefreshRate) {
         val window = activity.window
