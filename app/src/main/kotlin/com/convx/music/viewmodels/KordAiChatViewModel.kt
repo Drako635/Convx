@@ -85,45 +85,59 @@ class KordAiChatViewModel(context: Context, database: MusicDatabase) : ViewModel
         persist(updated)
 
         viewModelScope.launch {
-            syncCloudConversation()
-            val playbackReply = playbackActions.execute(prompt)
-            if (playbackReply != null) {
-                val completed = _state.value.messages + KordChatMessage("assistant", playbackReply)
-                persist(completed)
-                _state.value = KordAiChatState(messages = completed)
-                pushCloudMessages(completed.takeLast(100))
-                return@launch
-            }
-            val transcript = _state.value.messages.takeLast(20).joinToString("\n") {
-                (if (it.role == "user") "Usuario" else "Kord") + ": " + it.text
-            }
-            val musicalMemory = loadMusicalMemory()
-            val systemPrompt = """
-                Sos Kord AI, el asistente musical integrado en Kord. Respondé siempre en español rioplatense,
-                con tono natural, claro y útil. Ayudá con música, artistas, géneros, estados de ánimo,
-                organización de biblioteca y uso de Kord. Usá el perfil musical provisto como memoria a largo
-                plazo: respetá gustos, evitá insistir con artistas rechazados y diferenciá preferencias fuertes
-                de señales débiles. Si no hay datos suficientes, decilo y seguí aprendiendo.
-                Las órdenes explícitas de reproducir, pausar, continuar y pasar canciones se ejecutan fuera
-                del chat antes de pedirte una respuesta. No afirmes que ejecutaste acciones que no se confirmaron.
-                No inventes datos de canciones ni disponibilidad.
-                Memoria musical del usuario:
-                $musicalMemory
-            """.trimIndent()
-            val (answer, providerStatus) = completeWithSupabaseAi(
-                systemPrompt = systemPrompt,
-                userPrompt = "Conversación reciente:\n$transcript\n\nRespondé al último mensaje del usuario.",
-            )
-            if (answer.isNullOrBlank()) {
+            try {
+                // Cloud history is best-effort: a temporary REST/network failure must never
+                // leave the composer stuck in "thinking" or prevent the AI request.
+                runCatching { syncCloudConversation() }
+
+                val playbackReply = runCatching { playbackActions.execute(prompt) }.getOrNull()
+                if (playbackReply != null) {
+                    val completed = _state.value.messages + KordChatMessage("assistant", playbackReply)
+                    persist(completed)
+                    _state.value = KordAiChatState(messages = completed)
+                    runCatching { pushCloudMessages(completed.takeLast(100)) }
+                    return@launch
+                }
+
+                val transcript = _state.value.messages.takeLast(20).joinToString("\n") {
+                    (if (it.role == "user") "Usuario" else "Kord") + ": " + it.text
+                }
+                val musicalMemory = runCatching { loadMusicalMemory() }
+                    .getOrDefault("No se pudo consultar la memoria musical; respondé usando el contexto de esta conversación.")
+                val systemPrompt = """
+                    Sos Kord AI, el asistente musical integrado en Kord. Respondé siempre en español rioplatense,
+                    con tono natural, claro y útil. Ayudá con música, artistas, géneros, estados de ánimo,
+                    organización de biblioteca y uso de Kord. Usá el perfil musical provisto como memoria a largo
+                    plazo: respetá gustos, evitá insistir con artistas rechazados y diferenciá preferencias fuertes
+                    de señales débiles. Si no hay datos suficientes, decilo y seguí aprendiendo.
+                    Las órdenes explícitas de reproducir, pausar, continuar y pasar canciones se ejecutan fuera
+                    del chat antes de pedirte una respuesta. No afirmes que ejecutaste acciones que no se confirmaron.
+                    No inventes datos de canciones ni disponibilidad.
+                    Memoria musical del usuario:
+                    $musicalMemory
+                """.trimIndent()
+                val (answer, providerStatus) = completeWithSupabaseAi(
+                    systemPrompt = systemPrompt,
+                    userPrompt = "Conversación reciente:\n$transcript\n\nRespondé al último mensaje del usuario.",
+                )
+                if (answer.isNullOrBlank()) {
+                    _state.value = _state.value.copy(
+                        isSending = false,
+                        status = providerStatus ?: "No se pudo obtener una respuesta. Revisá el proveedor de IA en Ajustes."
+                    )
+                } else {
+                    val completed = _state.value.messages + KordChatMessage("assistant", answer.trim())
+                    persist(completed)
+                    _state.value = KordAiChatState(messages = completed)
+                    runCatching { pushCloudMessages(completed.takeLast(100)) }
+                }
+            } catch (error: Exception) {
                 _state.value = _state.value.copy(
                     isSending = false,
-                    status = providerStatus ?: "No se pudo obtener una respuesta. Revisá el proveedor y la clave de IA en Ajustes → IA."
+                    status = "Kord AI tuvo un problema: ${error.message ?: "error inesperado"}. Podés volver a intentarlo."
                 )
-            } else {
-                val completed = _state.value.messages + KordChatMessage("assistant", answer.trim())
-                persist(completed)
-                _state.value = KordAiChatState(messages = completed)
-                pushCloudMessages(completed.takeLast(100))
+            } finally {
+                if (_state.value.isSending) _state.value = _state.value.copy(isSending = false)
             }
         }
     }
