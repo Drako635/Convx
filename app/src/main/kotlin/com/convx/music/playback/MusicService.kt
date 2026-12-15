@@ -7,8 +7,6 @@
 
 package com.convx.music.playback
 
-import com.convx.music.account.KordAuthRepository
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -2111,9 +2109,7 @@ class MusicService :
             player.shuffleModeEnabled = false
         }
         originalQueueSize = 0
-        val allowedPreloadItem = queue.preloadItem
-            ?.takeIf { hasLinkedMusicAccount() || isDeviceLocalLibraryItem(it.id) }
-        allowedPreloadItem?.let { preloadItem ->
+        queue.preloadItem?.let { preloadItem ->
             player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
@@ -2167,7 +2163,6 @@ class MusicService :
         .filterVideoSongs(
             dataStore.get(HideVideoSongsKey, false) || dataStore.get(DataSaverEnabledKey, false),
         )
-        .filterLocalFiles(enabled = !hasLinkedMusicAccount())
 
     /** Appends [queue] after the current items without changing the playhead. */
     fun enqueueQueue(queue: Queue) {
@@ -3615,20 +3610,6 @@ class MusicService :
         val hls: Boolean = false,
     )
 
-    /** A signed-in Kord account unlocks online playback; provider accounts remain optional. */
-    private fun hasLinkedMusicAccount(): Boolean {
-        if (KordAuthRepository(applicationContext).hasSignedInSession()) return true
-        val youtubeCookie = dataStore.get(InnerTubeCookieKey, "")
-        val spotifySession = dataStore.get(SpotifySessionKey, "")
-        val youtubeConnected = youtubeCookie.split(';').any { it.trim().startsWith("SAPISID=") }
-        return youtubeConnected || spotifySession.isNotBlank()
-    }
-
-    private fun isDeviceLocalLibraryItem(mediaId: String): Boolean =
-        mediaId.startsWith("content://") ||
-            mediaId.startsWith("file://") ||
-            mediaId.startsWith("/storage/")
-
     /** Resolves stream URLs, builds data sources, and prefetches upcoming tracks. */
     inner class StreamResolver {
 
@@ -3852,11 +3833,6 @@ class MusicService :
         fun createDataSourceFactory(): DataSource.Factory {
             return ResolvingDataSource.Factory(audioSourceBuilder.createCacheDataSource()) { dataSpec ->
                 val mediaId = dataSpec.key ?: error("No media id")
-
-                // Require a Kord account for remote playback, not a separate Spotify/YouTube login.
-                if (!hasLinkedMusicAccount() && !isDeviceLocalLibraryItem(mediaId)) {
-                    throw java.io.IOException("Sign in to Kord to play online tracks.")
-                }
 
                 // DefaultDataSource handles local URIs without YouTube resolution.
                 if (isDirectMediaSource(mediaId)) {
