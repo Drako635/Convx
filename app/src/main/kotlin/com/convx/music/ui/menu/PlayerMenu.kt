@@ -273,7 +273,7 @@ fun PlayerMenu(
                         icon = {
                             SymbolIcon(symbol = sf("waveform.path"), contentDescription = null, size = 32.dp)
                         },
-                        text = stringResource(R.string.song_transitions),
+                        text = stringResource(R.string.dj_autonomous),
                         onClick = {
                             navController.navigate("settings/song_transitions")
                             onDismiss()
