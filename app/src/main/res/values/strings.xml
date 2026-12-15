@@ -771,6 +771,8 @@
     <string name="transition_style">Transition style</string>
     <string name="transition_automix">AutoMix</string>
     <string name="transition_automix_desc">Songs transition at the perfect moment, based on analysis of the tempo and beats of the music.</string>
+    <string name="dj_autonomous">Autonomous DJ</string>
+    <string name="dj_autonomous_desc">Automatically mixes the next songs using tempo, beats and musical compatibility.</string>
     <string name="transition_crossfade_desc">Simple song transitions from one to the next for a set duration.</string>
     <string name="transition_off">Off</string>
     <string name="no_playlists">No Playlists</string>
