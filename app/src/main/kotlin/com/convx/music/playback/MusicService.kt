@@ -2109,7 +2109,8 @@ class MusicService :
             player.shuffleModeEnabled = false
         }
         originalQueueSize = 0
-        queue.preloadItem?.let { preloadItem ->
+        val allowedPreloadItem = queue.preloadItem
+        allowedPreloadItem?.let { preloadItem ->
             player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
