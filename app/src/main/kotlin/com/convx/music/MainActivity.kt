@@ -107,7 +107,15 @@ class MainActivity : ComponentActivity() {
         if (uri.scheme == "com.convx.music" && uri.host == "spotify" && uri.path == "/login") {
             lifecycleScope.launch {
                 runCatching { spotifyOAuthManager.completeCallback(uri) }
-                    .onSuccess { completed -> if (completed) recreate() }
+                    .onSuccess { completed ->
+                        if (completed) {
+                            pendingIntent = null
+                            setIntent(Intent(this@MainActivity, MainActivity::class.java))
+                            recreate()
+                        } else {
+                            android.widget.Toast.makeText(this@MainActivity, "Spotify volvió a Kord, pero no se pudo completar la autorización. Volvé a conectar la cuenta.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
                     .onFailure { android.widget.Toast.makeText(this@MainActivity, it.message ?: "No se pudo conectar Spotify.", android.widget.Toast.LENGTH_LONG).show() }
             }
             return
