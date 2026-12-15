@@ -439,7 +439,6 @@ internal fun SharedTransitionScope.SearchExpandedBar(
         }
     }
 }
-}
 
 @Composable
 internal fun SharedTransitionScope.ExpandedStandaloneTab(
