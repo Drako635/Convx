@@ -120,6 +120,7 @@ class KordAuthRepository(private val context: Context) {
                 }
             } else stored
         } catch (authError: Exception) {
+            signedInInProcess = false
             clearSession()
             mutableState.value = KordAuthState.SignedOut
             return@withContext
@@ -282,6 +283,7 @@ class KordAuthRepository(private val context: Context) {
         val expiresIn = response.optLong("expires_in", 3600L)
         response.put("expires_at", System.currentTimeMillis() / 1000L + expiresIn)
         writeSession(response)
+        signedInInProcess = true
         val kordUser = KordUser(user.getString("id"), user.optString("email"))
         mutableState.value = KordAuthState.SignedIn(kordUser)
         runCatching { syncAccountBasics(kordUser, access) }
