@@ -84,6 +84,13 @@ sealed interface KordAuthState {
 }
 
 class KordAuthRepository(private val context: Context) {
+    companion object {
+        // Keep the authenticated state available to MusicService in the same process.
+        // The service creates its own repository instance and must not depend on a
+        // second Keystore read immediately after the account was signed in.
+        @Volatile private var signedInInProcess: Boolean = false
+    }
+
     private val mutableState = MutableStateFlow<KordAuthState>(KordAuthState.Loading)
     val state = mutableState.asStateFlow()
 
@@ -92,11 +99,13 @@ class KordAuthRepository(private val context: Context) {
 
     suspend fun restore() = withContext(Dispatchers.IO) {
         if (baseUrl.isBlank() || apiKey.isBlank()) {
+            signedInInProcess = false
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
         val stored = runCatching { readSession() }.getOrNull()
         if (stored == null) {
+            signedInInProcess = false
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
@@ -119,9 +128,11 @@ class KordAuthRepository(private val context: Context) {
         val id = user?.optString("id").orEmpty()
         val email = user?.optString("email").orEmpty()
         if (id.isBlank()) {
+            signedInInProcess = false
             clearSession()
             mutableState.value = KordAuthState.SignedOut
         } else {
+            signedInInProcess = true
             writeSession(session)
             val kordUser = KordUser(id, email)
             mutableState.value = KordAuthState.SignedIn(kordUser)
@@ -226,11 +237,14 @@ class KordAuthRepository(private val context: Context) {
     }
 
     /** True when this installation has a persisted Kord account session. */
-    fun hasSignedInSession(): Boolean = runCatching {
-        val session = readSession() ?: return@runCatching false
-        session.optJSONObject("user")?.optString("id").orEmpty().isNotBlank() &&
-            session.optString("refresh_token").isNotBlank()
-    }.getOrDefault(false)
+    fun hasSignedInSession(): Boolean {
+        if (signedInInProcess) return true
+        return runCatching {
+            val session = readSession() ?: return@runCatching false
+            session.optJSONObject("user")?.optString("id").orEmpty().isNotBlank() &&
+                session.optString("refresh_token").isNotBlank()
+        }.getOrDefault(false)
+    }
 
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
         val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
@@ -253,6 +267,7 @@ class KordAuthRepository(private val context: Context) {
         if (token.isNotBlank()) {
             runCatching { request("/auth/v1/logout", JSONObject(), token) }
         }
+        signedInInProcess = false
         clearSession()
         mutableState.value = KordAuthState.SignedOut
     }
