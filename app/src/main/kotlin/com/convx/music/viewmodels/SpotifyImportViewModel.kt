@@ -547,7 +547,7 @@ private suspend fun MusicDatabase.saveImportedPlaylistHeader(
     importData: PlaylistImportData,
     updatedAt: LocalDateTime,
 ): PlaylistEntity {
-    val existing = playlist(importData.localPlaylistId).first()
+    val existing = delegate.dao.playlist(importData.localPlaylistId).first()
     val entity = existing?.playlist?.copy(
         name = importData.title,
         bookmarkedAt = existing.playlist.bookmarkedAt ?: updatedAt,
