@@ -2,12 +2,14 @@ package com.convx.music
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,13 +30,13 @@ internal fun AiQuickAccessPills(
         horizontalAlignment = Alignment.Start,
     ) {
         QuickAccessPill(
-            glyph = "✦",
-            title = "Asistente",
+            glyph = "✧",
+            description = "Asistente",
             onClick = onAssistantClick,
         )
         QuickAccessPill(
             glyph = "♫",
-            title = "DJ autónomo",
+            description = "DJ autónomo",
             onClick = onDjClick,
         )
     }
@@ -43,7 +45,7 @@ internal fun AiQuickAccessPills(
 @Composable
 private fun QuickAccessPill(
     glyph: String,
-    title: String,
+    description: String,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -51,19 +53,18 @@ private fun QuickAccessPill(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 5.dp,
+        shadowElevation = 7.dp,
+        modifier = Modifier.semantics { contentDescription = description },
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
         ),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            modifier = Modifier.size(width = 48.dp, height = 44.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(glyph, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(glyph, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
