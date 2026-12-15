@@ -1,7 +1,6 @@
 package com.convx.music
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,10 +23,10 @@ internal fun AiQuickAccessPills(
     onDjClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
     ) {
         QuickAccessPill(
             glyph = "✧",
@@ -61,7 +60,7 @@ private fun QuickAccessPill(
         ),
     ) {
         Box(
-            modifier = Modifier.size(width = 48.dp, height = 44.dp),
+            modifier = Modifier.size(width = 56.dp, height = 56.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(glyph, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
