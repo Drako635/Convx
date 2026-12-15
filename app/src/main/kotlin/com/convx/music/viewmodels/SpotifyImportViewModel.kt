@@ -1,11 +1,9 @@
 package com.convx.music.viewmodels
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.spotify.Spotify
-import com.music.spotify.SpotifyAuth
 import com.music.spotify.SpotifyHomeItem
 import com.music.spotify.SpotifyHomeItemType
 import com.music.spotify.SpotifyHomeShelf
@@ -13,7 +11,6 @@ import com.music.spotify.SpotifyMapper
 import com.music.spotify.models.SpotifyPlaylist
 import com.music.spotify.models.SpotifyImage
 import com.music.spotify.models.SpotifyTrack
-import com.convx.music.constants.SpotifySessionKey
 import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.ArtistEntity
 import com.convx.music.db.entities.PlaylistEntity
@@ -26,7 +23,6 @@ import com.music.innertube.SearchFilter
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.convx.music.utils.SyncUtils
-import com.convx.music.utils.dataStore
 import com.convx.music.utils.reportException
 import com.convx.music.R
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +34,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -46,15 +41,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
-@Serializable
 data class SpotifySession(
     val spDc: String,
     val spKey: String? = null,
@@ -101,6 +90,7 @@ class SpotifyImportViewModel(
     private val database: MusicDatabase,
     private val syncUtils: SyncUtils,
     private val applicationScope: CoroutineScope,
+    private val spotifyTokenSession: com.music.spotify.auth.SpotifySession,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SpotifyImportUiState(isLoading = true))
@@ -115,149 +105,35 @@ class SpotifyImportViewModel(
     val spotifyGlobalTopSongs = MutableStateFlow<List<SongItem>>(emptyList())
     private val authMutex = Mutex()
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-    }
-
-    init {
-        restoreSession()
-    }
-
-    private suspend fun getSession(): SpotifySession? {
-        val prefs = context.dataStore.data.first()
-        val sessionJson = prefs[SpotifySessionKey]
-        return if (!sessionJson.isNullOrBlank()) {
-            json.decodeFromString<SpotifySession>(sessionJson)
-        } else {
-            null
-        }
-    }
-
-    private suspend fun saveSession(session: SpotifySession) {
-        context.dataStore.edit { prefs ->
-            prefs[SpotifySessionKey] = json.encodeToString(session)
-        }
-    }
+    init { restoreSession() }
 
     private suspend fun ensureAuthenticated(forceRefresh: Boolean = false): SpotifySession = authMutex.withLock {
-        val session = getSession() ?: throw IllegalStateException("Not connected to Spotify")
-        if (!forceRefresh && session.accessToken != null && session.expiresAt > System.currentTimeMillis() + 60_000L) {
-            Spotify.accessToken = session.accessToken
-            Spotify.clientId = session.clientId.orEmpty()
-            session
-        } else {
-            refreshSession(session.spDc, session.spKey.orEmpty())
-        }
-    }
-
-    private suspend fun refreshWithCookies(spDc: String, spKey: String): SpotifySession =
-        authMutex.withLock { refreshSession(spDc, spKey) }
-
-    private suspend fun refreshSession(spDc: String, spKey: String): SpotifySession = withContext(Dispatchers.IO) {
-        val token = SpotifyAuth.fetchAccessToken(spDc, spKey).getOrThrow()
-        Spotify.accessToken = token.accessToken
-        Spotify.clientId = token.clientId
-        val profileResult = Spotify.me()
-        if ((profileResult.exceptionOrNull() as? Spotify.SpotifyException)?.statusCode == 401) profileResult.getOrThrow()
-        val profile = profileResult.getOrNull()
-
-        val newSession = SpotifySession(
-            spDc = spDc,
-            spKey = spKey,
-            accessToken = token.accessToken,
-            expiresAt = token.accessTokenExpirationTimestampMs,
-            clientId = token.clientId,
-            accountName = profile?.displayName,
-            accountAvatarUrl = profile?.images?.firstOrNull()?.url
-        )
-        saveSession(newSession)
-        _uiState.update {
-            it.copy(
-                isAuthenticated = true,
-                accountName = newSession.accountName.orEmpty(),
-                accountAvatarUrl = newSession.accountAvatarUrl,
-                isLoading = false
-            )
-        }
-        newSession
+        val token = spotifyTokenSession.accessToken(forceRefresh)
+        Spotify.accessToken = token
+        Spotify.clientId = com.convx.music.BuildConfig.SPOTIFY_CLIENT_ID
+        SpotifySession("", accessToken = token, expiresAt = System.currentTimeMillis() + 3_600_000L, clientId = com.convx.music.BuildConfig.SPOTIFY_CLIENT_ID)
     }
 
     fun restoreSession() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val session = getSession()
-                if (session == null) {
+                spotifyTokenSession.restore()
+                val token = runCatching { spotifyTokenSession.accessToken() }.getOrNull()
+                if (token.isNullOrBlank()) {
+                    Spotify.accessToken = null
+                    Spotify.clientId = ""
                     _uiState.update { it.copy(isAuthenticated = false, isLoading = false) }
                     return@launch
                 }
-                if (session.accessToken != null && session.expiresAt > System.currentTimeMillis() + 60_000L) {
-                    Spotify.accessToken = session.accessToken
-                    Spotify.clientId = session.clientId.orEmpty()
-                    _uiState.update {
-                        it.copy(
-                            isAuthenticated = true,
-                            accountName = session.accountName.orEmpty(),
-                            accountAvatarUrl = session.accountAvatarUrl,
-                            isLoading = false
-                        )
-                    }
-                    loadSources()
-                    loadHomeFeed()
-                } else {
-                    runCatching { refreshWithCookies(session.spDc, session.spKey.orEmpty()) }
-                        .onSuccess {
-                            loadSources()
-                            loadHomeFeed()
-                        }
-                        .onFailure { error ->
-                            if (error is kotlinx.coroutines.CancellationException) throw error
-                            val expired = (error as? Spotify.SpotifyException)?.statusCode == 401
-                            if (expired) {
-                                context.dataStore.edit { it.remove(SpotifySessionKey) }
-                                Spotify.accessToken = null
-                                Spotify.clientId = ""
-                            }
-                            _uiState.update {
-                                it.copy(
-                                    isAuthenticated = false,
-                                    isLoading = false,
-                                    errorMessage = if (expired) "Session expired. Please log in again."
-                                        else "Spotify is temporarily unavailable. Your saved session has been kept; try connecting again."
-                                )
-                            }
-                        }
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isAuthenticated = false,
-                        isLoading = false,
-                        errorMessage = e.message ?: "Failed to restore session"
-                    )
-                }
+                Spotify.accessToken = token
+                Spotify.clientId = com.convx.music.BuildConfig.SPOTIFY_CLIENT_ID
+                val profile = Spotify.me().getOrThrow()
+                _uiState.update { it.copy(isAuthenticated = true, accountName = profile.displayName.orEmpty(), accountAvatarUrl = profile.images.firstOrNull()?.url, isLoading = false, errorMessage = null) }
+                loadSources()
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                _uiState.update { it.copy(isAuthenticated = false, isLoading = false, errorMessage = error.message) }
             }
-        }
-    }
-
-    fun connectWithCookies(spDc: String, spKey: String) {
-        if (spDc.isBlank()) return
-        homeFeedJob?.cancel()
-        homeFeedJob = null
-        _uiState.update { SpotifyImportUiState(isLoading = true) }
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { refreshWithCookies(spDc, spKey) }
-                .onSuccess {
-                    loadSources()
-                    loadHomeFeed()
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = error.message ?: "Failed to connect to Spotify"
-                        )
-                    }
-                }
         }
     }
 
@@ -359,55 +235,8 @@ class SpotifyImportViewModel(
     }
 
     fun loadHomeFeed() {
-        if (homeFeedJob?.isActive == true) return
-        homeFeedJob = viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(isHomeFeedLoading = true, homeFeedErrorMessage = null) }
-            try {
-                var session = ensureAuthenticated()
-                if (session.clientId.isNullOrBlank()) {
-                    session = refreshWithCookies(session.spDc, session.spKey.orEmpty())
-                }
-
-                val language = Locale.getDefault().toLanguageTag().ifBlank { "en" }
-                val shelves = try {
-                    Spotify.homeFeed(
-                        clientId = session.clientId.orEmpty(),
-                        timeZone = ZoneId.systemDefault().id,
-                        language = language,
-                    ).getOrThrow()
-                } catch (error: Exception) {
-                    if ((error as? Spotify.SpotifyException)?.statusCode != 401) throw error
-                    session = refreshWithCookies(session.spDc, session.spKey.orEmpty())
-                    Spotify.homeFeed(
-                        clientId = session.clientId.orEmpty(),
-                        timeZone = ZoneId.systemDefault().id,
-                        language = language,
-                    ).getOrThrow()
-                }
-
-                val playlistShelves = shelves.mapNotNull { shelf ->
-                    val playlists = shelf.items.filter { it.type == SpotifyHomeItemType.PLAYLIST }.distinctBy { it.uri }
-                    shelf.copy(items = playlists).takeIf { playlists.isNotEmpty() }
-                }
-                _uiState.update {
-                    it.copy(
-                        homeShelves = playlistShelves,
-                        isHomeFeedLoading = false,
-                        homeFeedErrorMessage = null,
-                    )
-                }
-            } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
-                    reportException(e)
-                    _uiState.update {
-                        it.copy(
-                            isHomeFeedLoading = false,
-                            homeFeedErrorMessage = e.message ?: "Failed to load Spotify recommendations",
-                        )
-                    }
-                }
-            }
-        }
+        // Spotify's public Web API has no personalized Web Player home-feed endpoint.
+        _uiState.update { it.copy(homeShelves = emptyList(), isHomeFeedLoading = false, homeFeedErrorMessage = null) }
     }
 
     fun importHomePlaylist(item: SpotifyHomeItem) {
@@ -419,18 +248,10 @@ class SpotifyImportViewModel(
         homeFeedJob?.cancel()
         homeFeedJob = null
         viewModelScope.launch(Dispatchers.IO) {
-            SpotifyAuth.clearWebSession()
-            context.dataStore.edit { prefs ->
-                prefs.remove(SpotifySessionKey)
-            }
+            spotifyTokenSession.signOut()
             Spotify.accessToken = null
             Spotify.clientId = ""
-            _uiState.update {
-                SpotifyImportUiState(
-                    isAuthenticated = false,
-                    isLoading = false
-                )
-            }
+            _uiState.update { SpotifyImportUiState(isAuthenticated = false, isLoading = false) }
         }
     }
 
