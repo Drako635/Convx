@@ -1,7 +1,7 @@
 package com.convx.music
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,17 +17,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Two independent shortcuts, stacked on the left above the floating navigation bar. */
+/** Two independent iOS-glass shortcuts, aligned side by side with the floating quick controls. */
 @Composable
 internal fun AiQuickAccessPills(
     onAssistantClick: () -> Unit,
     onDjClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.Start,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickAccessPill(
             glyph = "✧",
@@ -51,13 +51,13 @@ private fun QuickAccessPill(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 7.dp,
+        shadowElevation = 10.dp,
         modifier = Modifier.semantics { contentDescription = description },
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
         ),
     ) {
         Box(
