@@ -19,6 +19,12 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
@@ -92,6 +98,32 @@ fun LoginScreen(
     var hasCompletedLogin by remember { mutableStateOf(false) }
     var accountEmailHint by remember { mutableStateOf<String?>(null) }
     var accountPickerFinished by remember { mutableStateOf(false) }
+    var youtubeAccessToken by remember { mutableStateOf<String?>(null) }
+
+    // Handle the consent screen returned by Google Identity AuthorizationClient.
+    // Google remembers the grant, so later authorize() calls normally return a fresh
+    // short-lived token without asking for consent again.
+    val youtubeAuthorizationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            runCatching {
+                Identity.getAuthorizationClient(context)
+                    .getAuthorizationResultFromIntent(result.data)
+            }.onSuccess { authorizationResult ->
+                youtubeAccessToken = authorizationResult.accessToken
+                if (youtubeAccessToken.isNullOrBlank()) {
+                    Timber.w("YouTube authorization returned no access token")
+                }
+            }.onFailure { error ->
+                Timber.e(error, "Unable to read YouTube authorization result")
+            }
+        } else {
+            Timber.i("YouTube readonly authorization was cancelled")
+        }
+        // Do not trap the user on the consent screen if authorization is declined.
+        accountPickerFinished = true
+    }
 
     // Ask Android for a Google account already present on the device. Credential
     // Manager can silently select an authorized account or show the native picker;
@@ -123,9 +155,38 @@ fun LoginScreen(
             // Cancellation or unavailable Play Services falls back to the regular
             // Google sign-in page without blocking manual login.
             Timber.i(error, "Google account picker unavailable; using standard sign-in")
-        } finally {
-            accountPickerFinished = true
         }
+
+        // Credential Manager selects the device account first. Google Identity then
+        // uses that default account for YouTube API authorization, avoiding a second
+        // account picker when the grant is already stored.
+        val authorizationRequest = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
+            .build()
+        Identity.getAuthorizationClient(context)
+            .authorize(authorizationRequest)
+            .addOnSuccessListener { authorizationResult ->
+                if (authorizationResult.hasResolution()) {
+                    val pendingIntent = authorizationResult.pendingIntent
+                    if (pendingIntent != null) {
+                        youtubeAuthorizationLauncher.launch(
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
+                        )
+                    } else {
+                        Timber.w("YouTube authorization requires resolution but returned no PendingIntent")
+                        accountPickerFinished = true
+                    }
+                } else {
+                    youtubeAccessToken = authorizationResult.accessToken
+                    accountPickerFinished = true
+                }
+            }
+            .addOnFailureListener { error ->
+                // YouTube Music cookie login remains available if Play Services or
+                // the optional Data API authorization is unavailable.
+                Timber.w(error, "YouTube API authorization unavailable; continuing with Music sign-in")
+                accountPickerFinished = true
+            }
     }
     val accountSettingsViewModel: AccountSettingsViewModel = koinViewModel()
 
