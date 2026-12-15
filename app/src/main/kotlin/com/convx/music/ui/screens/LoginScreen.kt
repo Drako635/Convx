@@ -30,6 +30,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -202,7 +208,11 @@ fun LoginScreen(
     // Keep Chromium's hardware surface out of Haze captures; repeated capture can blank or
     // flicker the sign-in page.
     Column(
-        modifier = Modifier.fillMaxSize().background(AppTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF090B16), Color(0xFF11182A), Color(0xFF080A12)),
+            ),
+        ),
     ) {
         FrostedTopBar(
             title = stringResource(R.string.login),
@@ -210,6 +220,40 @@ fun LoginScreen(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
         )
+        // Kord glass welcome header. The Google/YouTube authentication WebView below
+        // remains untouched so the visual refresh cannot change the sign-in flow.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF263A68), Color(0xFF182746), Color(0xFF101522)),
+                    ),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                )
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+        ) {
+            Column {
+                Text(
+                    text = "KORD",
+                    color = Color.White,
+                    fontSize = 30.sp,
+                )
+                Spacer(modifier = Modifier.height(7.dp))
+                Text(
+                    text = "Tu música. Tu mundo. Todo conectado.",
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 14.sp,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "INICIO DE SESIÓN SEGURO",
+                    color = Color(0xFFB9D2FF),
+                    fontSize = 10.sp,
+                )
+            }
+        }
         if (accountPickerFinished) AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
