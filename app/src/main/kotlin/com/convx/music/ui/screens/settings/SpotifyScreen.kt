@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -64,7 +65,7 @@ fun SpotifyScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val spotifyOAuthManager: com.convx.music.spotify.SpotifyOAuthManager = org.koin.androidx.compose.koinInject()
+    val spotifyOAuthManager: com.convx.music.spotify.SpotifyOAuthManager = koinInject()
     val coroutineScope = rememberCoroutineScope()
 
     var showPlaylistsSheet by remember { mutableStateOf(false) }
