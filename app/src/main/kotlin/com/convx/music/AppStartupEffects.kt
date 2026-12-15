@@ -13,9 +13,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.datastore.preferences.core.edit
 import com.convx.music.R
+import com.convx.music.constants.DemucsAutoDownloadKey
 import com.convx.music.constants.EnableHighRefreshRateKey
+import com.convx.music.constants.StemQualityKey
 import com.convx.music.playback.PlayerConnection
+import com.convx.music.playback.smart.StemQuality
+import com.convx.music.utils.dataStore
 import com.convx.music.utils.rememberPreference
 
 /** One-shot app effects: update check, refresh-rate request, and the owner-room toast. */
@@ -28,9 +33,16 @@ import com.convx.music.utils.rememberPreference
 fun AppStartupEffects(activity: android.app.Activity, playerConnection: PlayerConnection?) {
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
 
-    // Do not silently download or select Demucs: the currently configured weights are
-    // CC BY-NC 4.0, which is not a permissive license for unrestricted app distribution.
-    // Keep the MIT-licensed UVR-MDX-NET-9482 two-stem separator as the safe default.
+    // Migrate installations that were auto-switched to the restricted Demucs weights.
+    // UVR-MDX-NET-9482 is the bundled MIT-licensed two-stem model and needs no download.
+    LaunchedEffect(activity) {
+        activity.applicationContext.dataStore.edit { preferences ->
+            if (preferences[StemQualityKey] == StemQuality.DEMUCS.name) {
+                preferences[StemQualityKey] = StemQuality.FAST.name
+            }
+            preferences[DemucsAutoDownloadKey] = false
+        }
+    }
 
     LaunchedEffect(enableHighRefreshRate) {
         val window = activity.window
