@@ -171,20 +171,10 @@ internal fun SharedTransitionScope.InlineTab(
             .padding(sizes.tabInlineContentPadding)
     ) {
         Tab(
-            icon = {
-                Box(
-                    // Share icon bounds with the inline tab so the selected icon travels.
-                    modifier = Modifier.sharedElement(
-                        sharedContentState = rememberSharedContentState("navIcon"),
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        boundsTransform = LocalBarBoundsTransforms.current.item,
-                        // Just above its pill (z 1) -- at z 0 it was drawn UNDER its own pill's
-                        // overlay copy and vanished mid-morph -- and under the mini (z 2), which
-                        // it passes behind on its way down, as on iOS.
-                        zIndexInOverlay = 1.5f,
-                    ),
-                ) { inlineTab.icon() }
-            },
+            // Keep the selected destination glyph in the inline pill's own
+            // composition. Moving it into the shared-transition overlay caused
+            // the Home glyph to disappear while the pill remained visible on Explore.
+            icon = { inlineTab.icon() },
             title = { inlineTab.title() },
             isInline = true
         )
