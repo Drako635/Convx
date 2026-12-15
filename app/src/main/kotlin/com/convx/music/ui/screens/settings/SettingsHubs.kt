@@ -87,6 +87,7 @@ private fun localizedSettingsText(value: String): String = when (value) {
     "Playback & Audio" -> stringResource(R.string.settings_hub_playback)
     "Appearance" -> stringResource(R.string.settings_hub_appearance)
     "Accounts & Services" -> stringResource(R.string.settings_hub_accounts)
+    "Asistente Kord" -> "Asistente Kord"
     "Listen Together" -> stringResource(R.string.listen_together)
     "Player" -> stringResource(R.string.settings_group_player)
     "Lyrics" -> stringResource(R.string.settings_group_lyrics)
@@ -200,6 +201,21 @@ object SettingsHubs {
         ),
     )
 
+    val ai = SettingsHub(
+        "ai", "Asistente Kord", R.drawable.chat_msg, { systemCyan },
+        listOf(
+            SettingsLinkGroup(
+                "Inteligencia artificial",
+                listOf(
+                    SettingsLink("Hablar con Kord", R.drawable.chat_msg, { systemCyan }, route("kord_ai"),
+                        "Asistente musical por chat y voz", "chat assistant voice music"),
+                    SettingsLink("Configurar IA", R.drawable.tune, { systemBlue }, route("settings/ai"),
+                        "Proveedor, modelo y traducción", "provider model groq gemini openrouter"),
+                ),
+            ),
+        ),
+    )
+
     val accounts = SettingsHub(
         "accounts", "Accounts & Services", R.drawable.account, { systemGreen },
         listOf(
@@ -213,7 +229,7 @@ object SettingsHubs {
         ),
     )
 
-    val all = listOf(player, playback, appearance, accounts)
+    val all = listOf(player, playback, appearance, ai, accounts)
 
     fun byId(id: String?) = all.firstOrNull { it.id == id }
 }
