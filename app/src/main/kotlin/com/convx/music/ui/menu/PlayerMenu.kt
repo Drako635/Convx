@@ -269,6 +269,16 @@ fun PlayerMenu(
                         text = stringResource(R.string.add_to_an_playlist),
                         onClick = { showChoosePlaylistDialog = true }
                     ),
+                    NewAction(
+                        icon = {
+                            SymbolIcon(symbol = sf("waveform.path"), contentDescription = null, size = 32.dp)
+                        },
+                        text = stringResource(R.string.song_transitions),
+                        onClick = {
+                            navController.navigate("settings/song_transitions")
+                            onDismiss()
+                        }
+                    ),
                     if (mediaMetadata.isLocalFile) null else NewAction(
                         icon = {
                             SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 32.dp)
