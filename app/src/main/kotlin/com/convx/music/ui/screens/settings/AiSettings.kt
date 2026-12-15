@@ -481,7 +481,7 @@ fun AiSettings(
 
     SettingsPage(
         navController = navController,
-        title = stringResource(R.string.ai_lyrics_translation),
+        title = "Configuración de IA",
         pageColor = AppTheme.colorScheme.background,
         horizontalPadding = 16.dp,
     ) {
