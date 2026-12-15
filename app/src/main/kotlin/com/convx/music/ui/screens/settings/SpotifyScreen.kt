@@ -8,6 +8,12 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.convx.music.BuildConfig
+import kotlinx.coroutines.CancellationException
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.compose.animation.core.LinearEasing
@@ -512,6 +518,43 @@ private fun SpotifyLoginSheet(
     var captured by remember { mutableStateOf(false) }
     var pageError by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var googleAccountHint by remember { mutableStateOf<String?>(null) }
+    var accountLookupFinished by remember { mutableStateOf(false) }
+
+    // Spotify still owns authentication and must authorize its own session.
+    // Use Android's saved Google account only as a hint for Spotify's
+    // "Continue with Google" flow; never treat a Google token as a Spotify token.
+    LaunchedEffect(Unit) {
+        try {
+            val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+            if (clientId.isNotBlank()) {
+                val option = GetGoogleIdOption.Builder()
+                    .setServerClientId(clientId)
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(true)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build()
+                val result = CredentialManager.create(context).getCredential(
+                    context = context,
+                    request = request,
+                )
+                if (result.credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    googleAccountHint = GoogleIdTokenCredential
+                        .createFrom(result.credential.data)
+                        .id
+                        .takeIf { it.isNotBlank() }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // No Google account/Play Services or user cancellation: regular Spotify login remains available.
+        } finally {
+            accountLookupFinished = true
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -556,7 +599,7 @@ private fun SpotifyLoginSheet(
                 Text(message, color = AppTheme.colorScheme.error)
                 TextButton(onClick = { pageError = null; webView?.reload() }) { Text("Retry") }
             }
-            AndroidView(
+            if (accountLookupFinished) AndroidView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -644,7 +687,11 @@ private fun SpotifyLoginSheet(
                         // races its asynchronous callback against loadUrl(), and also removes the
                         // user's Discord session. Keep the existing browser session and let the
                         // normal page callbacks detect Spotify's authenticated cookie.
-                        loadUrl(SpotifyAuth.LOGIN_URL)
+                        val spotifyLoginUrl = android.net.Uri.parse(SpotifyAuth.LOGIN_URL)
+                            .buildUpon()
+                            .apply { googleAccountHint?.let { appendQueryParameter("login_hint", it) } }
+                            .build()
+                        loadUrl(spotifyLoginUrl.toString())
                     }
                 },
                 update = { view ->
