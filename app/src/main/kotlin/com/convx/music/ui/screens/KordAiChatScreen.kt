@@ -24,6 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import androidx.navigation.NavController
@@ -123,11 +127,27 @@ fun KordAiChatScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "Hablá con Kord sobre música, descubrí artistas y contale qué te gusta. También podés darle órdenes como «pausá», «siguiente» o «reproducí [canción]».",
-                style = AppTheme.typography.bodyMedium,
-                color = AppTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF173B63), Color(0xFF42215F), Color(0xFF171D38))),
+                        RoundedCornerShape(28.dp),
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("✦", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("KORD AI  ·  ASISTENTE MUSICAL", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text("Tu música, en conversación.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Descubrí canciones, pedí recomendaciones y controlá la reproducción con tu voz o escribiendo.",
+                    color = Color.White.copy(alpha = 0.82f),
+                    style = AppTheme.typography.bodyMedium,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
@@ -222,10 +242,15 @@ private fun ChatBubble(message: KordChatMessage) {
             modifier = Modifier
                 .fillMaxWidth(0.88f)
                 .background(
-                    if (isUser) AppTheme.colorScheme.primaryContainer else AppTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(18.dp),
+                    if (isUser) AppTheme.colorScheme.primaryContainer else AppTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                    RoundedCornerShape(
+                        topStart = 20.dp,
+                        topEnd = 20.dp,
+                        bottomEnd = if (isUser) 6.dp else 20.dp,
+                        bottomStart = if (isUser) 20.dp else 6.dp,
+                    ),
                 )
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             color = if (isUser) AppTheme.colorScheme.onPrimaryContainer else AppTheme.colorScheme.onSurface,
             style = AppTheme.typography.bodyMedium,
         )
