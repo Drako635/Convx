@@ -718,6 +718,8 @@ Kord solo extrae tu token; todo lo demás se almacena localmente.</string>
     <string name="transition_style">Estilo de transición</string>
     <string name="transition_automix">Mezcla automática</string>
     <string name="transition_automix_desc">Ajusta automáticamente el momento de transición entre canciones.</string>
+    <string name="dj_autonomous">DJ autónomo</string>
+    <string name="dj_autonomous_desc">Mezcla automáticamente las canciones de la cola según el tempo, los pulsos y la compatibilidad musical.</string>
     <string name="transition_crossfade_desc">Superponer el final de una canción con el comienzo de la siguiente.</string>
     <string name="transition_off">Desactivado</string>
     <string name="no_playlists">No hay playlists</string>
