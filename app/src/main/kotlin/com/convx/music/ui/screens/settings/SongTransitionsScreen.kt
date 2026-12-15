@@ -207,7 +207,7 @@ fun SongTransitionsScreen(navController: NavController) {
 
     SettingsLazyPage(
         navController = navController,
-        title = stringResource(R.string.song_transitions),
+        title = stringResource(R.string.dj_autonomous),
         horizontalPadding = 16.dp,
     ) {
         item(key = "song_transitions_content") {
