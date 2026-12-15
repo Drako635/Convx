@@ -1320,7 +1320,7 @@ internal fun AppRootContent(
                                             navController.navigate("kord_ai") { launchSingleTop = true }
                                         },
                                         onDjClick = {
-                                            navController.navigate("settings/song_transitions") { launchSingleTop = true }
+                                            navController.navigate("ai_dj_set") { launchSingleTop = true }
                                         },
                                     )
                                 }
