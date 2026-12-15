@@ -1501,7 +1501,10 @@ class MusicService :
         }
         djEngine.registerPlayer(player, bpmAnalyzer, djFilter, djTail, djDelay, djAmbience)
 
-        player.setOffloadEnabled(canUseAudioOffload(analysisOnly))
+        // Keep music playback on the PCM renderer path. Device offload can leave the
+        // custom AudioSink/processor chain initialized but inaudible on some Android
+        // audio HALs; decoding to PCM also keeps EQ, spatial audio and DJ processing active.
+        player.setOffloadEnabled(false)
         player.skipSilenceEnabled = cachedSkipSilence && !cachedBitPerfect && !roomPlaybackBridge.jamActive.value
         if (!analysisOnly) player.addAnalyticsListener(crashSafe(PlaybackStatsListener(false, this@MusicService)))
 
