@@ -6,6 +6,12 @@
 package com.convx.music.ui.screens
 
 import android.annotation.SuppressLint
+import android.net.Uri
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.convx.music.BuildConfig
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -83,6 +89,43 @@ fun LoginScreen(
     var dataSyncId by rememberPreference(DataSyncIdKey, "")
     var innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     var hasCompletedLogin by remember { mutableStateOf(false) }
+    var accountEmailHint by remember { mutableStateOf<String?>(null) }
+    var accountPickerFinished by remember { mutableStateOf(false) }
+
+    // Ask Android for a Google account already present on the device. Credential
+    // Manager can silently select an authorized account or show the native picker;
+    // the email is used only as Google's login_hint, never as an authentication token.
+    LaunchedEffect(Unit) {
+        try {
+            val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+            if (clientId.isNotBlank()) {
+                val googleOption = GetGoogleIdOption.Builder()
+                    .setServerClientId(clientId)
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(true)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
+                val response = CredentialManager.create(context).getCredential(
+                    context = context,
+                    request = request,
+                )
+                if (response.credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    accountEmailHint = GoogleIdTokenCredential
+                        .createFrom(response.credential.data)
+                        .id
+                        .takeIf { it.isNotBlank() }
+                }
+            }
+        } catch (error: Exception) {
+            // Cancellation or unavailable Play Services falls back to the regular
+            // Google sign-in page without blocking manual login.
+            Timber.i(error, "Google account picker unavailable; using standard sign-in")
+        } finally {
+            accountPickerFinished = true
+        }
+    }
     val accountSettingsViewModel: AccountSettingsViewModel = koinViewModel()
 
     // Read bridge values directly; DataStore may still return blank visitorData or dataSyncId
@@ -105,7 +148,7 @@ fun LoginScreen(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
         )
-        AndroidView(
+        if (accountPickerFinished) AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -241,7 +284,12 @@ fun LoginScreen(
                         }
                     }, "Android")
                     webViewRef.value = this
-                    loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
+                    val loginUrl = Uri.parse("https://accounts.google.com/ServiceLogin")
+                        .buildUpon()
+                        .appendQueryParameter("continue", "https://music.youtube.com")
+                        .apply { accountEmailHint?.let { appendQueryParameter("login_hint", it) } }
+                        .build()
+                    loadUrl(loginUrl.toString())
                 }
             }
         )
