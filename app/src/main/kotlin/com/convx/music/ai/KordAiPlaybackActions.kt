@@ -9,10 +9,6 @@ import androidx.media3.session.SessionToken
 import com.convx.music.playback.MusicService
 import com.convx.music.extensions.toMediaItem
 import com.convx.music.db.MusicDatabase
-import com.convx.music.constants.InnerTubeCookieKey
-import com.convx.music.constants.SpotifySessionKey
-import com.convx.music.utils.dataStore
-import com.convx.music.utils.get
 import com.music.innertube.SearchFilter
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
@@ -53,16 +49,11 @@ class KordAiPlaybackActions(context: Context, private val database: MusicDatabas
                             }
                         if (localSong != null) return@withContext localSong.toMediaItem()
 
-                        val youtubeCookie = appContext.dataStore.get(InnerTubeCookieKey, "")
-                        val spotifySession = appContext.dataStore.get(SpotifySessionKey, "")
-                        val hasLinkedAccount =
-                            youtubeCookie.split(';').any { it.trim().startsWith("SAPISID=") } ||
-                                spotifySession.isNotBlank()
-                        if (!hasLinkedAccount) return@withContext null
-
+                        // Public music search is available without forcing users to link a
+                        // YouTube/Spotify account. The stream resolver handles playback access.
                         YouTube.search(command.query, SearchFilter.FILTER_SONG).getOrNull()
                             ?.items?.filterIsInstance<SongItem>()?.firstOrNull()?.toMediaItem()
-                    } ?: return "No encontré esa canción en tu música local. Para buscar fuera de la biblioteca, primero vinculá una cuenta musical."
+                    } ?: return "No encontré esa canción. Probá con el título y el artista, o revisá si está disponible en la búsqueda musical."
                     withController { controller ->
                         if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
                             "Ahora mismo no tengo permiso para cambiar la canción en esta sesión."
