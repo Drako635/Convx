@@ -215,6 +215,35 @@ fun SongTransitionsScreen(navController: NavController) {
                 IosSettingsGroup(
                     items = listOf(
                         IosSettingsItem(
+                            icon = painterResource(R.drawable.equalizer),
+                            title = { Text(stringResource(R.string.dj_autonomous)) },
+                            description = { Text(stringResource(R.string.dj_autonomous_desc)) },
+                            enabled = !bitPerfect,
+                            trailingContent = {
+                                Switch(
+                                    checked = transitionsAvailable && autoMix,
+                                    enabled = !bitPerfect,
+                                    onCheckedChange = { turnOn ->
+                                        if (turnOn) {
+                                            onEnabledChange(true)
+                                            onAutoMixChange(true)
+                                        } else {
+                                            onAutoMixChange(false)
+                                        }
+                                    },
+                                )
+                            },
+                            onClick = if (!bitPerfect) {
+                                {
+                                    val turnOn = !(transitionsAvailable && autoMix)
+                                    if (turnOn) {
+                                        onEnabledChange(true)
+                                        onAutoMixChange(true)
+                                    } else onAutoMixChange(false)
+                                }
+                            } else null,
+                        ),
+                        IosSettingsItem(
                             icon = painterResource(R.drawable.ic_queue_crossfade),
                             title = { Text(stringResource(R.string.song_transitions)) },
                             trailingContent = { Switch(checked = enabled, onCheckedChange = onEnabledChange) },
