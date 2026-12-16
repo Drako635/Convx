@@ -46,8 +46,8 @@ const val GlassPoolScale = 1.0f
  *
  * The pool is a single shared render target, so increasing its linear resolution
  * improves refraction and edge detail across every glass surface in one capture.
- * High-capability 90/120 Hz devices receive a deliberately sharp 0.65 profile;
- * constrained devices retain a thermal-safe fallback to avoid GPU stalls/OOM.
+ * Kord's crystal profile captures at native 1.0 scale on every supported device.
+ * This maximizes edge sampling detail; device thermal and GPU limits still apply.
  */
 fun adaptiveGlassPoolScale(memoryClassMb: Int, lowRam: Boolean, refreshRateHz: Float): Float = 1.0f
 
