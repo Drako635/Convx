@@ -872,6 +872,7 @@ private fun PlayerV2Content(
                         onOpenSleepTimer = { sleepTimer.showDialog.value = true },
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
                         onMore = {
+                            showV2Options = false
                             menuState.show {
                                 PlayerMenu(
                                     mediaMetadata = mediaMetadata,
@@ -1489,6 +1490,7 @@ private fun PlayerV2Content(
                         onOpenSleepTimer = { sleepTimer.showDialog.value = true },
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
                                                     onMore = {
+                                                        showV2Options = false
                                                         menuState.show {
                                                             PlayerMenu(
                                                                 mediaMetadata = mediaMetadata,
