@@ -55,9 +55,20 @@ fun adaptiveGlassPoolScale(memoryClassMb: Int, lowRam: Boolean, refreshRateHz: F
  * Requests refraction from the shared pool instead of chaining a per-surface lens. The pool
  * applies it for every sampler in one pass; this surface's own layer then carries no effect.
  */
-fun BackdropEffectScope.poolLens(refractionHeight: Float, refractionAmount: Float, depthEffect: Boolean) {
+fun BackdropEffectScope.poolLens(
+    refractionHeight: Float,
+    refractionAmount: Float,
+    depthEffect: Boolean,
+    chromaticAberration: Boolean = false,
+) {
     if (refractionHeight <= 0f || refractionAmount <= 0f) return
-    poolLens = PoolLens(refractionHeight, refractionAmount, depthEffect)
+    // Keep dispersion restrained: a fine spectral fringe on the bevel, not a neon outline.
+    poolLens = PoolLens(
+        refractionHeight,
+        refractionAmount,
+        depthEffect,
+        chromaticAberrationAmount = if (chromaticAberration) 0.035f else 0f,
+    )
 }
 
 /** Kept around every sampler's rect in the pool capture: covers the blur's reach and press stretch. */
@@ -205,6 +216,7 @@ private class GlassPoolNode(
             lens[o] = t.lens.refractionHeight * scale
             lens[o + 1] = -t.lens.refractionAmount * scale
             lens[o + 2] = if (t.lens.depthEffect) 1f else 0f
+            lens[o + 3] = t.lens.chromaticAberrationAmount
             n++
         }
         val shader = effectScope.obtainRuntimeShader("MultiRefraction", MultiRefractionShaderString)
