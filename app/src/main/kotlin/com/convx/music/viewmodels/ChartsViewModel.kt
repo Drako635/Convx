@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 class ChartsViewModel : ViewModel() {
     private val _chartsPage = MutableStateFlow<ChartsPage?>(null)
@@ -22,23 +23,32 @@ class ChartsViewModel : ViewModel() {
     val isLoading = _isLoading.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
+    private var chartsJob: Job? = null
+    @Volatile private var lastSuccessfulFetchAt = 0L
+    private val refreshIntervalMs = 6 * 60 * 60_000L
     val error = _error.asStateFlow()
 
     // IO, not Main: Ktor decodes the (large) charts JSON on the calling dispatcher,
     // which froze the UI past the ANR limit on cold start.
-    fun loadCharts() {
-        viewModelScope.launch(Dispatchers.IO) {
+    fun loadCharts(forceRefresh: Boolean = false) {
+        if (chartsJob?.isActive == true) return
+        if (!forceRefresh && _chartsPage.value != null &&
+            System.currentTimeMillis() - lastSuccessfulFetchAt < refreshIntervalMs
+        ) return
+
+        chartsJob = viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             _error.value = null
-            
+
             YouTube.getChartsPage()
                 .onSuccess { page ->
                     _chartsPage.value = page
+                    lastSuccessfulFetchAt = System.currentTimeMillis()
                 }
                 .onFailure { e ->
                     _error.value = "Failed to load charts: ${e.message}"
                 }
-            
+
             _isLoading.value = false
         }
     }
