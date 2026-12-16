@@ -1567,6 +1567,8 @@ class MusicService :
                 }
 
                 AudioManager.AUDIOFOCUS_LOSS -> {
+                    // Ignore duplicate/stale loss callbacks after focus was already relinquished.
+                    if (!hasAudioFocus) return
                     hasAudioFocus = false
                     pendingFocusStart = false
                     wasPlayingBeforeAudioFocusLoss = false
@@ -1575,13 +1577,17 @@ class MusicService :
                 }
 
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    // A single transient loss may pause playback; repeated callbacks must not
+                    // keep toggling the player or overwrite the original resume intent.
+                    if (!hasAudioFocus) return
                     hasAudioFocus = false
                     wasPlayingBeforeAudioFocusLoss = player.playWhenReady
                     pauseForAudioFocus()
                 }
 
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                    hasAudioFocus = false
+                    // CAN_DUCK is not a full focus loss: retain ownership so a later
+                    // play-state callback does not issue a competing focus request.
                     if (player.isPlaying) {
                         player.volume = if (isMuted.value) 0f else (playerVolume.value * 0.2f)
                         // Safety net: some devices deliver CAN_DUCK and never follow
