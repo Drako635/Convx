@@ -759,15 +759,16 @@ class ConvxWidgetManager(
         canvas.save()
         canvas.clipPath(clip)
 
-        // Optical base: dense smoked crystal, independent from the album artwork.
+        // Ultra-clear optical base: the launcher wallpaper remains visible through the glass.
+        // Keep only a faint cool smoke tint; never paint an opaque card behind the widget.
         canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, w * 0.72f, h,
                 intArrayOf(
-                    Color.rgb(13, 18, 28),
-                    Color.rgb(27, 34, 47),
-                    Color.rgb(17, 23, 35),
-                    Color.rgb(9, 14, 23),
+                    Color.argb(34, 13, 20, 32),
+                    Color.argb(23, 25, 35, 52),
+                    Color.argb(17, 17, 25, 40),
+                    Color.argb(29, 8, 14, 25),
                 ),
                 floatArrayOf(0f, 0.36f, 0.78f, 1f),
                 Shader.TileMode.CLAMP,
@@ -779,8 +780,8 @@ class ConvxWidgetManager(
             shader = android.graphics.RadialGradient(
                 w * 0.16f, h * 0.02f, shortEdge * 1.32f,
                 intArrayOf(
-                    Color.argb(104, 221, 239, 255),
-                    Color.argb(38, 134, 177, 235),
+                    Color.argb(62, 221, 239, 255),
+                    Color.argb(23, 134, 177, 235),
                     Color.argb(0, 92, 133, 204),
                 ),
                 floatArrayOf(0f, 0.46f, 1f),
@@ -790,7 +791,7 @@ class ConvxWidgetManager(
         canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.RadialGradient(
                 w * 0.92f, h * 0.98f, shortEdge * 0.92f,
-                intArrayOf(Color.argb(42, 108, 151, 255), Color.argb(12, 156, 132, 255), Color.TRANSPARENT),
+                intArrayOf(Color.argb(24, 108, 151, 255), Color.argb(7, 156, 132, 255), Color.TRANSPARENT),
                 floatArrayOf(0f, 0.55f, 1f),
                 Shader.TileMode.CLAMP,
             )
@@ -801,10 +802,10 @@ class ConvxWidgetManager(
             shader = LinearGradient(
                 0f, 0f, w, h,
                 intArrayOf(
-                    Color.argb(53, 255, 255, 255),
-                    Color.argb(17, 221, 237, 255),
-                    Color.argb(5, 255, 255, 255),
-                    Color.argb(27, 135, 174, 238),
+                    Color.argb(27, 255, 255, 255),
+                    Color.argb(11, 221, 237, 255),
+                    Color.argb(3, 255, 255, 255),
+                    Color.argb(14, 135, 174, 238),
                 ),
                 floatArrayOf(0f, 0.31f, 0.68f, 1f),
                 Shader.TileMode.CLAMP,
@@ -816,9 +817,9 @@ class ConvxWidgetManager(
             shader = LinearGradient(
                 0f, 0f, 0f, h * 0.64f,
                 intArrayOf(
-                    Color.argb(112, 255, 255, 255),
-                    Color.argb(54, 243, 249, 255),
-                    Color.argb(12, 218, 234, 255),
+                    Color.argb(82, 255, 255, 255),
+                    Color.argb(34, 243, 249, 255),
+                    Color.argb(7, 218, 234, 255),
                     Color.TRANSPARENT,
                 ),
                 floatArrayOf(0f, 0.075f, 0.34f, 1f),
