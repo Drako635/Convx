@@ -407,6 +407,19 @@ class MusicService :
     private var hasAudioFocus = false
     private var pendingFocusStart = false
     private var isPausingForAudioFocus = false
+    // Recovery jobs may pause the player internally, but must never override a later
+    // explicit Play/Pause action from the user.
+    private var isPausingForRecovery = false
+    private var userPlaybackRequestVersion = 0L
+
+    private fun pauseForRecovery() {
+        isPausingForRecovery = true
+        try {
+            player.pause()
+        } finally {
+            isPausingForRecovery = false
+        }
+    }
     private var audioFocusRequestOutstanding = false
     private var focusResumeJob: Job? = null
     private var wasPlayingBeforeVolumeMute = false
@@ -1896,9 +1909,11 @@ class MusicService :
             retryJob?.cancel()
             retryJob = scope.launch {
                 try {
+                    val recoveryRequestVersion = userPlaybackRequestVersion
+                    val shouldResumeAfterRecovery = player.playWhenReady
                     // Pause immediately to stop the renderer, then wait longer than a normal
                     // retry (3s instead of 1s) so it doesn't keep failing in a loop.
-                    player.pause()
+                    pauseForRecovery()
                     Timber.tag(TAG).d("Paused playback due to AudioTrack error")
                     delay(RETRY_DELAY_MS * 3)
 
@@ -1916,9 +1931,11 @@ class MusicService :
 
                         Timber.tag(TAG).d("Retrying playback for $mediaId after AudioTrack error")
 
-                        if (wasPlayingBeforeAudioFocusLoss) {
+                        if (shouldResumeAfterRecovery) {
                             delay(500)
-                            if (hasAudioFocus && playerInitialized.value) {
+                            if (recoveryRequestVersion == userPlaybackRequestVersion &&
+                                hasAudioFocus && playerInitialized.value
+                            ) {
                                 if (castConnectionHandler?.isCasting?.value != true) {
                                     player.play()
                                 }
@@ -1941,8 +1958,10 @@ class MusicService :
             incrementRetryCount(mediaId)
             retryJob?.cancel()
             retryJob = scope.launch {
+                val recoveryRequestVersion = userPlaybackRequestVersion
+                val shouldResumeAfterRecovery = player.playWhenReady
                 Timber.tag(TAG).d("Decoder reclaim: pausing, waiting 2s, re-prepare for $mediaId")
-                player.pause()
+                pauseForRecovery()
                 delay(2000)
                 if (!playerInitialized.value) return@launch
                 val idx = player.currentMediaItemIndex
@@ -1950,7 +1969,10 @@ class MusicService :
                 player.seekTo(idx, pos)
                 player.prepare()
                 delay(500)
-                if (hasAudioFocus && playerInitialized.value) {
+                if (shouldResumeAfterRecovery &&
+                    recoveryRequestVersion == userPlaybackRequestVersion &&
+                    hasAudioFocus && playerInitialized.value
+                ) {
                     if (castConnectionHandler?.isCasting?.value != true) {
                         player.play()
                     }
@@ -2962,10 +2984,17 @@ class MusicService :
             }
         } else if (
             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
-            !isPausingForAudioFocus
+            !isPausingForAudioFocus &&
+            !isPausingForRecovery
         ) {
             wasPlayingBeforeAudioFocusLoss = false
             audioResources.cancelDelayedFocusStart()
+        }
+
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
+            !isPausingForAudioFocus && !isPausingForRecovery
+        ) {
+            userPlaybackRequestVersion++
         }
 
         if (playWhenReady && !player.playWhenReady) return
@@ -3506,6 +3535,8 @@ class MusicService :
             if (stallRecoveryJob?.isActive == true) return
             stallRecoveryJob = scope.launch {
                 val mediaId = player.currentMediaItem?.mediaId ?: return@launch
+                val recoveryRequestVersion = userPlaybackRequestVersion
+                val shouldResumeAfterRecovery = player.playWhenReady
                 val count = (losslessStallCount[mediaId] ?: 0) + 1
                 losslessStallCount[mediaId] = count
                 Timber.tag(TAG).w("Lossless stall detected for $mediaId (attempt $count)")
@@ -3515,7 +3546,7 @@ class MusicService :
                     return@launch
                 }
 
-                player.pause()
+                pauseForRecovery()
                 delay(150)
                 if (!playerInitialized.value) return@launch
                 val idx = player.currentMediaItemIndex
@@ -3523,7 +3554,10 @@ class MusicService :
                 player.seekTo(idx, pos)
                 player.prepare()
                 delay(300)
-                if (hasAudioFocus && playerInitialized.value) {
+                if (shouldResumeAfterRecovery &&
+                    recoveryRequestVersion == userPlaybackRequestVersion &&
+                    hasAudioFocus && playerInitialized.value
+                ) {
                     if (castConnectionHandler?.isCasting?.value != true) player.play()
                 }
             }
