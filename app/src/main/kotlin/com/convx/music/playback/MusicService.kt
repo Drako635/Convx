@@ -87,6 +87,7 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.music.innertube.YouTube
+import com.music.innertube.models.YouTubeClient
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import com.music.lastfm.LastFM
@@ -3425,7 +3426,8 @@ class MusicService :
                             } ?: response.request
                         }
                         .build(),
-                )),
+                    ).setUserAgent(YouTubeClient.USER_AGENT_WEB),
+                ),
             )
         }
 
