@@ -229,7 +229,13 @@ fun ExploreScreen(
     val topSongs = if (isYouTubeConnected) {
         val youtubeTrendSection = chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }
             ?: chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }
-        youtubeTrendSection?.items.orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }
+        // YouTube Music localizes chart shelf titles. If the mapper cannot classify
+        // that title, still show the first populated chart shelf instead of hiding
+        // the entire YouTube trends section.
+        (youtubeTrendSection?.items?.filterIsInstance<SongItem>()
+            ?: chartsPage?.sections?.firstNotNullOfOrNull { section ->
+                section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() }
+            }.orEmpty()).distinctBy { it.id }
     } else emptyList()
     val moods = explorePage?.moodAndGenres.orEmpty()
     val recommendedTitle = stringResource(R.string.recommended_for_you)
