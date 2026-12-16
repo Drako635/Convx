@@ -3986,35 +3986,30 @@ class MusicService :
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean,
                 ) = DefaultAudioSink
-                    .Builder(this@MusicService)
-                    // The effects chain consumes PCM16, including decoded hi-res.
+                    .Builder(context)
+                    // Use Media3's stock PCM output path for normal playback. The previous
+                    // custom DSP chain could leave the player reporting duration while no
+                    // audible samples reached AudioTrack on affected devices.
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessorChain(
-                        DefaultAudioSink.DefaultAudioProcessorChain(
-                            if (analysisOnly) arrayOf(bpmAnalyzer) else arrayOf(
-                                eqProcessor,
-                                silenceProcessor,
-                                stallWatchdog,
-                                bpmAnalyzer,
-                                // After the analyzer so BPM/key detection still sees the
-                                // untouched mix, before the DJ chain so a transition's own
-                                // low end isn't fed back in by the widener's crossfeed.
-                                spatialProcessor,
-                                vocalSuppressionProcessor,
-                                djFilter,
-                                djTail,
-                                djDelay,
-                                djAmbience,
-                            ),
-                            SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
-                            SonicAudioProcessor(),
-                        ),
-                    ).build().let { sink ->
-                        com.convx.music.playback.audio.PcmProcessingAudioSink(sink) { canUseAudioOffload(analysisOnly) }
+                    // Keep the BPM tap only on the analysis probe; never put optional DSP
+                    // processors between decoded music and the device's audio output.
+                    .apply {
+                        if (analysisOnly) {
+                            setAudioProcessorChain(
+                                DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(bpmAnalyzer))
+                            )
+                        }
                     }
+                    .build()
             }.apply {
                 // Platform MediaCodec has no ALAC decoder on most Android devices (no AOSP
+                // one exists at all). ON tries the platform decoder first per format and
+                // only falls back to NextRenderersFactory's bundled FfmpegAudioRenderer —
+                // this doesn't change decode for any format a device already handles.
+                setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                setEnableDecoderFallback(true)
+            } on most Android devices (no AOSP
                 // one exists at all). ON tries the platform decoder first per format and
                 // only falls back to NextRenderersFactory's bundled FfmpegAudioRenderer —
                 // this doesn't change decode for any format a device already handles.
