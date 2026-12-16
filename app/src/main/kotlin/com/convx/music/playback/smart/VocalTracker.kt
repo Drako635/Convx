@@ -93,12 +93,12 @@ class VocalTracker(private val context: Context) {
         synchronized(lock) {
             session?.let { return it }
             return runCatching {
-                val file = File(context.filesDir, MODEL_ASSET)
-                if (!file.exists() || file.length() == 0L) {
-                    context.assets.open(MODEL_ASSET).use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                }
+                val file = AiModelFiles.ensure(
+                    context,
+                    MODEL_ASSET,
+                    MODEL_BYTES,
+                    MODEL_GIT_BLOB_SHA,
+                )
                 // One-time eviction of the retired open-unmix checkpoint (~9 MB).
                 File(context.filesDir, STALE_MODEL_ASSET).delete()
                 val options = OrtSession.SessionOptions().apply {
@@ -532,6 +532,8 @@ class VocalTracker(private val context: Context) {
     companion object {
         private const val TAG = "ConvxVocalTracker"
         private const val MODEL_ASSET = "uvr_mdxnet_9482.onnx"
+        private const val MODEL_BYTES = 29_704_436L
+        private const val MODEL_GIT_BLOB_SHA = "03941d6c3606e677e85817cce86f25cf78a53c84"
         private const val STALE_MODEL_ASSET = "vocals_umxhq_int8.onnx"
         private const val INFERENCE_THREADS = 1
 
