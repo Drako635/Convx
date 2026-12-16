@@ -189,9 +189,6 @@ fun SettingsScreen(
         }
     }
 
-    // Mount the sheets in the Settings composition. Without this host, Player design
-    // and Lyrics style update SettingsSheets.open but no UI observes and renders it.
-    SettingsSheetHost(navController)
 }
 
 private data class SearchEntry(val link: SettingsLink, val category: String)
