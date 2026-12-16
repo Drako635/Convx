@@ -172,13 +172,25 @@ fun ExploreScreen(
     // Platform charts are private-to-the-connected-source in Explore: don't expose
     // YouTube's chart shelf until its account is linked. Spotify gets its own shelf
     // only when its integration supplies chart data.
+    // Refresh both connected chart sources while Explore is open. Each ViewModel
+    // also guards refreshes with a six-hour freshness window and keeps the last good data.
     LaunchedEffect(isYouTubeConnected) {
-        if (isYouTubeConnected && chartsPage == null) chartsViewModel.loadCharts()
+        if (isYouTubeConnected) {
+            chartsViewModel.loadCharts()
+            while (true) {
+                kotlinx.coroutines.delay(6 * 60 * 60_000L)
+                chartsViewModel.loadCharts(forceRefresh = true)
+            }
+        }
     }
 
     LaunchedEffect(isSpotifyConnected) {
         if (isSpotifyConnected) {
             spotifyImportViewModel.loadGlobalTopSongs()
+            while (true) {
+                kotlinx.coroutines.delay(6 * 60 * 60_000L)
+                spotifyImportViewModel.loadGlobalTopSongs(forceRefresh = true)
+            }
         } else {
             spotifyImportViewModel.spotifyGlobalTopSongs.value = emptyList()
         }
