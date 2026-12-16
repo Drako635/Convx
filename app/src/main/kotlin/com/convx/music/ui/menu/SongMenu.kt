@@ -387,6 +387,7 @@ fun SongMenu(
     ) {
         item {
             NewActionGrid(
+                columns = 2,
                 actions = listOfNotNull(
                     NewAction(
                         icon = { Icon(painterResource(R.drawable.sparks), contentDescription = null, modifier = Modifier.size(28.dp)) },
