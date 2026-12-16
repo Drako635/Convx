@@ -26,8 +26,17 @@ internal object ChartsMapper {
 
         val sections = mutableListOf<ChartsPage.ChartSection>()
 
-        response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
-            ?.tabRenderer?.content?.sectionListRenderer?.contents?.forEach { content ->
+        // Charts may arrive as single-column tabs, two-column tabs, or a
+        // root section list depending on the YouTube Music client response.
+        val sectionContents = buildList {
+            response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
+                ?.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
+            response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()
+                ?.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
+            response.contents?.sectionListRenderer?.contents?.let(::addAll)
+        }
+
+        sectionContents.forEach { content ->
 
             content.musicCarouselShelfRenderer?.let { renderer ->
                 val title = renderer.header?.musicCarouselShelfBasicHeaderRenderer?.title?.runs?.firstOrNull()?.text
