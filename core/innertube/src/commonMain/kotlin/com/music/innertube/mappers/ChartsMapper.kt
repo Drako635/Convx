@@ -83,9 +83,12 @@ internal object ChartsMapper {
     }
 
     private fun determineChartType(title: String): ChartsPage.ChartType {
+        val normalized = title.lowercase()
         return when {
-            title.contains("Trending", ignoreCase = true) -> ChartsPage.ChartType.TRENDING
-            title.contains("Top", ignoreCase = true) -> ChartsPage.ChartType.TOP
+            listOf("trending", "tendencias", "en tendencia", "tendance", "tendenze", "trending now")
+                .any(normalized::contains) -> ChartsPage.ChartType.TRENDING
+            listOf("top", "charts", "éxitos", "exitos", "más populares", "mas populares", "popular")
+                .any(normalized::contains) -> ChartsPage.ChartType.TOP
             else -> ChartsPage.ChartType.GENRE
         }
     }
