@@ -51,6 +51,8 @@ data class PoolLens(
     val refractionHeight: Float,
     val refractionAmount: Float,
     val depthEffect: Boolean,
+    /** Subtle RGB separation at the bevel, like light passing through cut crystal. */
+    val chromaticAberrationAmount: Float = 0f,
 )
 
 internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeShaderCache {
