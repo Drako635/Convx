@@ -58,12 +58,12 @@ class BeatTracker(private val context: Context) {
             session?.let { return it }
             return runCatching {
                 File(context.filesDir, STALE_MODEL_ASSET).delete()
-                val file = File(context.filesDir, MODEL_ASSET)
-                if (!file.exists() || file.length() == 0L) {
-                    context.assets.open(MODEL_ASSET).use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                }
+                val file = AiModelFiles.ensure(
+                    context,
+                    MODEL_ASSET,
+                    MODEL_BYTES,
+                    MODEL_GIT_BLOB_SHA,
+                )
                 val options = OrtSession.SessionOptions().apply {
                     setIntraOpNumThreads(INFERENCE_THREADS)
                     setInterOpNumThreads(1)
@@ -207,6 +207,8 @@ class BeatTracker(private val context: Context) {
         // original failed createSession with ORT_NOT_IMPLEMENTED and DJ ran gridless.
         // Renamed so the stale copy session() cached in filesDir is not reused.
         private const val MODEL_ASSET = "beat_this_u8.onnx"
+        private const val MODEL_BYTES = 4_533_252L
+        private const val MODEL_GIT_BLOB_SHA = "2b0d5c69d751a39476692cca6d4c7abae897a611"
         private const val STALE_MODEL_ASSET = "beat_this_int8.onnx"
         private const val INFERENCE_THREADS = 1
 
