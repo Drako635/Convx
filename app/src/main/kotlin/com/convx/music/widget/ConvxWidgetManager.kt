@@ -196,7 +196,11 @@ class ConvxWidgetManager(
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
         val card = cardSizeFor(options)
 
-        val form = if (minHeight < 100) NowPlayingForm.ROW else NowPlayingForm.WIDE
+        val form = when {
+            minHeight < 100 -> NowPlayingForm.ROW
+            minWidth < NowPlayingForm.SQUARE.minWidthDp -> NowPlayingForm.SQUARE
+            else -> NowPlayingForm.WIDE
+        }
         return buildNowPlayingForm(
             form = form,
             card = card,
