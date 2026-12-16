@@ -169,16 +169,35 @@ enum class PlayerInternalState { COVER, LYRICS, QUEUE }
 /** Mirrors Player.kt's PARENT_SHEET_SETTLE_TIMEOUT_MS (private to that file). */
 private const val V2_PARENT_SHEET_SETTLE_TIMEOUT_MS = 1_000L
 
-// enabled flips instantly on hero-look/pause-state changes; animating the elevation
-// (rather than adding/removing the shadow modifier on the raw boolean) is what makes
-// it fade in/out instead of popping on in a single frame.
+// Keep the artwork shadow off RenderNode/Skia's native elevation path.
+// On some Android GPU drivers toggling Modifier.shadow while the player is
+// animating can crash HWUI (SIGSEGV in SkiaGpuPipeline::pinImages). Paint a
+// small layered shadow in Compose's draw phase instead; it is deterministic,
+// clipped by the same artwork bounds and safe to animate with the preference.
 @Composable
 private fun Modifier.customSoftShadow(elevation: androidx.compose.ui.unit.Dp, cornerRadius: androidx.compose.ui.unit.Dp, enabled: Boolean): Modifier {
     val animatedElevation by animateDpAsState(
-        targetValue = if (enabled) elevation else 0.dp,
+        targetValue = if (enabled) elevation.coerceIn(0.dp, 18.dp) else 0.dp,
         label = "playerThumbnailShadowElevation",
     )
-    return if (animatedElevation > 0.dp) shadow(animatedElevation, RoundedCornerShape(cornerRadius)) else this
+    return if (animatedElevation > 0.dp) {
+        drawBehind {
+            val elevationPx = animatedElevation.toPx()
+            val radiusPx = cornerRadius.toPx().coerceAtLeast(0f)
+            // Several low-alpha, offset silhouettes approximate a soft shadow
+            // without invoking platform elevation or hardware blur effects.
+            for (layer in 0..3) {
+                val spread = elevationPx * (0.08f + layer * 0.055f)
+                val offsetY = elevationPx * (0.18f + layer * 0.20f)
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.035f + layer * 0.018f),
+                    topLeft = androidx.compose.ui.geometry.Offset(-spread, offsetY - spread * 0.25f),
+                    size = androidx.compose.ui.geometry.Size(size.width + spread * 2f, size.height + spread * 2f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx + spread),
+                )
+            }
+        }
+    } else this
 }
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
