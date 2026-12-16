@@ -871,20 +871,6 @@ private fun PlayerV2Content(
                         sleepTimerLabel = { sleepTimer.menuLabel },
                         onOpenSleepTimer = { sleepTimer.showDialog.value = true },
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
-                        onMore = {
-                            showV2Options = false
-                            menuState.show {
-                                PlayerMenu(
-                                    mediaMetadata = mediaMetadata,
-                                    navController = navController,
-                                    playerBottomSheetState = state,
-                                    onShowDetailsDialog = {
-                                        mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
-                                    },
-                                    onDismiss = menuState::dismiss
-                                )
-                            }
-                        },
                     )
                 }
                 PlayerGlyph(
@@ -1489,20 +1475,6 @@ private fun PlayerV2Content(
                         sleepTimerLabel = { sleepTimer.menuLabel },
                         onOpenSleepTimer = { sleepTimer.showDialog.value = true },
                         onOpenAudioDevices = { showAudioDeviceBottomSheet = true },
-                                                    onMore = {
-                                                        showV2Options = false
-                                                        menuState.show {
-                                                            PlayerMenu(
-                                                                mediaMetadata = mediaMetadata,
-                                                                navController = navController,
-                                                                playerBottomSheetState = state,
-                                                                onShowDetailsDialog = {
-                                                                    mediaMetadata?.id?.let { id -> bottomSheetPageState.showFloating { ShowMediaInfo(id) } }
-                                                                },
-                                                                onDismiss = menuState::dismiss
-                                                            )
-                                                        }
-                                                    },
                                                 )
                                             }
                                         }
