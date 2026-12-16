@@ -227,15 +227,22 @@ fun ExploreScreen(
     val hero = albums.take(6)
     val newReleases = albums.drop(6)
     val topSongs = if (isYouTubeConnected) {
-        val youtubeTrendSection = chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }
-            ?: chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }
-        // YouTube Music localizes chart shelf titles. If the mapper cannot classify
-        // that title, still show the first populated chart shelf instead of hiding
-        // the entire YouTube trends section.
-        (youtubeTrendSection?.items?.filterIsInstance<SongItem>()
-            ?: chartsPage?.sections?.firstNotNullOfOrNull { section ->
-                section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() }
-            }.orEmpty()).distinctBy { it.id }
+        val chartSections = chartsPage?.sections.orEmpty()
+        // Prefer a clearly identified Trending/Top shelf, but only when it actually
+        // contains songs. filterIsInstance() returns an empty list (not null), so the
+        // old Elvis fallback never ran when a classified shelf contained albums or
+        // other unsupported renderer types. Fall back to the first populated song
+        // shelf regardless of its localized title/type.
+        val youtubeTrendSection = chartSections.firstOrNull {
+            it.chartType == ChartType.TRENDING && it.items.any { item -> item is SongItem }
+        } ?: chartSections.firstOrNull {
+            it.chartType == ChartType.TOP && it.items.any { item -> item is SongItem }
+        } ?: chartSections.firstOrNull { section ->
+            section.items.any { item -> item is SongItem }
+        }
+        youtubeTrendSection?.items.orEmpty()
+            .filterIsInstance<SongItem>()
+            .distinctBy { it.id }
     } else emptyList()
     val moods = explorePage?.moodAndGenres.orEmpty()
     val recommendedTitle = stringResource(R.string.recommended_for_you)
