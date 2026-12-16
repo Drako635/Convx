@@ -39,7 +39,7 @@ import com.convx.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 /** Fraction of screen size the shared blur is computed at; the blur hides the upscale. */
 // Lowered from 0.5 after scrolling profiles showed fewer janky frames.
 // Recheck lens edge sharpness if changing it.
-const val GlassPoolScale = 0.35f
+const val GlassPoolScale = 1.0f
 
 /**
  * Aggressive adaptive Liquid Glass capture profile.
@@ -49,13 +49,7 @@ const val GlassPoolScale = 0.35f
  * High-capability 90/120 Hz devices receive a deliberately sharp 0.65 profile;
  * constrained devices retain a thermal-safe fallback to avoid GPU stalls/OOM.
  */
-fun adaptiveGlassPoolScale(memoryClassMb: Int, lowRam: Boolean, refreshRateHz: Float): Float =
-    when {
-        lowRam || memoryClassMb < 192 -> 0.34f
-        memoryClassMb >= 256 && refreshRateHz >= 90f -> 0.65f
-        memoryClassMb >= 192 && refreshRateHz >= 60f -> 0.52f
-        else -> 0.42f
-    }
+fun adaptiveGlassPoolScale(memoryClassMb: Int, lowRam: Boolean, refreshRateHz: Float): Float = 1.0f
 
 /**
  * Requests refraction from the shared pool instead of chaining a per-surface lens. The pool
