@@ -296,8 +296,18 @@ fun LoginScreen(
                         .buildUpon()
                         .appendQueryParameter("continue", "https://music.youtube.com")
                         .appendQueryParameter("service", "youtube")
+                        .appendQueryParameter("flowName", "GlifWebSignIn")
                         .build()
-                    loadUrl(loginUrl.toString())
+
+                    // Google remembers signed-in profiles in WebView cookies. Clear
+                    // that web session before opening the manual form so the user is
+                    // not sent through the saved-account chooser first.
+                    clearCache(true)
+                    clearFormData()
+                    CookieManager.getInstance().removeAllCookies {
+                        CookieManager.getInstance().flush()
+                        post { loadUrl(loginUrl.toString()) }
+                    }
                 }
             }
         )
