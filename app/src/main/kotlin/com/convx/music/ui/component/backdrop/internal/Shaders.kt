@@ -140,13 +140,24 @@ half4 main(float2 coord) {
                 return content.eval(coord);
             }
             sd = min(sd, 0.0);
-            float d = circleMap(1.0 - -sd / refractionHeight) * lens[i].y;
+            float edgeDepth = 1.0 - clamp((-sd) / refractionHeight, 0.0, 1.0);
+            float d = circleMap(edgeDepth) * lens[i].y;
             float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
             float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
             if (lens[i].z > 0.5) {
                 grad = normalize(grad + normalize(centeredCoord));
             }
-            return content.eval(coord + d * grad);
+            float2 refractedCoord = coord + d * grad;
+            float dispersion = lens[i].w * edgeDepth;
+            if (dispersion > 0.0) {
+                // Spectral split is confined to the curved bevel; the face stays optically clean.
+                float2 spectralOffset = d * grad * dispersion;
+                half4 refracted = content.eval(refractedCoord);
+                half4 red = content.eval(refractedCoord + spectralOffset);
+                half4 blue = content.eval(refractedCoord - spectralOffset);
+                return half4(red.r, refracted.g, blue.b, refracted.a);
+            }
+            return content.eval(refractedCoord);
         }
     }
     return content.eval(coord);
