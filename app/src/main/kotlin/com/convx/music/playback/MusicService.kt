@@ -3985,34 +3985,26 @@ class MusicService :
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean,
-                ) = DefaultAudioSink
-                    .Builder(context)
-                    // Use Media3's stock PCM output path for normal playback. The previous
-                    // custom DSP chain could leave the player reporting duration while no
-                    // audible samples reached AudioTrack on affected devices.
+                ) = DefaultAudioSink.Builder(context)
+                    // Normal playback uses Media3's stock PCM path so decoded samples
+                    // reach AudioTrack without the optional real-time DSP chain.
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    // Keep the BPM tap only on the analysis probe; never put optional DSP
-                    // processors between decoded music and the device's audio output.
                     .apply {
                         if (analysisOnly) {
                             setAudioProcessorChain(
-                                DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(bpmAnalyzer))
+                                DefaultAudioSink.DefaultAudioProcessorChain(
+                                    arrayOf(bpmAnalyzer),
+                                    SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
+                                    SonicAudioProcessor(),
+                                ),
                             )
                         }
                     }
                     .build()
             }.apply {
-                // Platform MediaCodec has no ALAC decoder on most Android devices (no AOSP
-                // one exists at all). ON tries the platform decoder first per format and
-                // only falls back to NextRenderersFactory's bundled FfmpegAudioRenderer —
-                // this doesn't change decode for any format a device already handles.
-                setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-                setEnableDecoderFallback(true)
-            } on most Android devices (no AOSP
-                // one exists at all). ON tries the platform decoder first per format and
-                // only falls back to NextRenderersFactory's bundled FfmpegAudioRenderer —
-                // this doesn't change decode for any format a device already handles.
+                // Keep the bundled FFmpeg renderer as a fallback for formats that the
+                // device's platform decoder cannot handle.
                 setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 setEnableDecoderFallback(true)
             }
