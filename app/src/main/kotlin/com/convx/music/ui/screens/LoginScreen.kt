@@ -7,11 +7,6 @@ package com.convx.music.ui.screens
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import androidx.credentials.CredentialManager
-import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.convx.music.BuildConfig
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -19,12 +14,6 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
@@ -103,98 +92,10 @@ fun LoginScreen(
     var dataSyncId by rememberPreference(DataSyncIdKey, "")
     var innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     var hasCompletedLogin by remember { mutableStateOf(false) }
-    var accountEmailHint by remember { mutableStateOf<String?>(null) }
-    var accountPickerFinished by remember { mutableStateOf(false) }
-    var youtubeAccessToken by remember { mutableStateOf<String?>(null) }
-
-    // Handle the consent screen returned by Google Identity AuthorizationClient.
-    // Google remembers the grant, so later authorize() calls normally return a fresh
-    // short-lived token without asking for consent again.
-    val youtubeAuthorizationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult(),
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            runCatching {
-                Identity.getAuthorizationClient(context)
-                    .getAuthorizationResultFromIntent(result.data)
-            }.onSuccess { authorizationResult ->
-                youtubeAccessToken = authorizationResult.accessToken
-                if (youtubeAccessToken.isNullOrBlank()) {
-                    Timber.w("YouTube authorization returned no access token")
-                }
-            }.onFailure { error ->
-                Timber.e(error, "Unable to read YouTube authorization result")
-            }
-        } else {
-            Timber.i("YouTube readonly authorization was cancelled")
-        }
-        // Do not trap the user on the consent screen if authorization is declined.
-        accountPickerFinished = true
-    }
-
-    // Ask Android for a Google account already present on the device. Credential
-    // Manager can silently select an authorized account or show the native picker;
-    // the email is used only as Google's login_hint, never as an authentication token.
-    LaunchedEffect(Unit) {
-        try {
-            val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
-            if (clientId.isNotBlank()) {
-                val googleOption = GetGoogleIdOption.Builder()
-                    .setServerClientId(clientId)
-                    .setFilterByAuthorizedAccounts(false)
-                    .setAutoSelectEnabled(true)
-                    .build()
-                val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(googleOption)
-                    .build()
-                val response = CredentialManager.create(context).getCredential(
-                    context = context,
-                    request = request,
-                )
-                if (response.credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                    accountEmailHint = GoogleIdTokenCredential
-                        .createFrom(response.credential.data)
-                        .id
-                        .takeIf { it.isNotBlank() }
-                }
-            }
-        } catch (error: Exception) {
-            // Cancellation or unavailable Play Services falls back to the regular
-            // Google sign-in page without blocking manual login.
-            Timber.i(error, "Google account picker unavailable; using standard sign-in")
-        }
-
-        // Credential Manager selects the device account first. Google Identity then
-        // uses that default account for YouTube API authorization, avoiding a second
-        // account picker when the grant is already stored.
-        val authorizationRequest = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube.readonly")))
-            .build()
-        Identity.getAuthorizationClient(context)
-            .authorize(authorizationRequest)
-            .addOnSuccessListener { authorizationResult ->
-                if (authorizationResult.hasResolution()) {
-                    val pendingIntent = authorizationResult.pendingIntent
-                    if (pendingIntent != null) {
-                        youtubeAuthorizationLauncher.launch(
-                            IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
-                        )
-                    } else {
-                        Timber.w("YouTube authorization requires resolution but returned no PendingIntent")
-                        accountPickerFinished = true
-                    }
-                } else {
-                    youtubeAccessToken = authorizationResult.accessToken
-                    accountPickerFinished = true
-                }
-            }
-            .addOnFailureListener { error ->
-                // YouTube Music cookie login remains available if Play Services or
-                // the optional Data API authorization is unavailable.
-                Timber.w(error, "YouTube API authorization unavailable; continuing with Music sign-in")
-                accountPickerFinished = true
-            }
-    }
+    // Open the manual Google/YouTube web sign-in directly. Do not invoke Android
+    // Credential Manager or Google Identity here: both can surface saved device
+    // accounts before the user gets the email/password form.
+    val accountPickerFinished = true
     val accountSettingsViewModel: AccountSettingsViewModel = koinViewModel()
 
     // Read bridge values directly; DataStore may still return blank visitorData or dataSyncId
@@ -394,7 +295,7 @@ fun LoginScreen(
                     val loginUrl = Uri.parse("https://accounts.google.com/ServiceLogin")
                         .buildUpon()
                         .appendQueryParameter("continue", "https://music.youtube.com")
-                        .apply { accountEmailHint?.let { appendQueryParameter("login_hint", it) } }
+                        .appendQueryParameter("service", "youtube")
                         .build()
                     loadUrl(loginUrl.toString())
                 }
