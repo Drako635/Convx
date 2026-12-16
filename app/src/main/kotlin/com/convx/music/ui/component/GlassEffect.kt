@@ -411,6 +411,7 @@ fun Modifier.liquidGlass(
                         refractionHeight = lensHeightPx,
                         refractionAmount = lensAmountPx,
                         depthEffect = config.depthEffect,
+                        chromaticAberration = config.chromaticAberration,
                     )
                 } else lens(
                     refractionHeight = lensHeightPx,
