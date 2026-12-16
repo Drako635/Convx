@@ -112,6 +112,8 @@ class SpotifyImportViewModel(
     private var importJob: Job? = null
     private var homeFeedJob: Job? = null
     private var spotifyChartsJob: Job? = null
+    @Volatile private var spotifyChartsFetchedAt = 0L
+    private val spotifyChartsRefreshIntervalMs = 6 * 60 * 60_000L
     val spotifyGlobalTopSongs = MutableStateFlow<List<SongItem>>(emptyList())
     private val authMutex = Mutex()
 
@@ -308,8 +310,11 @@ class SpotifyImportViewModel(
      * Spotify tracks are resolved to playable YouTube Music items, matching the
      * app's existing cross-service import strategy.
      */
-    fun loadGlobalTopSongs() {
-        if (spotifyChartsJob?.isActive == true || spotifyGlobalTopSongs.value.isNotEmpty()) return
+    fun loadGlobalTopSongs(forceRefresh: Boolean = false) {
+        if (spotifyChartsJob?.isActive == true) return
+        if (!forceRefresh && spotifyGlobalTopSongs.value.isNotEmpty() &&
+            System.currentTimeMillis() - spotifyChartsFetchedAt < spotifyChartsRefreshIntervalMs
+        ) return
         spotifyChartsJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 ensureAuthenticated()
@@ -351,7 +356,11 @@ class SpotifyImportViewModel(
                         }
                     }.awaitAll()
                 }
-                spotifyGlobalTopSongs.value = resolved.filterNotNull().distinctBy { it.id }
+                val freshSongs = resolved.filterNotNull().distinctBy { it.id }
+                if (freshSongs.isNotEmpty()) {
+                    spotifyGlobalTopSongs.value = freshSongs
+                    spotifyChartsFetchedAt = System.currentTimeMillis()
+                }
             } catch (error: Exception) {
                 if (error !is kotlinx.coroutines.CancellationException) reportException(error)
             }
