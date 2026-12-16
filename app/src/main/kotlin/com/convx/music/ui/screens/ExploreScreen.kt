@@ -226,7 +226,11 @@ fun ExploreScreen(
     val albums = explorePage?.newReleaseAlbums.orEmpty().distinctBy { it.id }
     val hero = albums.take(6)
     val newReleases = albums.drop(6)
-    val topSongs = if (isYouTubeConnected) chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }?.items.orEmpty().distinctBy { it.id } else emptyList()
+    val topSongs = if (isYouTubeConnected) {
+        val youtubeTrendSection = chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TRENDING }
+            ?: chartsPage?.sections?.firstOrNull { it.chartType == ChartType.TOP }
+        youtubeTrendSection?.items.orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }
+    } else emptyList()
     val moods = explorePage?.moodAndGenres.orEmpty()
     val recommendedTitle = stringResource(R.string.recommended_for_you)
     val newTitle = stringResource(R.string.new_release_albums)
