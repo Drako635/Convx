@@ -30,6 +30,11 @@ internal object AiModelFiles {
         if (isValid(target, expectedBytes, expectedGitBlobSha)) return target
         target.delete()
 
+        // Reuse the previous in-app cache location when upgrading from an APK that bundled models.
+        val legacy = File(context.filesDir, name)
+        if (isValid(legacy, expectedBytes, expectedGitBlobSha) && legacy.renameTo(target)) return target
+        legacy.delete()
+
         val part = File(directory, "$name.part")
         val existing = part.takeIf { it.exists() }?.length() ?: 0L
         val request = Request.Builder().url(SOURCE_BASE + name).apply {
