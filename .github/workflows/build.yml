@@ -1,5 +1,6 @@
 name: CI & Debug Build
 # Kord's AI model files are fetched on demand and integrity-checked.
+# Glass capture now selects GPU resolution from device RAM and display refresh capability.
 
 on:
   workflow_dispatch:
