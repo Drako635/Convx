@@ -6,7 +6,6 @@
 package com.convx.music
 
 import com.convx.music.account.KordAccountGate
-import com.convx.music.spotify.SpotifyOAuthManager
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -71,7 +70,6 @@ class MainActivity : ComponentActivity() {
     private val listenTogetherManager: com.convx.music.listentogether.ListenTogetherManager by inject()
     private val partyManager: com.convx.music.jam.JamManager by inject()
     private val playbackServiceConnector: PlaybackServiceConnector by inject()
-    private val spotifyOAuthManager: SpotifyOAuthManager by inject()
 
     private var pendingIntent: Intent? = null
 
@@ -104,22 +102,6 @@ class MainActivity : ComponentActivity() {
 
     private fun handleKordOAuthCallback(callbackIntent: Intent?) {
         val uri = callbackIntent?.data ?: return
-        if (uri.scheme == "com.convx.music" && uri.host == "spotify" && uri.path == "/login") {
-            lifecycleScope.launch {
-                runCatching { spotifyOAuthManager.completeCallback(uri) }
-                    .onSuccess { completed ->
-                        if (completed) {
-                            pendingIntent = null
-                            setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                            recreate()
-                        } else {
-                            android.widget.Toast.makeText(this@MainActivity, "Spotify volvió a Kord, pero no se pudo completar la autorización. Volvé a conectar la cuenta.", android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    .onFailure { android.widget.Toast.makeText(this@MainActivity, it.message ?: "No se pudo conectar Spotify.", android.widget.Toast.LENGTH_LONG).show() }
-            }
-            return
-        }
         if (uri.scheme != "com.convx.music" || uri.host != "auth" || uri.path != "/callback") return
         lifecycleScope.launch {
             runCatching {
