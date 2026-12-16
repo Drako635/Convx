@@ -42,16 +42,19 @@ import com.convx.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 const val GlassPoolScale = 0.35f
 
 /**
- * Selects the shared glass capture resolution from real device capability.
- * High-refresh, non-low-RAM devices get a sharper pre-rendered pool; constrained
- * devices keep the lower fill-rate profile to protect scrolling and thermals.
+ * Aggressive adaptive Liquid Glass capture profile.
+ *
+ * The pool is a single shared render target, so increasing its linear resolution
+ * improves refraction and edge detail across every glass surface in one capture.
+ * High-capability 90/120 Hz devices receive a deliberately sharp 0.65 profile;
+ * constrained devices retain a thermal-safe fallback to avoid GPU stalls/OOM.
  */
 fun adaptiveGlassPoolScale(memoryClassMb: Int, lowRam: Boolean, refreshRateHz: Float): Float =
     when {
-        lowRam || memoryClassMb < 192 -> 0.28f
-        memoryClassMb >= 256 && refreshRateHz >= 90f -> 0.45f
-        memoryClassMb >= 192 && refreshRateHz >= 60f -> 0.38f
-        else -> 0.32f
+        lowRam || memoryClassMb < 192 -> 0.34f
+        memoryClassMb >= 256 && refreshRateHz >= 90f -> 0.65f
+        memoryClassMb >= 192 && refreshRateHz >= 60f -> 0.52f
+        else -> 0.42f
     }
 
 /**
