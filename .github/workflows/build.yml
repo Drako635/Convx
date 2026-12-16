@@ -19,7 +19,7 @@ on:
 
 jobs:
   build_debug:
-    name: Build Universal GMS Debug
+    name: Build Optimized ARM64 GMS Debug
     runs-on: ubuntu-latest
     if: github.actor != 'dependabot[bot]' && !(github.event_name == 'workflow_dispatch' && inputs.test_release)
     steps:
@@ -50,7 +50,7 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           GOOGLE_WEB_CLIENT_ID: "1095592954912-4lsn190m1c56uog2l99h1afhqppg68p3.apps.googleusercontent.com"
         run: |
-          ./gradlew assembleUniversalGmsDebug --no-configuration-cache --console=plain --warning-mode summary
+          ./gradlew assembleArm64GmsDebug --no-configuration-cache --console=plain --warning-mode summary
 
       - name: Test backup archive validation and rollback
         run: ./gradlew :app:testUniversalFossDebugUnitTest --tests com.convx.music.viewmodels.BackupArchiveEntryPolicyTest --tests com.convx.music.viewmodels.AtomicFileReplacementTest --no-configuration-cache --console=plain
@@ -60,11 +60,12 @@ jobs:
           ./gradlew :network-storage-core:desktopTest :network-storage-transports:desktopTest :network-storage-presentation:desktopTest --no-configuration-cache --console=plain
           ./gradlew :app:testUniversalFossDebugUnitTest --tests com.convx.music.playback.NetworkPlaybackRoutingTest --no-configuration-cache --console=plain
 
-      - name: Upload Debug APK
+      - name: Upload Optimized ARM64 Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-universal-gms-debug
-          path: app/build/outputs/apk/universalGms/debug/*.apk
+          name: kord-arm64-gms-optimized-debug
+          path: app/build/outputs/apk/arm64Gms/debug/*.apk
+          if-no-files-found: error
 
   test_release:
     name: Signed Android test release
