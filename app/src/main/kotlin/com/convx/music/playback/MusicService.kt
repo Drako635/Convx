@@ -759,7 +759,7 @@ class MusicService :
         Timber.tag(TAG).d("Player successfully initialized")
 
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioResources.setupAudioFocusRequest()
+        // Audio focus is handled by ExoPlayer (see setAudioAttributes above).
 
         initializeMediaSession()
 
@@ -1498,7 +1498,7 @@ class MusicService :
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
-                false,
+                true,
             )
             .setSeekBackIncrementMs(5000)
             .setSeekForwardIncrementMs(5000)
@@ -2970,31 +2970,20 @@ class MusicService :
             return
         }
 
+        // ExoPlayer now owns audio-focus acquisition and delayed-focus recovery via
+        // setAudioAttributes(..., handleAudioFocus=true). Do not issue a second
+        // AudioManager request here: a denied/delayed duplicate request used to pause
+        // every play attempt even when the decoder and media source were ready.
+        hasAudioFocus = playWhenReady
         if (playWhenReady) {
-            when (audioResources.requestAudioFocus()) {
-                FocusRequestResult.GRANTED -> {
-                    pendingFocusStart = false
-                    wasPlayingBeforeAudioFocusLoss = false
-                }
-
-                FocusRequestResult.DELAYED -> {
-                    pendingFocusStart = true
-                    audioResources.pauseForAudioFocus()
-                }
-
-                FocusRequestResult.DENIED -> {
-                    pendingFocusStart = false
-                    wasPlayingBeforeAudioFocusLoss = false
-                    audioResources.pauseForAudioFocus()
-                }
-            }
+            pendingFocusStart = false
+            wasPlayingBeforeAudioFocusLoss = false
         } else if (
             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
             !isPausingForAudioFocus &&
             !isPausingForRecovery
         ) {
             wasPlayingBeforeAudioFocusLoss = false
-            audioResources.cancelDelayedFocusStart()
         }
 
         if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST &&
