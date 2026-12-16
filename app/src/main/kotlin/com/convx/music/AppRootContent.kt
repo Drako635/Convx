@@ -181,6 +181,7 @@ import com.convx.music.ui.screens.Screens
 import com.convx.music.ui.screens.SettingDialoge
 import com.convx.music.ui.screens.settings.DarkMode
 import com.convx.music.ui.screens.settings.NavigationTab
+import com.convx.music.ui.screens.settings.SettingsSheetHost
 import com.convx.music.ui.theme.AppleTokens
 import com.convx.music.ui.theme.ConvxTheme
 import com.convx.music.ui.theme.ForcedDarkScope
@@ -996,6 +997,8 @@ internal fun AppRootContent(
                                 onAccountClick = onAccountClick,
                                 )
                             }
+                            // Host settings sheets at the app root, above the tab pager and bottom navigation.
+                            SettingsSheetHost(navController)
                         }
 
                         com.convx.music.ui.component.RingtoneTrimmerDialog(
