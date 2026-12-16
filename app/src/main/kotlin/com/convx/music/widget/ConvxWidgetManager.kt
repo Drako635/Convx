@@ -742,6 +742,7 @@ class ConvxWidgetManager(
     private fun createNowPlayingGlassBackground(card: CardSize): Bitmap {
         val width = card.width
         val height = card.height
+        val shortEdge = minOf(width, height).toFloat()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val bounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
@@ -751,33 +752,105 @@ class ConvxWidgetManager(
         canvas.save()
         canvas.clipPath(clip)
 
-        // Stable graphite glass: mostly opaque, with a little background showing through.
-        val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(208, 24, 27, 33)
+        // Deep neutral graphite substrate: the cover never bleeds into or recolours the glass.
+        val substrate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, width * 0.18f, height.toFloat(),
+                Color.argb(238, 19, 23, 31),
+                Color.argb(226, 29, 34, 44),
+                Shader.TileMode.CLAMP,
+            )
         }
-        canvas.drawRect(bounds, base)
+        canvas.drawRect(bounds, substrate)
 
+        // Soft volumetric glow gives the surface depth without turning it into a flat grey card.
+        val depthGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(
+                width * 0.18f, height * 0.02f, shortEdge * 1.12f,
+                intArrayOf(Color.argb(58, 190, 218, 255), Color.argb(18, 117, 151, 205), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.48f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(bounds, depthGlow)
+
+        // Frosted body and a restrained diagonal crystal reflection.
         val frost = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, 0f, width * 0.72f, height.toFloat(),
-                Color.argb(34, 255, 255, 255),
-                Color.argb(10, 255, 255, 255),
+                0f, 0f, width * 0.92f, height.toFloat(),
+                intArrayOf(
+                    Color.argb(48, 255, 255, 255),
+                    Color.argb(17, 224, 237, 255),
+                    Color.argb(7, 255, 255, 255),
+                    Color.argb(22, 153, 190, 245),
+                ),
+                floatArrayOf(0f, 0.34f, 0.72f, 1f),
                 Shader.TileMode.CLAMP,
             )
         }
         canvas.drawRect(bounds, frost)
 
-        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = (height * 0.010f).coerceAtLeast(1f)
+        // Broad, faint upper reflection; scaled to the actual widget height (ROW through WIDE).
+        val topReflection = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, 0f, 0f, height * 0.38f,
-                Color.argb(112, 255, 255, 255),
-                Color.argb(8, 255, 255, 255),
+                0f, 0f, 0f, height * 0.52f,
+                intArrayOf(Color.argb(72, 255, 255, 255), Color.argb(22, 225, 239, 255), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.22f, 1f),
                 Shader.TileMode.CLAMP,
             )
         }
-        canvas.drawRoundRect(bounds, card.cornerPx, card.cornerPx, rim)
+        canvas.drawRect(bounds, topReflection)
+
+        // Fine cool prism glint along one side, kept subtle to avoid a neon effect.
+        val prism = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(Color.argb(0, 119, 214, 255), Color.argb(25, 119, 214, 255), Color.argb(18, 185, 151, 255), Color.argb(0, 185, 151, 255)),
+                floatArrayOf(0f, 0.28f, 0.74f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(bounds, prism)
+
+        // Two nested rims simulate a polished, bevelled glass edge at every widget size.
+        val outerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (shortEdge * 0.008f).coerceIn(1f, 2.8f)
+            shader = LinearGradient(
+                0f, 0f, 0f, height * 0.62f,
+                intArrayOf(Color.argb(150, 255, 255, 255), Color.argb(45, 223, 238, 255), Color.argb(12, 255, 255, 255)),
+                floatArrayOf(0f, 0.38f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(bounds, card.cornerPx, card.cornerPx, outerRim)
+
+        val inset = (shortEdge * 0.018f).coerceAtLeast(1.5f)
+        val innerBounds = RectF(bounds).apply { inset(inset, inset) }
+        val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (shortEdge * 0.0035f).coerceIn(0.7f, 1.4f)
+            color = Color.argb(38, 255, 255, 255)
+        }
+        canvas.drawRoundRect(
+            innerBounds,
+            (card.cornerPx - inset).coerceAtLeast(2f),
+            (card.cornerPx - inset).coerceAtLeast(2f),
+            innerRim,
+        )
+
+        // A narrow lower edge catches light like a polished crystal slab.
+        val lowerEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (shortEdge * 0.005f).coerceIn(0.8f, 1.6f)
+            shader = LinearGradient(
+                0f, height * 0.72f, 0f, height.toFloat(),
+                Color.TRANSPARENT,
+                Color.argb(54, 183, 211, 255),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(bounds, card.cornerPx, card.cornerPx, lowerEdge)
         canvas.restore()
         return bitmap
     }
