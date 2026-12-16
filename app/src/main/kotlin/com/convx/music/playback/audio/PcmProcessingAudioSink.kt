@@ -6,7 +6,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 
-/** Route encoded audio through a decoder whenever the processing chain is needed. */
+/**
+ * Keep encoded source formats eligible for Media3 decoder selection.
+ *
+ * The wrapped sink receives decoded PCM when offload is disabled. Reporting compressed
+ * formats as unsupported here prevents Media3 from selecting an audio renderer at all,
+ * so metadata can load while no audio is ever rendered (for local and streamed tracks).
+ */
 @UnstableApi
 internal class PcmProcessingAudioSink(
     sink: AudioSink,
@@ -16,6 +22,9 @@ internal class PcmProcessingAudioSink(
         getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
     override fun getFormatSupport(format: Format): Int =
-        if (format.sampleMimeType == MimeTypes.AUDIO_RAW || allowOffload()) super.getFormatSupport(format)
-        else AudioSink.SINK_FORMAT_UNSUPPORTED
+        if (format.sampleMimeType == MimeTypes.AUDIO_RAW || allowOffload()) {
+            super.getFormatSupport(format)
+        } else {
+            AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
+        }
 }
