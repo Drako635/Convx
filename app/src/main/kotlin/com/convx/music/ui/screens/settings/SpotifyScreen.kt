@@ -4,8 +4,12 @@ import com.convx.music.ui.component.sf
 import com.convx.music.ui.component.SymbolIcon
 import com.convx.music.ui.ios.compat.AppTheme
 
-import android.content.Intent
-import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,11 +46,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import com.music.spotify.SpotifyAuth
 import com.music.spotify.SpotifyHomeItem
 import com.music.spotify.SpotifyHomeShelf
 import com.convx.music.R
@@ -64,10 +70,9 @@ fun SpotifyScreen(
     viewModel: SpotifyImportViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val spotifyOAuthManager: com.convx.music.spotify.SpotifyOAuthManager = koinInject()
     val coroutineScope = rememberCoroutineScope()
 
+    var showSpotifyLogin by remember { mutableStateOf(false) }
     var showPlaylistsSheet by remember { mutableStateOf(false) }
     var showImportProgressDialog by remember { mutableStateOf(false) }
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
@@ -77,7 +82,17 @@ fun SpotifyScreen(
     // import update can dismiss the selector on Android. Defer it until the
     // selector closes; the ViewModel import keeps running meanwhile.
     LaunchedEffect(importProgress != null, showPlaylistsSheet) {
-        if (showPlaylistsSheet) {
+        if (showSpotifyLogin) {
+        SpotifyLoginSheet(
+            onDismiss = { showSpotifyLogin = false },
+            onCookiesCaptured = { spDc, spKey ->
+                showSpotifyLogin = false
+                viewModel.connectWithCookies(spDc, spKey)
+            }
+        )
+    }
+
+    if (showPlaylistsSheet) {
             showImportProgressDialog = false
         } else if (importProgress != null) {
             showImportProgressDialog = true
@@ -151,10 +166,7 @@ fun SpotifyScreen(
                         description = { Text(if (state.isLoading) "Connecting to Spotify…" else stringResource(R.string.spotify_not_connected)) },
                         icon = painterResource(R.drawable.spotify),
                         enabled = !state.isLoading,
-                        onClick = {
-                            val url = spotifyOAuthManager.createAuthorizationUrl(com.convx.music.spotify.SpotifyOAuthManager.CLIENT_ID, com.convx.music.spotify.SpotifyOAuthManager.REDIRECT_URI)
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }
+                        onClick = { showSpotifyLogin = true }
                     )
                 }
             )
@@ -485,6 +497,118 @@ private fun SpotifyHomeShelfRow(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyLoginSheet(
+    onDismiss: () -> Unit,
+    onCookiesCaptured: (spDc: String, spKey: String) -> Unit,
+) {
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var captured by remember { mutableStateOf(false) }
+    var pageError by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.stopLoading()
+            webView?.loadUrl("about:blank")
+            webView?.destroy()
+            webView = null
+        }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.colorScheme.surface) {
+            Column(
+                modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()
+                    .padding(horizontal = 20.dp).padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.spotify_login_title), style = AppTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.spotify_waiting_for_login), style = AppTheme.typography.bodyMedium, color = AppTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() else onDismiss() }) { Text("Back") }
+                    TextButton(onClick = onDismiss) { Text("Close") }
+                }
+                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                pageError?.let { message ->
+                    Text(message, color = AppTheme.colorScheme.error)
+                    TextButton(onClick = { pageError = null; webView?.reload() }) { Text("Retry") }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().weight(1f).clip(AppTheme.shapes.large),
+                    factory = { context ->
+                        WebView(context).apply {
+                            layoutParams = android.view.ViewGroup.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            val cookieManager = CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.setSupportZoom(true)
+                            settings.builtInZoomControls = true
+                            settings.displayZoomControls = false
+                            settings.userAgentString = SpotifyAuth.browserUserAgent(settings.userAgentString)
+                            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+                            }
+                            webViewClient = object : WebViewClient() {
+                                private fun captureCookies(url: String?): Boolean {
+                                    if (captured) return true
+                                    val uri = android.net.Uri.parse(url.orEmpty())
+                                    if (uri.scheme != "https" || uri.host != "open.spotify.com") return false
+                                    cookieManager.flush()
+                                    val domains = listOfNotNull(url, "https://open.spotify.com", "https://accounts.spotify.com", "https://spotify.com", ".spotify.com")
+                                    for (domain in domains) {
+                                        val raw = cookieManager.getCookie(domain) ?: continue
+                                        val cookies = raw.split(";").associate {
+                                            val parts = it.split("=")
+                                            parts.firstOrNull()?.trim().orEmpty() to parts.drop(1).joinToString("=").trim()
+                                        }
+                                        val spDc = cookies["sp_dc"].orEmpty()
+                                        if (spDc.isNotBlank()) {
+                                            captured = true
+                                            onCookiesCaptured(spDc, cookies["sp_key"].orEmpty())
+                                            return true
+                                        }
+                                    }
+                                    return false
+                                }
+                                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                                    request.url.scheme != "https"
+                                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                    loading = true
+                                    pageError = null
+                                    captureCookies(url)
+                                }
+                                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                    if (request.isForMainFrame) {
+                                        loading = false
+                                        pageError = "Spotify's sign-in page could not load. Check your connection and retry."
+                                    }
+                                }
+                                override fun onPageFinished(view: WebView, url: String?) {
+                                    loading = false
+                                    captureCookies(url)
+                                }
+                            }
+                            webChromeClient = android.webkit.WebChromeClient()
+                            webView = this
+                            loadUrl(SpotifyAuth.LOGIN_URL)
+                        }
+                    },
+                    update = { webView = it },
+                )
             }
         }
     }
