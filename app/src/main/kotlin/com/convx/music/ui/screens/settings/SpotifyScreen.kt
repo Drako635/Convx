@@ -100,20 +100,19 @@ fun SpotifyScreen(
     }
 
     val refreshEnabled = state.isAuthenticated && !state.isLoading
-    val rotationAngle by if (state.isLoading) {
-        val transition = rememberInfiniteTransition(label = "rotation")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "rotationAngle"
-        )
-    } else {
-        remember { mutableStateOf(0f) }
-    }
+    // Keep animation state creation unconditional: Compose remember APIs must
+    // be invoked from a stable composable call path, not conditional branches.
+    val rotationTransition = rememberInfiniteTransition(label = "spotifyRefreshRotation")
+    val animatedRotation by rotationTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "spotifyRefreshRotationAngle"
+    )
+    val rotationAngle = if (state.isLoading) animatedRotation else 0f
 
     SettingsPage(
         navController = navController,
