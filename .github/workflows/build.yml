@@ -1,6 +1,7 @@
 name: CI & Debug Build
 # Kord's AI model files are fetched on demand and integrity-checked.
 # Glass capture now selects GPU resolution from device RAM and display refresh capability.
+# Aggressive Liquid Glass profile: up to 0.65 capture scale on capable high-refresh devices.
 
 on:
   workflow_dispatch:
