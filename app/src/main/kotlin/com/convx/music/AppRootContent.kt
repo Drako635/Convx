@@ -5,6 +5,8 @@
 
 package com.convx.music
 
+import android.app.ActivityManager
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
@@ -151,7 +153,7 @@ import com.convx.music.ui.component.SideBarContentInset
 import com.convx.music.ui.component.SideBarMargin
 import com.convx.music.ui.component.TabletWidthThreshold
 import com.convx.music.ui.component.backdrop.BackdropEffectScope
-import com.convx.music.ui.component.backdrop.GlassPoolScale
+import com.convx.music.ui.component.backdrop.adaptiveGlassPoolScale
 import com.convx.music.ui.component.backdrop.backdrops.layerBackdrop
 import com.convx.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.convx.music.ui.component.backdrop.effects.blur
@@ -318,13 +320,22 @@ internal fun AppRootContent(
             val darkGlassEffectConfig = rememberGlassConfigState(artworkChromeDark = true).config
             // Gate backdrop capture once for devices that cannot render glass.
             val glassAllowed = isGlassAllowed()
+            // Render the shared Liquid Glass backdrop at the highest safe resolution
+            // supported by this device instead of using one fixed GPU fill-rate for all.
+            val glassPoolScale = remember(activity) {
+                val activityManager = activity.getSystemService(ActivityManager::class.java)
+                val memoryClassMb = activityManager?.memoryClass ?: 192
+                val lowRam = activityManager?.isLowRamDevice ?: true
+                val refreshRateHz = activity.window.decorView.display?.refreshRate ?: 60f
+                adaptiveGlassPoolScale(memoryClassMb, lowRam, refreshRateHz)
+            }
 
             // Share one blurred backdrop across glass surfaces to avoid duplicate effect passes.
             val glassPoolBackdrop = rememberGlassPool()
             val poolSaturation = glassSaturation(glassEffectConfig.vibrancy)
             val poolBlurPx = with(LocalDensity.current) {
                 glassEffectConfig.blurRadius.dp.toPx()
-            } * GlassPoolScale
+            } * glassPoolScale
             val poolEffects: BackdropEffectScope.() -> Unit =
                 remember(poolSaturation, poolBlurPx) {
                     {
@@ -1228,7 +1239,7 @@ internal fun AppRootContent(
                                             source = appBackdrop,
                                             pooled = glassPoolBackdrop,
                                             effects = poolEffects,
-                                            scale = GlassPoolScale,
+                                            scale = glassPoolScale,
                                         )
                                 )
                             }
