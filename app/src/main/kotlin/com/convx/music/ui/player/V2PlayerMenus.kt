@@ -9,12 +9,14 @@ import com.convx.music.ui.ios.foundation.iosMenuSurface
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,8 @@ import com.composables.sfsymbols.monochrome.SFStarFill
 import com.composables.sfsymbols.monochrome.SFTextBadgePlus
 import com.convx.music.R
 import com.convx.music.ui.ios.compat.Icon
+import com.convx.music.ui.ios.compat.Surface
+import com.convx.music.ui.menu.PlayerMenu
 import com.convx.music.ui.ios.component.IosMenu
 import com.convx.music.ui.ios.component.IosMenuItem
 import com.convx.music.ui.ios.component.IosMenuSection
@@ -101,7 +105,6 @@ fun V2OptionsMenu(
     onGoTo: () -> Unit,
     onViewCredits: () -> Unit,
     onShareLyrics: () -> Unit,
-    onMore: () -> Unit,
     sleepTimerLabel: () -> String?,
     onOpenSleepTimer: () -> Unit,
     onOpenAudioDevices: () -> Unit,
@@ -210,6 +213,7 @@ fun V2OptionsMenuHost(
     val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
     var showGoTo by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     if (expanded) {
         V2OptionsMenu(
@@ -232,11 +236,37 @@ fun V2OptionsMenuHost(
             onGoTo = { showGoTo = true },
             onViewCredits = onViewCredits,
             onShareLyrics = onShareLyrics,
-            onMore = onMore,
+            onMore = { onDismiss(); showMoreMenu = true },
             sleepTimerLabel = sleepTimerLabel,
             onOpenSleepTimer = onOpenSleepTimer,
             onOpenAudioDevices = onOpenAudioDevices,
         )
+    }
+    // Keep the expanded actions in V2's own overlay host. The old hand-off through
+    // LocalMenuState had no visible host in this player composition, so tapping "More"
+    // dismissed the popover and silently lost the destination menu.
+    if (showMoreMenu) {
+        V2Floating(
+            onDismiss = { showMoreMenu = false },
+            placement = Centered,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .width(340.dp)
+                    .heightIn(max = 680.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = IosMenuMaterial.DarkPanelFill,
+                contentColor = IosMenuMaterial.colors.label,
+            ) {
+                PlayerMenu(
+                    mediaMetadata = mediaMetadata,
+                    navController = navController,
+                    playerBottomSheetState = playerBottomSheetState,
+                    onShowDetailsDialog = { onViewCredits() },
+                    onDismiss = { showMoreMenu = false },
+                )
+            }
+        }
     }
     if (showGoTo) {
         V2GoToMenu(
