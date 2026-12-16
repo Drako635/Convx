@@ -166,6 +166,15 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            // Keep the installable debug build compact: use the same R8 and resource
+            // shrinking rules as release while retaining debuggability and stable signing.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isCrunchPngs = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             // Stable certificate keeps Google OAuth package/SHA-1 registration valid across CI builds.
             signingConfig = signingConfigs.getByName("persistentDebug")
         }
