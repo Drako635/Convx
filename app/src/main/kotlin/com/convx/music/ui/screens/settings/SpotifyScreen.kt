@@ -82,7 +82,14 @@ fun SpotifyScreen(
     // import update can dismiss the selector on Android. Defer it until the
     // selector closes; the ViewModel import keeps running meanwhile.
     LaunchedEffect(importProgress != null, showPlaylistsSheet) {
-        if (showSpotifyLogin) {
+        if (showPlaylistsSheet) {
+            showImportProgressDialog = false
+        } else if (importProgress != null) {
+            showImportProgressDialog = true
+        }
+    }
+
+    if (showSpotifyLogin) {
         SpotifyLoginSheet(
             onDismiss = { showSpotifyLogin = false },
             onCookiesCaptured = { spDc, spKey ->
@@ -90,13 +97,6 @@ fun SpotifyScreen(
                 viewModel.connectWithCookies(spDc, spKey)
             }
         )
-    }
-
-    if (showPlaylistsSheet) {
-            showImportProgressDialog = false
-        } else if (importProgress != null) {
-            showImportProgressDialog = true
-        }
     }
 
     val refreshEnabled = state.isAuthenticated && !state.isLoading
