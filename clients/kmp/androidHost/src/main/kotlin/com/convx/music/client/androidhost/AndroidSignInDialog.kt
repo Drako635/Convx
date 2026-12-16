@@ -101,7 +101,16 @@ internal fun AndroidSignInDialog(
                                 }
                             }
                         }
-                        loadUrl(LOGIN_URL)
+                        // Start with a clean embedded Google session so the device's
+                        // previously remembered Google accounts are not offered automatically.
+                        settings.saveFormData = false
+                        clearHistory()
+                        clearFormData()
+                        clearCache(true)
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            post { loadUrl(LOGIN_URL) }
+                        }
                     }
                 },
             )
