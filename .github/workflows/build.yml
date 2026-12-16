@@ -1,4 +1,5 @@
 name: CI & Debug Build
+# Kord's AI model files are fetched on demand and integrity-checked.
 
 on:
   workflow_dispatch:
