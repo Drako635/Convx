@@ -386,12 +386,6 @@ fun AppearanceSettings(
                     },
                     onClick = { navController.navigate("settings/appearance/font") }
                 ),
-                IosSettingsItem(
-                    icon = painterResource(R.drawable.convx_logo),
-                    title = { Text(stringResource(R.string.app_icon)) },
-                    description = { Text(stringResource(R.string.app_icon_desc)) },
-                    onClick = { navController.navigate("settings/appearance/appicon") }
-                )
             )
         )
 
