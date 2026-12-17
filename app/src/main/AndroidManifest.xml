@@ -79,16 +79,19 @@
             android:excludeFromRecents="true"
             android:process=":crash" />
 
-        <!-- The launcher entry point lives entirely in the <activity-alias> blocks at the
-             bottom of this file: exactly one is enabled at a time, which is how the in-app
-             icon picker works. This activity therefore carries no LAUNCHER filter itself. -->
+        <!-- Fixed launcher entry point: Kord always uses its bundled default icon. -->
         <activity
             android:name=".WelcomeActivity"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:theme="@style/Theme.Convx.Starting" />
+            android:theme="@style/Theme.Convx.Starting">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"
@@ -273,17 +276,5 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
-        <!-- Fixed Kord launcher icon. Alternate icon aliases are intentionally removed. -->
-        <activity-alias
-            android:name=".LauncherWhite"
-            android:enabled="true"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".WelcomeActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+    </application>
+</manifest>
