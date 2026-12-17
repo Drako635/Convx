@@ -502,10 +502,6 @@ fun NavGraphBuilder.navigationBuilder(
         FontSelectionScreen(navController, scrollBehavior)
     }
 
-    sharedComposable("settings/appearance/appicon") {
-        AppIconScreen(navController, scrollBehavior)
-    }
-
     sharedComposable("settings/appearance/presets") {
         PresetsScreen(navController, scrollBehavior)
     }
