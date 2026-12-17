@@ -333,38 +333,61 @@ class ConvxWidgetManager(
         }
     }
 
-    private suspend fun loadEmbeddedAlbumArt(mediaId: String, size: Int = 300): Bitmap? =
-        withContext(Dispatchers.IO) {
+    private suspend fun loadEmbeddedAlbumArt(mediaId: String, size: Int = 300): Bitmap? {
+        return withContext(Dispatchers.IO) {
             val retriever = MediaMetadataRetriever()
             try {
                 val uri = Uri.parse(mediaId)
-                when (uri.scheme) {
-                    "content", "file" -> retriever.setDataSource(context, uri)
-                    else -> {
-                        val file = java.io.File(mediaId)
-                        if (!file.isFile) return@withContext null
-                        retriever.setDataSource(file.absolutePath)
+                val sourceFile = java.io.File(mediaId)
+                val canRead = when (uri.scheme) {
+                    "content", "file" -> {
+                        retriever.setDataSource(context, uri)
+                        true
                     }
+                    else -> if (sourceFile.isFile) {
+                        retriever.setDataSource(sourceFile.absolutePath)
+                        true
+                    } else false
                 }
-                val bytes = retriever.embeddedPicture ?: return@withContext null
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { source ->
-                    val scale = minOf(1f, size.toFloat() / maxOf(source.width, source.height))
-                    if (scale < 1f) {
-                        Bitmap.createScaledBitmap(
-                            source,
-                            (source.width * scale).toInt().coerceAtLeast(1),
-                            (source.height * scale).toInt().coerceAtLeast(1),
-                            true,
-                        ).also { if (it !== source) source.recycle() }
-                    } else source
+                if (!canRead) {
+                    null
+                } else {
+                    val picture = retriever.embeddedPicture
+                    if (picture == null) {
+                        null
+                    } else {
+                        val decoded = BitmapFactory.decodeByteArray(picture, 0, picture.size)
+                        if (decoded == null) {
+                            null
+                        } else {
+                            val longestSide = maxOf(decoded.width, decoded.height)
+                            val scale = minOf(1f, size.toFloat() / longestSide.toFloat())
+                            if (scale < 1f) {
+                                val resized = Bitmap.createScaledBitmap(
+                                    decoded,
+                                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                                    true,
+                                )
+                                if (resized !== decoded) decoded.recycle()
+                                resized
+                            } else {
+                                decoded
+                            }
+                        }
+                    }
                 }
             } catch (error: Exception) {
                 android.util.Log.d("KordWidget", "No embedded album artwork for widget track", error)
                 null
             } finally {
-                runCatching { retriever.release() }
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                }
             }
         }
+    }
 
     private suspend fun loadAlbumArt(artworkUri: String, size: Int = 200): Bitmap? {
         return withContext(Dispatchers.IO) {
