@@ -19,6 +19,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
@@ -106,7 +107,11 @@ class ConvxWidgetManager(
                 albumArt = cachedAlbumArt
                 circularAlbumArt = cachedCircularAlbumArt
             } else {
+                // Local tracks often have no remote thumbnail URL. Read their embedded
+                // cover directly from the content/file URI so the widget shows the real
+                // album artwork instead of the Kord fallback icon.
                 albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
+                    ?: mediaId?.let { loadEmbeddedAlbumArt(it, 300) }
                 circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
                 cachedArtworkUri = artworkUri
                 cachedAlbumArt = albumArt
@@ -327,6 +332,36 @@ class ConvxWidgetManager(
             )
         }
     }
+
+    private suspend fun loadEmbeddedAlbumArt(mediaId: String, size: Int = 300): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                val uri = Uri.parse(mediaId)
+                if (uri.scheme == "content" || uri.scheme == "file") {
+                    retriever.setDataSource(context, uri)
+                } else {
+                    retriever.setDataSource(mediaId)
+                }
+                val bytes = retriever.embeddedPicture ?: return@withContext null
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { source ->
+                    val scale = minOf(1f, size.toFloat() / maxOf(source.width, source.height))
+                    if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            source,
+                            (source.width * scale).toInt().coerceAtLeast(1),
+                            (source.height * scale).toInt().coerceAtLeast(1),
+                            true,
+                        ).also { if (it !== source) source.recycle() }
+                    } else source
+                }
+            } catch (error: Exception) {
+                timber.log.Timber.d(error, "No embedded album artwork for widget track")
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
 
     private suspend fun loadAlbumArt(artworkUri: String, size: Int = 200): Bitmap? {
         return withContext(Dispatchers.IO) {
