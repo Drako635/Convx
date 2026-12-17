@@ -399,7 +399,9 @@ private fun Screens.glyphSize() = when (this) {
 
 /** SF Symbol name for destinations that have one; null keeps the destination's own drawable. */
 internal fun Screens.navSymbol(): String? = when (this) {
-    Screens.Home -> "house.fill"
+    // Use the bundled house glyph: the SF Symbols font/vector can be absent on
+    // some Android builds, which leaves the Home tab's icon blank after recomposition.
+    Screens.Home -> null
     Screens.Library -> "music.note.square.stack.fill"
     Screens.Explore -> "square.grid.2x2.fill"
     Screens.Search -> "magnifyingglass"
