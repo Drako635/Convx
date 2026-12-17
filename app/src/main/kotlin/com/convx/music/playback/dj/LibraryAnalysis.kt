@@ -51,7 +51,7 @@ object LibraryAnalysis {
     )
 
     private const val POLL_MS = 500L
-    private const val PER_SONG_TIMEOUT_MS = 5 * 60_000L
+    private const val PER_SONG_TIMEOUT_MS = 90_000L
     private const val CHANNEL_ID = "analysis_progress"
     private const val NOTIFICATION_ID = 5679
     private const val ACTION_CANCEL = "com.convx.music.ANALYSIS_CANCEL"
@@ -81,21 +81,28 @@ object LibraryAnalysis {
     }
 
     private suspend fun work(context: Context) {
-        val analyzer = TrackAnalyzer(context, AudioCache)
+        var analyzer: TrackAnalyzer? = null
+        var receiverRegistered = false
         val cancelReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) = cancel()
         }
-        ContextCompat.registerReceiver(context, cancelReceiver, IntentFilter(ACTION_CANCEL), ContextCompat.RECEIVER_NOT_EXPORTED)
-        val quality = context.dataStore.data.first()[StemQualityKey].toEnum(StemQuality.FAST)
         try {
-            while (true) {
+            // Keep every setup step inside the guarded block. A failure while creating the
+            // analyzer, registering the receiver, or reading preferences must never leave the
+            // settings screen stuck in its "running" state.
+            analyzer = TrackAnalyzer(context, AudioCache)
+            ContextCompat.registerReceiver(context, cancelReceiver, IntentFilter(ACTION_CANCEL), ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
+            val quality = context.dataStore.data.first()[StemQualityKey].toEnum(StemQuality.FAST)
+            while (coroutineContext.isActive) {
                 val song = queue.poll() ?: break
                 _progress.value = _progress.value.copy(current = song.title)
-                notify(context, _progress.value)
+                runCatching { notify(context, _progress.value) }
                 val uri = if (song.id.startsWith("content://") || song.id.startsWith("file://")) song.id.toUri()
                 else "https://music.youtube.com/watch?v=${song.id}".toUri()
                 analyzer.request(song.id, uri, song.durationSeconds.toDouble())
                 awaitAnalysis(analyzer, song.id)
+                if (!coroutineContext.isActive) break
                 if (song.stems) {
                     withContext(Dispatchers.IO) {
                         val split = StemSeparator.separate(context, song.id, uri, song.durationSeconds, quality) { coroutineContext.isActive }
@@ -105,11 +112,12 @@ object LibraryAnalysis {
                 _progress.value = _progress.value.copy(done = _progress.value.done + 1)
             }
         } finally {
-            runCatching { context.unregisterReceiver(cancelReceiver) }
-            analyzer.release()
+            if (receiverRegistered) runCatching { context.unregisterReceiver(cancelReceiver) }
+            analyzer?.release()
             queue.clear()
             _progress.value = Progress()
-            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
+            runCatching { (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID) }
+            synchronized(this) { job = null }
         }
     }
 
