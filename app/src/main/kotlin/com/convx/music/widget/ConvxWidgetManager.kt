@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
-import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
@@ -55,10 +55,11 @@ class ConvxWidgetManager(
     private val context: Context,
     private val database: MusicDatabase
 ) {
+    // Use the app-wide Coil loader so widgets share the configured OkHttp network
+    // fetcher and artwork interceptors. A bare ImageLoader.Builder has no network
+    // fetcher in Coil 3 and silently falls back to the Kord icon for remote covers.
     private val imageLoader by lazy {
-        ImageLoader.Builder(context)
-            .crossfade(false)
-            .build()
+        SingletonImageLoader.get(context)
     }
 
     private var cachedArtworkUri: String? = null
