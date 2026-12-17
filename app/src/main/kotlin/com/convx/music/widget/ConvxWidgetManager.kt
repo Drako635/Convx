@@ -338,10 +338,13 @@ class ConvxWidgetManager(
             val retriever = MediaMetadataRetriever()
             try {
                 val uri = Uri.parse(mediaId)
-                if (uri.scheme == "content" || uri.scheme == "file") {
-                    retriever.setDataSource(context, uri)
-                } else {
-                    retriever.setDataSource(mediaId)
+                when (uri.scheme) {
+                    "content", "file" -> retriever.setDataSource(context, uri)
+                    else -> {
+                        val file = java.io.File(mediaId)
+                        if (!file.isFile) return@withContext null
+                        retriever.setDataSource(file.absolutePath)
+                    }
                 }
                 val bytes = retriever.embeddedPicture ?: return@withContext null
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { source ->
@@ -356,7 +359,7 @@ class ConvxWidgetManager(
                     } else source
                 }
             } catch (error: Exception) {
-                timber.log.Timber.d(error, "No embedded album artwork for widget track")
+                android.util.Log.d("KordWidget", "No embedded album artwork for widget track", error)
                 null
             } finally {
                 runCatching { retriever.release() }
