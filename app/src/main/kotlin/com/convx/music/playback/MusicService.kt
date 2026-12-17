@@ -1498,7 +1498,10 @@ class MusicService :
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
-                true,
+                // Do not let Media3's automatic focus gate leave playWhenReady suppressed
+                // indefinitely on devices that report a stale/delayed focus grant.
+                // The service tracks user play intent in onPlayWhenReadyChanged.
+                false,
             )
             .setSeekBackIncrementMs(5000)
             .setSeekForwardIncrementMs(5000)
