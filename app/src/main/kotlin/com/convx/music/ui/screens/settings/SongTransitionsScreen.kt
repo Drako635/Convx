@@ -44,8 +44,6 @@ import com.convx.music.playback.smart.StemQuality
 import com.convx.music.playback.smart.StemStore
 import com.convx.music.constants.DemucsModelUrlKey
 import com.convx.music.constants.DemucsAutoDownloadKey
-import com.convx.music.playback.smart.StemLab
-import androidx.compose.runtime.LaunchedEffect
 import com.convx.music.constants.StemQualityKey
 import com.convx.music.ui.component.TextFieldDialog
 import androidx.compose.ui.text.input.TextFieldValue
@@ -97,28 +95,6 @@ fun SongTransitionsScreen(navController: NavController) {
     // Shared with the automatic download, which may be running without this screen having started it.
     val modelProgress by DemucsModel.progress.collectAsStateWithLifecycle()
     LaunchedEffect(modelProgress) { if (modelProgress == null) modelInstalled = DemucsModel.isInstalled(context) }
-    val stemLab by StemLab.state.collectAsStateWithLifecycle()
-    val playerConnection = com.convx.music.LocalPlayerConnection.current
-    val nowPlaying by (playerConnection?.mediaMetadata ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsStateWithLifecycle()
-
-    stemLab?.takeIf { it !is StemLab.State.Running }?.let { result ->
-        com.convx.music.ui.ios.compat.AlertDialog(
-            onDismissRequest = { StemLab.dismiss() },
-            title = { Text(stringResource(R.string.stem_lab)) },
-            text = {
-                Text(
-                    when (result) {
-                        is StemLab.State.Done -> (listOf(stringResource(R.string.stem_lab_saved, result.folder)) + result.report).joinToString("\n")
-                        is StemLab.State.Failed -> result.reason
-                        is StemLab.State.Running -> ""
-                    }
-                )
-            },
-            confirmButton = {
-                com.convx.music.ui.ios.compat.TextButton(onClick = { StemLab.dismiss() }) { Text(stringResource(android.R.string.ok)) }
-            },
-        )
-    }
 
     if (showLibraryStemNotice) {
         com.convx.music.ui.component.StemNoticeDialog(
@@ -382,32 +358,6 @@ fun SongTransitionsScreen(navController: NavController) {
                             ),
                         ),
                     )
-                    if (com.convx.music.BuildConfig.DEBUG) {
-                        Spacer(Modifier.height(16.dp))
-                        IosSettingsGroup(
-                            title = stringResource(R.string.stem_lab),
-                            items = listOf(
-                                IosSettingsItem(
-                                    icon = painterResource(R.drawable.equalizer),
-                                    title = { Text(stringResource(R.string.stem_lab_split_now_playing)) },
-                                    description = {
-                                        Text(
-                                            (stemLab as? StemLab.State.Running)?.step
-                                                ?: nowPlaying?.title?.let { stringResource(R.string.stem_lab_desc, it) }
-                                                ?: stringResource(R.string.stem_lab_nothing_playing)
-                                        )
-                                    },
-                                    onClick = {
-                                        val song = nowPlaying
-                                        when {
-                                            stemLab is StemLab.State.Running -> StemLab.cancel()
-                                            song != null -> StemLab.run(context, song.id, song.title)
-                                        }
-                                    },
-                                ),
-                            ),
-                        )
-                    }
                     if (creative) {
                         Spacer(Modifier.height(16.dp))
                         IosSettingsGroup(
