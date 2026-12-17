@@ -90,7 +90,8 @@ object LibraryAnalysis {
             // Keep every setup step inside the guarded block. A failure while creating the
             // analyzer, registering the receiver, or reading preferences must never leave the
             // settings screen stuck in its "running" state.
-            analyzer = TrackAnalyzer(context, AudioCache)
+            val activeAnalyzer = TrackAnalyzer(context, AudioCache)
+            analyzer = activeAnalyzer
             ContextCompat.registerReceiver(context, cancelReceiver, IntentFilter(ACTION_CANCEL), ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
             val quality = context.dataStore.data.first()[StemQualityKey].toEnum(StemQuality.FAST)
@@ -100,13 +101,13 @@ object LibraryAnalysis {
                 runCatching { notify(context, _progress.value) }
                 val uri = if (song.id.startsWith("content://") || song.id.startsWith("file://")) song.id.toUri()
                 else "https://music.youtube.com/watch?v=${song.id}".toUri()
-                analyzer.request(song.id, uri, song.durationSeconds.toDouble())
-                awaitAnalysis(analyzer, song.id)
+                activeAnalyzer.request(song.id, uri, song.durationSeconds.toDouble())
+                awaitAnalysis(activeAnalyzer, song.id)
                 if (!coroutineContext.isActive) break
                 if (song.stems) {
                     withContext(Dispatchers.IO) {
                         val split = StemSeparator.separate(context, song.id, uri, song.durationSeconds, quality) { coroutineContext.isActive }
-                        if (split) analyzer.applyStemMask(song.id)
+                        if (split) activeAnalyzer.applyStemMask(song.id)
                     }
                 }
                 _progress.value = _progress.value.copy(done = _progress.value.done + 1)
