@@ -51,6 +51,9 @@ import com.convx.music.LocalPlayerAwareWindowInsets
 import com.convx.music.R
 import com.convx.music.constants.AppBackgroundColorKey
 import com.convx.music.constants.AppTextColorKey
+import com.convx.music.constants.DynamicThemeKey
+import com.convx.music.constants.SelectedThemeColorKey
+import com.convx.music.ui.theme.DefaultThemeColor
 import com.convx.music.constants.ChipSortTypeKey
 import com.convx.music.constants.DensityScale
 import com.convx.music.constants.DensityScaleKey
@@ -233,6 +236,12 @@ fun AppearanceAdvancedSettings(
     // These colors control the app-wide background and text appearance.
     val (backgroundColorInt, onBackgroundColorChange) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
     val (textColorInt, onTextColorChange) = rememberPreference(AppTextColorKey, defaultValue = 0)
+    // System colours also restore the app accent to its dynamic default.
+    val (_, onSelectedThemeColorChange) = rememberPreference(
+        SelectedThemeColorKey,
+        defaultValue = DefaultThemeColor.toArgb(),
+    )
+    val (_, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = true)
     val backgroundColor = if (backgroundColorInt == 0) AppTheme.colorScheme.surfaceContainerHigh else Color(backgroundColorInt)
     val appTextColor = if (textColorInt == 0) AppTheme.colorScheme.onSurface else Color(textColorInt)
     var showBackgroundColorPicker by rememberSaveable { mutableStateOf(false) }
@@ -431,8 +440,13 @@ fun AppearanceAdvancedSettings(
                             icon = painterResource(R.drawable.refresh),
                             title = { Text(stringResource(R.string.use_system_colors)) },
                             onClick = {
+                                // Clear both explicit overrides and restore the system/dynamic
+                                // accent used by the main app theme. Updating all three preferences
+                                // keeps the whole interface in sync immediately.
                                 onBackgroundColorChange(0)
                                 onTextColorChange(0)
+                                onSelectedThemeColorChange(DefaultThemeColor.toArgb())
+                                onDynamicThemeChange(true)
                             }
                         ),
                     )
