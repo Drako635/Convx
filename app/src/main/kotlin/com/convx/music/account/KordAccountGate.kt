@@ -216,6 +216,12 @@ class KordAuthRepository(private val context: Context) {
             .remove("oauth_pkce_verifier").apply()
     }
 
+    /** Reads the cached account identifier without refreshing or contacting Supabase. */
+    internal fun cachedUserId(): String? = runCatching {
+        readSession()?.optJSONObject("user")?.optString("id")
+            ?.takeIf { !it.isNullOrBlank() && it != "null" }
+    }.getOrNull()
+
     /** True when this installation has a persisted Kord account session. */
     fun hasSignedInSession(): Boolean {
         if (signedInInProcess) return true
