@@ -329,8 +329,18 @@ private fun Artwork(spec: PlayerLookSpec, track: PreviewTrack?, isPlaying: Boole
 @Composable
 private fun ArtworkImage(url: String?, modifier: Modifier) {
     if (url != null) {
+        // The design picker renders several scaled phone previews at once. Hardware
+        // bitmaps inside nested graphics layers can crash Skia on some Adreno/Mali
+        // drivers (HWUI pinImages); keep these small preview textures in software.
+        val context = LocalContext.current
+        val request = remember(context, url) {
+            ImageRequest.Builder(context)
+                .data(url.resize(600, 600))
+                .allowHardware(false)
+                .build()
+        }
         AsyncImage(
-            model = url.resize(600, 600),
+            model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier,

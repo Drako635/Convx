@@ -19,6 +19,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
@@ -35,7 +36,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
-import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.crossfade
@@ -55,10 +56,11 @@ class ConvxWidgetManager(
     private val context: Context,
     private val database: MusicDatabase
 ) {
+    // Use the app-wide Coil loader so widgets share the configured OkHttp network
+    // fetcher and artwork interceptors. A bare ImageLoader.Builder has no network
+    // fetcher in Coil 3 and silently falls back to the Kord icon for remote covers.
     private val imageLoader by lazy {
-        ImageLoader.Builder(context)
-            .crossfade(false)
-            .build()
+        SingletonImageLoader.get(context)
     }
 
     private var cachedArtworkUri: String? = null
@@ -105,7 +107,11 @@ class ConvxWidgetManager(
                 albumArt = cachedAlbumArt
                 circularAlbumArt = cachedCircularAlbumArt
             } else {
+                // Local tracks often have no remote thumbnail URL. Read their embedded
+                // cover directly from the content/file URI so the widget shows the real
+                // album artwork instead of the Kord fallback icon.
                 albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
+                    ?: mediaId?.let { loadEmbeddedAlbumArt(it, 300) }
                 circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
                 cachedArtworkUri = artworkUri
                 cachedAlbumArt = albumArt
@@ -324,6 +330,62 @@ class ConvxWidgetManager(
                 if (ink == Color.WHITE) R.drawable.widget_pill_scrim_light
                 else R.drawable.widget_pill_scrim_dark,
             )
+        }
+    }
+
+    private suspend fun loadEmbeddedAlbumArt(mediaId: String, size: Int = 300): Bitmap? {
+        return withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                val uri = Uri.parse(mediaId)
+                val sourceFile = java.io.File(mediaId)
+                val canRead = when (uri.scheme) {
+                    "content", "file" -> {
+                        retriever.setDataSource(context, uri)
+                        true
+                    }
+                    else -> if (sourceFile.isFile) {
+                        retriever.setDataSource(sourceFile.absolutePath)
+                        true
+                    } else false
+                }
+                if (!canRead) {
+                    null
+                } else {
+                    val picture = retriever.embeddedPicture
+                    if (picture == null) {
+                        null
+                    } else {
+                        val decoded = BitmapFactory.decodeByteArray(picture, 0, picture.size)
+                        if (decoded == null) {
+                            null
+                        } else {
+                            val longestSide = maxOf(decoded.width, decoded.height)
+                            val scale = minOf(1f, size.toFloat() / longestSide.toFloat())
+                            if (scale < 1f) {
+                                val resized = Bitmap.createScaledBitmap(
+                                    decoded,
+                                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                                    true,
+                                )
+                                if (resized !== decoded) decoded.recycle()
+                                resized
+                            } else {
+                                decoded
+                            }
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                android.util.Log.d("KordWidget", "No embedded album artwork for widget track", error)
+                null
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
