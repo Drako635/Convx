@@ -9,6 +9,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.webkit.CookieManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
@@ -88,6 +89,20 @@ class MediaLibrarySessionCallback(
         val capabilities = manager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    /** Online catalog playback is enabled only when a music provider account is linked. */
+    private fun canStreamOnline(): Boolean {
+        if (!hasValidatedInternet()) return false
+        val youtubeLinked = YouTube.cookie?.let { it.isNotBlank() && it != "null" } == true
+        val spotifyLinked = runCatching {
+            CookieManager.getInstance()
+                .getCookie("https://open.spotify.com")
+                .orEmpty()
+                .split(';')
+                .any { it.trim().startsWith("sp_dc=") }
+        }.getOrDefault(false)
+        return youtubeLinked || spotifyLinked
     }
 
     private fun isPlayableOffline(song: Song): Boolean =
@@ -204,7 +219,7 @@ class MediaLibrarySessionCallback(
     private suspend fun playlistRootChildren(): List<MediaItem> {
         val likedSongCount = database.likedSongsCount().first()
         val downloadedSongCount = downloadUtil.downloads.value.size
-        val youtubePlaylists = if (!hasValidatedInternet()) {
+        val youtubePlaylists = if (!canStreamOnline()) {
             emptyList()
         } else try {
             YouTube.home().getOrNull()?.sections
@@ -227,7 +242,7 @@ class MediaLibrarySessionCallback(
     private suspend fun nestedChildren(parentId: String): List<MediaItem> = when {
         parentId.startsWith("${MusicService.ARTIST}/") ->
             database.artistSongsByCreateDateAsc(parentId.removePrefix("${MusicService.ARTIST}/"))
-                .first().let { if (hasValidatedInternet()) it else it.offlineReady() }
+                .first().let { if (canStreamOnline()) it else it.offlineReady() }
                 .map { it.toMediaItem(parentId) }
 
         parentId.startsWith("${MusicService.ALBUM}/") ->
@@ -383,7 +398,7 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<MediaItemsWithStartPosition> =
         scope.future(Dispatchers.IO) {
             val defaultResult = MediaItemsWithStartPosition(emptyList(), startIndex, startPositionMs)
-            val offlineOnly = !hasValidatedInternet()
+            val offlineOnly = !canStreamOnline()
             val path = mediaItems.firstOrNull()?.mediaId?.split("/")
                 ?: return@future defaultResult
 
@@ -499,8 +514,8 @@ class MediaLibrarySessionCallback(
             ?: return defaultResult
 
         val localSongs = findLocalSearchSongs(searchQuery)
-        val onlineSongs = if (hasValidatedInternet()) findOnlineSearchSongs(searchQuery, localSongs) else emptyList()
-        val searchResults = if (hasValidatedInternet()) localSongs + onlineSongs else localSongs.filter(::isPlayableOffline)
+        val onlineSongs = if (canStreamOnline()) findOnlineSearchSongs(searchQuery, localSongs) else emptyList()
+        val searchResults = if (canStreamOnline()) localSongs + onlineSongs else localSongs.filter(::isPlayableOffline)
 
         if (searchResults.isEmpty()) {
             return defaultResult
