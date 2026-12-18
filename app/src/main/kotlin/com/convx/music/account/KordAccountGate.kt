@@ -249,11 +249,17 @@ class KordAuthRepository(private val context: Context) {
 
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
         val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
-        val session = runCatching {
-            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
+        val session = if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
+            try {
                 refresh(stored.getString("refresh_token"))
-            } else stored
-        }.getOrNull() ?: return@withContext null
+            } catch (networkError: java.io.IOException) {
+                // Keep the encrypted session and let WorkManager retry when connectivity returns.
+                throw networkError
+            } catch (_: Exception) {
+                // A rejected refresh token is an account-auth problem, not an offline retry.
+                return@withContext null
+            }
+        } else stored
         val user = session.optJSONObject("user") ?: return@withContext null
         val id = user.optString("id")
         val access = session.optString("access_token")
