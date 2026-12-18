@@ -109,35 +109,19 @@ class KordAuthRepository(private val context: Context) {
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
-        val session = try {
-            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 30L) {
-                try {
-                    refresh(stored.getString("refresh_token"))
-                } catch (networkError: java.io.IOException) {
-                    // Keep the encrypted cached identity while offline so local playback
-                    // remains available; cloud operations will retry when connectivity returns.
-                    stored
-                }
-            } else stored
-        } catch (authError: Exception) {
-            signedInInProcess = false
-            clearSession()
-            mutableState.value = KordAuthState.SignedOut
-            return@withContext
-        }
+        // Restore only the encrypted local identity. App startup must never wait for
+        // a network refresh or profile write: music remains usable while offline.
+        val session = stored
         val user = session.optJSONObject("user")
         val id = user?.optString("id").orEmpty()
         val email = user?.optString("email").orEmpty()
-        if (id.isBlank()) {
+        if (id.isBlank() || session.optString("refresh_token").isBlank()) {
             signedInInProcess = false
             clearSession()
             mutableState.value = KordAuthState.SignedOut
         } else {
             signedInInProcess = true
-            writeSession(session)
-            val kordUser = KordUser(id, email)
-            mutableState.value = KordAuthState.SignedIn(kordUser)
-            runCatching { syncAccountBasics(kordUser, session.getString("access_token")) }
+            mutableState.value = KordAuthState.SignedIn(KordUser(id, email))
         }
     }
 
