@@ -98,46 +98,25 @@ class KordAuthRepository(private val context: Context) {
     private val apiKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
     suspend fun restore() = withContext(Dispatchers.IO) {
+        // Restore the encrypted identity locally only. App startup must not contact
+        // Supabase; token refresh is deferred until an actual background sync is due.
         if (baseUrl.isBlank() || apiKey.isBlank()) {
             signedInInProcess = false
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
         val stored = runCatching { readSession() }.getOrNull()
-        if (stored == null) {
-            signedInInProcess = false
-            mutableState.value = KordAuthState.SignedOut
-            return@withContext
-        }
-        val session = try {
-            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 30L) {
-                try {
-                    refresh(stored.getString("refresh_token"))
-                } catch (networkError: java.io.IOException) {
-                    // Keep the encrypted cached identity while offline so local playback
-                    // remains available; cloud operations will retry when connectivity returns.
-                    stored
-                }
-            } else stored
-        } catch (authError: Exception) {
-            signedInInProcess = false
-            clearSession()
-            mutableState.value = KordAuthState.SignedOut
-            return@withContext
-        }
-        val user = session.optJSONObject("user")
+        val user = stored?.optJSONObject("user")
         val id = user?.optString("id").orEmpty()
         val email = user?.optString("email").orEmpty()
-        if (id.isBlank()) {
+        val refreshToken = stored?.optString("refresh_token").orEmpty()
+        if (id.isBlank() || refreshToken.isBlank()) {
             signedInInProcess = false
             clearSession()
             mutableState.value = KordAuthState.SignedOut
         } else {
             signedInInProcess = true
-            writeSession(session)
-            val kordUser = KordUser(id, email)
-            mutableState.value = KordAuthState.SignedIn(kordUser)
-            runCatching { syncAccountBasics(kordUser, session.getString("access_token")) }
+            mutableState.value = KordAuthState.SignedIn(KordUser(id, email))
         }
     }
 
@@ -434,7 +413,7 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
 
     LaunchedEffect(state) {
         if (state !is KordAuthState.SignedIn) return@LaunchedEffect
-        runCatching { KordCloudSync.sync(context.applicationContext, database, repository) }
+        // Schedule constrained background work; do not sync on every app launch.
         KordCloudSync.schedule(context.applicationContext)
     }
 
