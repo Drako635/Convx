@@ -237,11 +237,18 @@ class KordAuthRepository(private val context: Context) {
         val session = if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
             try {
                 refresh(stored.getString("refresh_token"))
-            } catch (networkError: java.io.IOException) {
-                // Keep the encrypted session and let WorkManager retry when connectivity returns.
-                throw networkError
-            } catch (_: Exception) {
-                // A rejected refresh token is an account-auth problem, not an offline retry.
+            } catch (error: Exception) {
+                val message = error.message.orEmpty()
+                val retryable = error is java.io.IOException ||
+                    Regex("\\((408|425|429|5\\d\\d)\\)").containsMatchIn(message)
+                if (retryable || !Regex("\\((400|401|403)\\)").containsMatchIn(message)) {
+                    // Preserve the cached session and retry transient or unknown failures later.
+                    throw error
+                }
+                // A definitive auth rejection requires relinking, but never blocks local playback.
+                signedInInProcess = false
+                clearSession()
+                mutableState.value = KordAuthState.SignedOut
                 return@withContext null
             }
         } else stored
