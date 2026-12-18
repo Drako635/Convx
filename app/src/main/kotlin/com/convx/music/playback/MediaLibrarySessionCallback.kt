@@ -7,6 +7,8 @@ package com.convx.music.playback
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
@@ -42,6 +44,7 @@ import com.convx.music.constants.DataSaverEnabledKey
 import com.convx.music.constants.MediaSessionConstants
 import com.convx.music.constants.SongSortType
 import com.convx.music.db.MusicDatabase
+import com.convx.music.account.KordAuthRepository
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.Song
 import com.convx.music.extensions.toMediaItem
@@ -151,10 +154,29 @@ class MediaLibrarySessionCallback(
             )
         }
 
+    private fun canStreamRemote(): Boolean {
+        if (!KordAuthRepository(context.applicationContext).hasSignedInSession()) return false
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = connectivity.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun List<Song>.availableOffline(): List<Song> {
+        val downloads = downloadUtil.downloads.value
+        return filter { song ->
+            song.song.isLocal || downloads[song.id]?.state == Download.STATE_COMPLETED
+        }
+    }
+
     private suspend fun loadChildren(parentId: String): List<MediaItem> =
         when (parentId) {
             MusicService.ROOT -> rootChildren()
-            MusicService.SONG -> database.songsByCreateDateAsc().first().map { it.toMediaItem(parentId) }
+            MusicService.SONG -> database.songsByCreateDateAsc().first()
+                .let { if (canStreamRemote()) it else it.availableOffline() }
+                .map { it.toMediaItem(parentId) }
             MusicService.ARTIST -> artistChildren()
             MusicService.ALBUM -> albumChildren()
             MusicService.PLAYLIST -> playlistRootChildren()
@@ -186,7 +208,7 @@ class MediaLibrarySessionCallback(
     private suspend fun playlistRootChildren(): List<MediaItem> {
         val likedSongCount = database.likedSongsCount().first()
         val downloadedSongCount = downloadUtil.downloads.value.size
-        val youtubePlaylists = try {
+        val youtubePlaylists = if (!canStreamRemote()) emptyList() else try {
             YouTube.home().getOrNull()?.sections
                 ?.flatMap { it.items }
                 ?.filterIsInstance<PlaylistItem>()
@@ -226,11 +248,13 @@ class MediaLibrarySessionCallback(
             else -> database.playlistSongs(playlistId).map { entries -> entries.map { it.song } }
         }.first()
 
-        return listOf(shuffleMediaItem(parentId)) + songs.map { it.toMediaItem(parentId) }
+        val visibleSongs = if (canStreamRemote()) songs else songs.availableOffline()
+        return listOf(shuffleMediaItem(parentId)) + visibleSongs.map { it.toMediaItem(parentId) }
     }
 
     private suspend fun youtubePlaylistChildren(parentId: String): List<MediaItem> {
         val playlistId = parentId.removePrefix("${MusicService.YOUTUBE_PLAYLIST}/")
+        if (!canStreamRemote()) return emptyList()
         return try {
             val songs = YouTube.playlist(playlistId).getOrNull()?.songs
                 ?.take(100)
@@ -319,6 +343,7 @@ class MediaLibrarySessionCallback(
         localSongs: List<Song>,
         searchResults: MutableList<MediaItem>,
     ) {
+        if (!canStreamRemote()) return
         try {
             val localSongIds = localSongs.mapTo(mutableSetOf()) { it.id }
             val onlineSongs = YouTube.search(query, SearchFilter.FILTER_SONG)
@@ -362,21 +387,21 @@ class MediaLibrarySessionCallback(
                 MusicService.SONG -> {
                     val songId = path.getOrNull(1) ?: return@future defaultResult
                     val allSongs = database.songsByCreateDateAsc().first()
-                    queueStartingAt(allSongs, songId, startPositionMs)
+                    queueStartingAt(if (canStreamRemote()) allSongs else allSongs.availableOffline(), songId, startPositionMs)
                 }
 
                 MusicService.ARTIST -> {
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val artistId = path.getOrNull(1) ?: return@future defaultResult
                     val songs = database.artistSongsByCreateDateAsc(artistId).first()
-                    queueStartingAt(songs, songId, startPositionMs)
+                    queueStartingAt(if (canStreamRemote()) songs else songs.availableOffline(), songId, startPositionMs)
                 }
 
                 MusicService.ALBUM -> {
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val albumId = path.getOrNull(1) ?: return@future defaultResult
                     val albumWithSongs = database.albumWithSongs(albumId).first() ?: return@future defaultResult
-                    queueStartingAt(albumWithSongs.songs, songId, startPositionMs)
+                    queueStartingAt(if (canStreamRemote()) albumWithSongs.songs else albumWithSongs.songs.availableOffline(), songId, startPositionMs)
                 }
 
                 MusicService.PLAYLIST -> {
@@ -390,18 +415,20 @@ class MediaLibrarySessionCallback(
                         }
                     }.first()
 
+                    val visibleSongs = if (canStreamRemote()) songs else songs.availableOffline()
                     if (songId == MusicService.SHUFFLE_ACTION) {
                         MediaItemsWithStartPosition(
-                            songs.shuffled().map { it.toMediaItem() },
+                            visibleSongs.shuffled().map { it.toMediaItem() },
                             0,
                             C.TIME_UNSET
                         )
                     } else {
-                        queueStartingAt(songs, songId, startPositionMs)
+                        queueStartingAt(visibleSongs, songId, startPositionMs)
                     }
                 }
 
                 MusicService.YOUTUBE_PLAYLIST -> {
+                    if (!canStreamRemote()) return@future defaultResult
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val playlistId = path.getOrNull(1) ?: return@future defaultResult
 
@@ -494,6 +521,7 @@ class MediaLibrarySessionCallback(
     }
 
     private suspend fun findOnlineSearchSongs(query: String, localSongs: List<Song>): List<Song> {
+        if (!canStreamRemote()) return emptyList()
         val matchingSongs = mutableListOf<Song>()
         val localSongIds = localSongs.mapTo(mutableSetOf()) { it.id }
         try {
