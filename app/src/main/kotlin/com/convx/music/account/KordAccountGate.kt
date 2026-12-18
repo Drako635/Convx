@@ -424,22 +424,9 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
 
     when (state) {
         is KordAuthState.SignedIn -> content()
-        KordAuthState.Loading -> MaterialTheme(
-            colorScheme = darkColorScheme(
-                background = Color(0xFF050609),
-                surface = Color(0xFF0B0E14),
-                onSurface = Color(0xFFF5F6FA),
-                primary = Color(0xFFB8C9FF),
-            )
-        ) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFF050609)) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator(color = Color(0xFFB8C9FF))
-                    Spacer(Modifier.height(12.dp))
-                    Text(if (spanish) "Iniciando Kord…" else "Starting Kord…")
-                }
-            }
-        }
+        // Keep the full music UI visible while the encrypted account session restores.
+        // No full-screen "Starting Kord" interstitial and no foreground network wait.
+        KordAuthState.Loading -> content()
         KordAuthState.SignedOut -> MaterialTheme(
             colorScheme = darkColorScheme(
                 background = Color(0xFF050609),
