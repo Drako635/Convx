@@ -7,6 +7,8 @@ package com.convx.music.playback
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.DrawableRes
@@ -77,6 +79,22 @@ class MediaLibrarySessionCallback(
         toggleStartRadio = {}
         toggleLibrary = {}
     }
+
+    /** Treat offline as a strict local/downloaded-only playback mode. */
+    private fun hasValidatedInternet(): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun isPlayableOffline(song: Song): Boolean =
+        song.song.isLocal ||
+            downloadUtil.downloads.value[song.id]?.state == Download.STATE_COMPLETED
+
+    private fun List<Song>.offlineReady(): List<Song> = filter(::isPlayableOffline)
 
     override fun onConnect(
         session: MediaSession,
@@ -355,6 +373,7 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<MediaItemsWithStartPosition> =
         scope.future(Dispatchers.IO) {
             val defaultResult = MediaItemsWithStartPosition(emptyList(), startIndex, startPositionMs)
+            val offlineOnly = !hasValidatedInternet()
             val path = mediaItems.firstOrNull()?.mediaId?.split("/")
                 ?: return@future defaultResult
 
@@ -362,21 +381,22 @@ class MediaLibrarySessionCallback(
                 MusicService.SONG -> {
                     val songId = path.getOrNull(1) ?: return@future defaultResult
                     val allSongs = database.songsByCreateDateAsc().first()
-                    queueStartingAt(allSongs, songId, startPositionMs)
+                    queueStartingAt(if (offlineOnly) allSongs.offlineReady() else allSongs, songId, startPositionMs)
                 }
 
                 MusicService.ARTIST -> {
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val artistId = path.getOrNull(1) ?: return@future defaultResult
                     val songs = database.artistSongsByCreateDateAsc(artistId).first()
-                    queueStartingAt(songs, songId, startPositionMs)
+                    queueStartingAt(if (offlineOnly) songs.offlineReady() else songs, songId, startPositionMs)
                 }
 
                 MusicService.ALBUM -> {
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val albumId = path.getOrNull(1) ?: return@future defaultResult
                     val albumWithSongs = database.albumWithSongs(albumId).first() ?: return@future defaultResult
-                    queueStartingAt(albumWithSongs.songs, songId, startPositionMs)
+                    val songs = if (offlineOnly) albumWithSongs.songs.offlineReady() else albumWithSongs.songs
+                    queueStartingAt(songs, songId, startPositionMs)
                 }
 
                 MusicService.PLAYLIST -> {
@@ -388,7 +408,7 @@ class MediaLibrarySessionCallback(
                         else -> database.playlistSongs(playlistId).map { list ->
                             list.map { it.song }
                         }
-                    }.first()
+                    }.first().let { if (offlineOnly) it.offlineReady() else it }
 
                     if (songId == MusicService.SHUFFLE_ACTION) {
                         MediaItemsWithStartPosition(
@@ -405,13 +425,22 @@ class MediaLibrarySessionCallback(
                     val songId = path.getOrNull(2) ?: return@future defaultResult
                     val playlistId = path.getOrNull(1) ?: return@future defaultResult
 
-                    val songs = try {
-                        YouTube.playlist(playlistId).getOrNull()?.songs?.map {
-                            it.toMediaItem()
-                        } ?: emptyList()
-                    } catch (e: Exception) {
-                        reportException(e)
-                        return@future defaultResult
+                    val songs = if (offlineOnly) {
+                        val cachedPlaylist = database.playlistByBrowseId(playlistId).first()
+                            ?: return@future defaultResult
+                        database.playlistSongs(cachedPlaylist.playlist.id).first()
+                            .map { it.song }
+                            .offlineReady()
+                            .map { it.toMediaItem() }
+                    } else {
+                        try {
+                            YouTube.playlist(playlistId).getOrNull()?.songs?.map {
+                                it.toMediaItem()
+                            } ?: emptyList()
+                        } catch (e: Exception) {
+                            reportException(e)
+                            return@future defaultResult
+                        }
                     }
 
                     if (songId == MusicService.SHUFFLE_ACTION) {
@@ -439,11 +468,15 @@ class MediaLibrarySessionCallback(
         songs: List<Song>,
         songId: String,
         startPositionMs: Long,
-    ) = MediaItemsWithStartPosition(
-        songs.map { it.toMediaItem() },
-        songs.indexOfFirst { it.id == songId }.coerceAtLeast(0),
-        startPositionMs,
-    )
+    ): MediaItemsWithStartPosition {
+        val index = songs.indexOfFirst { it.id == songId }
+        if (index < 0) return MediaItemsWithStartPosition(emptyList(), 0, startPositionMs)
+        return MediaItemsWithStartPosition(
+            songs.map { it.toMediaItem() },
+            index,
+            startPositionMs,
+        )
+    }
 
     private suspend fun resolveSearchItems(
         path: List<String>,
@@ -458,8 +491,8 @@ class MediaLibrarySessionCallback(
             ?: return defaultResult
 
         val localSongs = findLocalSearchSongs(searchQuery)
-        val onlineSongs = findOnlineSearchSongs(searchQuery, localSongs)
-        val searchResults = localSongs + onlineSongs
+        val onlineSongs = if (hasValidatedInternet()) findOnlineSearchSongs(searchQuery, localSongs) else emptyList()
+        val searchResults = if (hasValidatedInternet()) localSongs + onlineSongs else localSongs.filter(::isPlayableOffline)
 
         if (searchResults.isEmpty()) {
             return defaultResult
