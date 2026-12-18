@@ -420,8 +420,9 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
     LaunchedEffect(repository) { repository.restore() }
 
     LaunchedEffect(state) {
-        val signedIn = state as? KordAuthState.SignedIn ?: return@LaunchedEffect
-        runCatching { KordCloudSync.sync(context.applicationContext, database, repository) }
+        if (state !is KordAuthState.SignedIn) return@LaunchedEffect
+        // Scheduling is local; the constrained worker checks pending changes before
+        // refreshing credentials or making any Supabase request.
         KordCloudSync.schedule(context.applicationContext)
     }
 
