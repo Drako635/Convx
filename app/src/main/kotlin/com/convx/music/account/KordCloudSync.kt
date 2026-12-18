@@ -68,9 +68,15 @@ internal object KordCloudSync {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
     }
 
-    suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) =
+    suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) {
         syncMutex.withLock {
             withContext(Dispatchers.IO) {
+                syncLocked(context, database, auth)
+            }
+        }
+    }
+
+    private suspend fun syncLocked(context: Context, database: MusicDatabase, auth: KordAuthRepository) {
             val userId = auth.cachedUserId() ?: return@withLock
             val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
             val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -205,8 +211,7 @@ internal object KordCloudSync {
             )
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
             invokeSmartProfile(baseUrl, apiKey, token)
-            }
-        }
+    }
 
     /**
      * Restores Kord-catalog plays from other devices. Local-file events are excluded because
