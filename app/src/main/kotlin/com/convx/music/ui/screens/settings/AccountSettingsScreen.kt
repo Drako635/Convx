@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.convx.music.account.KordAuthRepository
 import com.convx.music.account.KordAuthState
+import com.convx.music.account.KordCloudSync
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountSettingsScreen(
@@ -142,6 +143,7 @@ fun AccountSettingsScreen(
                                     kordAuthScope.launch {
                                         kordAuthBusy = true
                                         runCatching { kordAuthRepository.signInWithGoogle(context) }
+                                            .onSuccess { KordCloudSync.schedule(context.applicationContext) }
                                             .onFailure {
                                                 android.widget.Toast.makeText(
                                                     context,
