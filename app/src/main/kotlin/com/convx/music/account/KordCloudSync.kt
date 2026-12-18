@@ -3,8 +3,11 @@ package com.convx.music.account
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -34,6 +37,7 @@ internal object KordCloudSync {
     private const val PREFS = "kord_cloud_sync"
     private const val DEVICE_KEY = "device_id"
     private const val PERIODIC_WORK = "kord_cloud_sync_periodic"
+    private const val IMMEDIATE_WORK = "kord_cloud_sync_immediate"
 
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
@@ -42,7 +46,13 @@ internal object KordCloudSync {
         val request = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        val workManager = WorkManager.getInstance(context)
+        val immediate = OneTimeWorkRequestBuilder<KordCloudSyncWorker>()
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        workManager.enqueueUniqueWork(IMMEDIATE_WORK, ExistingWorkPolicy.KEEP, immediate)
+        workManager.enqueueUniquePeriodicWork(
             PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.KEEP,
             request,
@@ -716,6 +726,7 @@ internal class KordCloudSyncWorker(
         KordCloudSync.sync(applicationContext, database, auth)
         Result.success()
     } catch (error: Exception) {
-        if (runAttemptCount < 5) Result.retry() else Result.failure()
+        // Keep pending offline changes durable; WorkManager retries with backoff.
+        Result.retry()
     }
 }
