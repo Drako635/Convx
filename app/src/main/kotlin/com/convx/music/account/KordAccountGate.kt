@@ -231,6 +231,12 @@ class KordAuthRepository(private val context: Context) {
         }.getOrDefault(false)
     }
 
+    /** Reads the locally encrypted account identity without refreshing or contacting Supabase. */
+    internal fun cachedUserId(): String? = runCatching {
+        readSession()?.optJSONObject("user")?.optString("id")
+            ?.takeIf { !it.isNullOrBlank() && it != "null" }
+    }.getOrNull()
+
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
         val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
         val session = runCatching {
