@@ -55,6 +55,9 @@ import com.convx.music.viewmodels.AccountSettingsViewModel
 import com.convx.music.viewmodels.HomeViewModel
 import com.convx.music.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import com.convx.music.account.KordAuthRepository
+import com.convx.music.account.KordAuthState
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AccountSettingsScreen(
@@ -63,6 +66,12 @@ fun AccountSettingsScreen(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val kordAuthRepository = remember(context) { KordAuthRepository(context.applicationContext) }
+    val kordAuthState by kordAuthRepository.state.collectAsState()
+    val kordAuthScope = rememberCoroutineScope()
+    var kordAuthBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(kordAuthRepository) { kordAuthRepository.restore() }
 
     val (accountNamePref, _) = rememberPreference(AccountNameKey, "")
     val (accountEmail, _) = rememberPreference(AccountEmailKey, "")
@@ -105,6 +114,63 @@ fun AccountSettingsScreen(
         pageColor = AppTheme.colorScheme.background,
         horizontalPadding = 16.dp,
     ) {
+            IosSettingsGroup(
+                title = "Kord",
+                items = buildList {
+                    add(
+                        IosSettingsItem(
+                            title = {
+                                Text(
+                                    when (kordAuthState) {
+                                        is KordAuthState.SignedIn -> "Cuenta de Kord vinculada"
+                                        KordAuthState.Loading -> "Verificando cuenta de Kord…"
+                                        KordAuthState.SignedOut -> "Vincular cuenta de Kord"
+                                    }
+                                )
+                            },
+                            description = {
+                                Text(
+                                    when (val auth = kordAuthState) {
+                                        is KordAuthState.SignedIn -> auth.user.email.ifBlank { "Sincronización segura activada" }
+                                        KordAuthState.Loading -> "La biblioteca local sigue disponible mientras se verifica la sesión."
+                                        KordAuthState.SignedOut -> "Vinculá Google una vez para sincronizar entre dispositivos. Kord funciona sin conexión."
+                                    }
+                                )
+                            },
+                            onClick = {
+                                if (kordAuthState is KordAuthState.SignedOut && !kordAuthBusy) {
+                                    kordAuthScope.launch {
+                                        kordAuthBusy = true
+                                        runCatching { kordAuthRepository.signInWithGoogle(context) }
+                                            .onFailure {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    it.message ?: "No se pudo vincular la cuenta de Kord.",
+                                                    android.widget.Toast.LENGTH_LONG,
+                                                ).show()
+                                            }
+                                        kordAuthBusy = false
+                                    }
+                                }
+                            },
+                        )
+                    )
+                    if (kordAuthState is KordAuthState.SignedIn) {
+                        add(
+                            IosSettingsItem(
+                                title = { Text("Desvincular cuenta de Kord") },
+                                description = { Text("La música local y las descargas permanecen en este dispositivo.") },
+                                onClick = {
+                                    kordAuthScope.launch { kordAuthRepository.signOut() }
+                                },
+                            )
+                        )
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // Account Profile Section
             IosSettingsGroup(
                 title = "YouTube Music",
