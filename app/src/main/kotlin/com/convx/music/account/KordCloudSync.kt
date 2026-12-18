@@ -59,6 +59,11 @@ internal object KordCloudSync {
         )
     }
 
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(IMMEDIATE_WORK)
+        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
+    }
+
     suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) =
         withContext(Dispatchers.IO) {
             val (user, token) = auth.sessionForSync() ?: return@withContext
