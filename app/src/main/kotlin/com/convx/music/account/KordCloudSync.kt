@@ -77,10 +77,10 @@ internal object KordCloudSync {
     }
 
     private suspend fun syncLocked(context: Context, database: MusicDatabase, auth: KordAuthRepository) {
-            val userId = auth.cachedUserId() ?: return@withLock
+            val userId = auth.cachedUserId() ?: return
             val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
             val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
-            if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withLock
+            if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return
 
             val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val lastHistoryCursor = preferences.getLong("history_cursor_" + userId, 0L)
@@ -91,15 +91,15 @@ internal object KordCloudSync {
             val lastFullSync = preferences.getLong("last_full_sync_" + userId, 0L)
             val remotePollDue = System.currentTimeMillis() - lastFullSync >= TimeUnit.HOURS.toMillis(6)
             if (!hasPendingHistory && currentLikesHash == lastLikesHash && !remotePollDue) {
-                return@withLock
+                return
             }
 
             // Refresh the token only after a real local change or the scheduled remote poll is due.
-            val (user, token) = auth.sessionForSync() ?: return@withLock
-            if (user.id != userId) return@withLock
+            val (user, token) = auth.sessionForSync() ?: return
+            if (user.id != userId) return
             if (!isCloudSyncEnabled(baseUrl, apiKey, token, user.id)) {
                 preferences.edit().putLong("last_full_sync_" + user.id, System.currentTimeMillis()).apply()
-                return@withLock
+                return
             }
 
             val deviceId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
