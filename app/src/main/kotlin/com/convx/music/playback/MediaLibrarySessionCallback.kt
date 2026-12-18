@@ -204,7 +204,9 @@ class MediaLibrarySessionCallback(
     private suspend fun playlistRootChildren(): List<MediaItem> {
         val likedSongCount = database.likedSongsCount().first()
         val downloadedSongCount = downloadUtil.downloads.value.size
-        val youtubePlaylists = try {
+        val youtubePlaylists = if (!hasValidatedInternet()) {
+            emptyList()
+        } else try {
             YouTube.home().getOrNull()?.sections
                 ?.flatMap { it.items }
                 ?.filterIsInstance<PlaylistItem>()
@@ -225,11 +227,13 @@ class MediaLibrarySessionCallback(
     private suspend fun nestedChildren(parentId: String): List<MediaItem> = when {
         parentId.startsWith("${MusicService.ARTIST}/") ->
             database.artistSongsByCreateDateAsc(parentId.removePrefix("${MusicService.ARTIST}/"))
-                .first().map { it.toMediaItem(parentId) }
+                .first().let { if (hasValidatedInternet()) it else it.offlineReady() }
+                .map { it.toMediaItem(parentId) }
 
         parentId.startsWith("${MusicService.ALBUM}/") ->
             database.albumSongs(parentId.removePrefix("${MusicService.ALBUM}/"))
-                .first().map { it.toMediaItem(parentId) }
+                .first().let { if (hasValidatedInternet()) it else it.offlineReady() }
+                .map { it.toMediaItem(parentId) }
 
         parentId.startsWith("${MusicService.PLAYLIST}/") -> playlistChildren(parentId)
         parentId.startsWith("${MusicService.YOUTUBE_PLAYLIST}/") -> youtubePlaylistChildren(parentId)
@@ -242,14 +246,20 @@ class MediaLibrarySessionCallback(
             PlaylistEntity.LIKED_PLAYLIST_ID -> database.likedSongs(SongSortType.CREATE_DATE, true)
             PlaylistEntity.DOWNLOADED_PLAYLIST_ID -> downloadedSongs()
             else -> database.playlistSongs(playlistId).map { entries -> entries.map { it.song } }
-        }.first()
+        }.first().let { if (hasValidatedInternet()) it else it.offlineReady() }
 
         return listOf(shuffleMediaItem(parentId)) + songs.map { it.toMediaItem(parentId) }
     }
 
     private suspend fun youtubePlaylistChildren(parentId: String): List<MediaItem> {
         val playlistId = parentId.removePrefix("${MusicService.YOUTUBE_PLAYLIST}/")
-        return try {
+        return if (!hasValidatedInternet()) {
+            val cachedPlaylist = database.playlistByBrowseId(playlistId).first() ?: return emptyList()
+            val songs = database.playlistSongs(cachedPlaylist.playlist.id).first()
+                .map { it.song }
+                .offlineReady()
+            listOf(shuffleMediaItem(parentId)) + songs.map { it.toMediaItem(parentId) }
+        } else try {
             val songs = YouTube.playlist(playlistId).getOrNull()?.songs
                 ?.take(100)
                 ?.filterExplicit(context.dataStore.get(HideExplicitKey, false))
