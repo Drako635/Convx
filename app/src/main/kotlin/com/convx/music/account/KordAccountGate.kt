@@ -276,6 +276,7 @@ class KordAuthRepository(private val context: Context) {
         }
         signedInInProcess = false
         clearSession()
+        KordCloudSync.cancel(context)
         mutableState.value = KordAuthState.SignedOut
     }
 
