@@ -729,11 +729,10 @@ internal class KordCloudSyncWorker(
         val database = GlobalContext.get().get<MusicDatabase>()
         val auth = KordAuthRepository(applicationContext)
         auth.restore()
-        auth.restore()
         KordCloudSync.sync(applicationContext, database, auth)
         Result.success()
     } catch (error: Exception) {
         // Network loss, expired access tokens, and temporary server errors remain queued.
-        if (runAttemptCount < 10) Result.retry() else Result.retry()
+        if (runAttemptCount < 10) Result.retry() else Result.failure()
     }
 }
