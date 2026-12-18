@@ -11,10 +11,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.convx.music.constants.SongSortType
+import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.Event
 import com.convx.music.db.entities.PlaylistSongMap
+import com.convx.music.library.DataStorePendingPlaylistDeletionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -43,9 +45,6 @@ internal object KordCloudSync {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val workManager = WorkManager.getInstance(context)
-
-        // One-shot work runs as soon as Android has a usable network. If offline,
-        // WorkManager keeps it pending instead of polling Kord from the foreground.
         val reconnectRequest = OneTimeWorkRequestBuilder<KordCloudSyncWorker>()
             .setConstraints(constraints)
             .build()
@@ -54,7 +53,6 @@ internal object KordCloudSync {
             ExistingWorkPolicy.KEEP,
             reconnectRequest,
         )
-
         val periodicRequest = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
@@ -166,7 +164,66 @@ internal object KordCloudSync {
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
             preferences.edit().putBoolean("likes_initialized_" + user.id, true).apply()
 
-            // Kord playlists are device-local only. Never upload or restore playlist rows from Supabase.
+            // Retry queued local-playlist deletions before pulling remote rows; the queue survives offline periods.
+            val deletionQueue = DataStorePendingPlaylistDeletionRepository(context)
+            val pendingLocalPlaylistDeletes = deletionQueue.pendingBrowseIds()
+                .filter { it.startsWith("LP") && it !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL") }
+                .toSet()
+            if (pendingLocalPlaylistDeletes.isNotEmpty()) {
+                deleteCloudPlaylistsByClientKeys(
+                    baseUrl, apiKey, token, user.id, pendingLocalPlaylistDeletes.toList()
+                )
+                deletionQueue.removePendingBrowseIds(pendingLocalPlaylistDeletes)
+            }
+
+            // Apply tombstones from other devices before uploading local rows, so stale offline
+            // copies are removed instead of resurrecting a playlist deleted elsewhere.
+            pullCloudPlaylistTombstones(baseUrl, apiKey, token, user.id, database)
+
+            val localPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
+                .filter { playlist ->
+                    val entity = playlist.playlist
+                    entity.isEditable && entity.browseId == null &&
+                        entity.id !in setOf("LP_LIKED", "LP_DOWNLOADED", "LP_TOP", "LP_CACHED", "LP_UPLOADED", "LP_LOCAL")
+                }
+            localPlaylists.forEach { playlist ->
+                val entity = playlist.playlist
+                val remoteId = upsertPlaylist(
+                    baseUrl = baseUrl,
+                    apiKey = apiKey,
+                    token = token,
+                    userId = user.id,
+                    localKey = entity.id,
+                    name = entity.name,
+                    description = entity.description,
+                    artworkUrl = safeArtworkUrl(entity.thumbnailUrl),
+                    updatedAt = entity.lastUpdateTime?.atZone(ZoneId.systemDefault())?.toInstant()?.toString(),
+                ) ?: return@forEach
+                val tracks = database.playlistSongs(entity.id).first()
+                val trackRows = JSONArray()
+                val trackKeys = mutableListOf<String>()
+                tracks.forEachIndexed { position, entry ->
+                    val metadata = entry.song.song
+                    val artists = entry.song.artists.joinToString(", ") { it.name }
+                    val key = trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName)
+                    trackKeys += key
+                    trackRows.put(
+                        JSONObject()
+                            .put("playlist_id", remoteId)
+                            .put("user_id", user.id)
+                            .put("track_key", trackKey(metadata.id, metadata.isLocal, metadata.title, artists, metadata.albumName))
+                            .put("title", metadata.title)
+                            .put("artist", artists)
+                            .put("album", metadata.albumName)
+                            .put("source", if (metadata.isLocal) "local" else "kord")
+                            .put("position", position)
+                    )
+                }
+                postRows(baseUrl, apiKey, token, "kord_playlist_tracks", "playlist_id,track_key", trackRows)
+                deleteMissingPlaylistTracks(baseUrl, apiKey, token, user.id, remoteId, trackKeys)
+            }
+
+            pullCloudPlaylists(baseUrl, apiKey, token, user.id, database)
 
             val device = JSONArray().put(
                 JSONObject()
@@ -732,7 +789,7 @@ internal class KordCloudSyncWorker(
         KordCloudSync.sync(applicationContext, database, auth)
         Result.success()
     } catch (error: Exception) {
-        // Network loss, expired access tokens, and temporary server errors remain queued.
+        // Keep transient network/auth-refresh failures queued for Android's backoff scheduler.
         if (runAttemptCount < 10) Result.retry() else Result.failure()
     }
 }
