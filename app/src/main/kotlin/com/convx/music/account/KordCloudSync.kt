@@ -16,6 +16,7 @@ import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.Event
 import com.convx.music.db.entities.PlaylistSongMap
+import com.convx.music.db.entities.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ internal object KordCloudSync {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
         val workManager = WorkManager.getInstance(context)
@@ -70,12 +71,30 @@ internal object KordCloudSync {
     suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) =
         syncMutex.withLock {
             withContext(Dispatchers.IO) {
-            val (user, token) = auth.sessionForSync() ?: return@withContext
+            val userId = auth.cachedUserId() ?: return@withContext
             val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
             val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
             if (!baseUrl.startsWith("https://") || apiKey.isBlank()) return@withContext
 
-            if (!isCloudSyncEnabled(baseUrl, apiKey, token, user.id)) return@withContext
+            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val lastHistoryCursor = preferences.getLong("history_cursor_" + userId, 0L)
+            val hasPendingHistory = database.historyEventsAfterId(afterId = lastHistoryCursor, limit = 1).isNotEmpty()
+            val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
+            val currentLikesHash = likedSongsFingerprint(likedSongs)
+            val lastLikesHash = preferences.getString("likes_hash_" + userId, null)
+            val lastFullSync = preferences.getLong("last_full_sync_" + userId, 0L)
+            val remotePollDue = System.currentTimeMillis() - lastFullSync >= TimeUnit.HOURS.toMillis(6)
+            if (!hasPendingHistory && currentLikesHash == lastLikesHash && !remotePollDue) {
+                return@withContext
+            }
+
+            // Refresh the token only after a real local change or the scheduled remote poll is due.
+            val (user, token) = auth.sessionForSync() ?: return@withContext
+            if (user.id != userId) return@withContext
+            if (!isCloudSyncEnabled(baseUrl, apiKey, token, user.id)) {
+                preferences.edit().putLong("last_full_sync_" + user.id, System.currentTimeMillis()).apply()
+                return@withContext
+            }
 
             val deviceId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(DEVICE_KEY, null)
@@ -84,7 +103,6 @@ internal object KordCloudSync {
                         .putString(DEVICE_KEY, it).apply()
                 }
 
-            val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             var historyCursor = preferences.getLong("history_cursor_" + user.id, 0L)
             while (true) {
                 val events = database.historyEventsAfterId(afterId = historyCursor, limit = 500)
@@ -131,7 +149,6 @@ internal object KordCloudSync {
             // Cloud event UUIDs are unique in Room, so retries never duplicate plays.
             pullCloudHistory(baseUrl, apiKey, token, user.id, deviceId, database, preferences)
 
-            val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
             val savedRows = JSONArray()
             likedSongs.forEach { song ->
                 val metadata = song.song
@@ -167,7 +184,14 @@ internal object KordCloudSync {
                 )
             }
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
-            preferences.edit().putBoolean("likes_initialized_" + user.id, true).apply()
+            val finalLikesHash = likedSongsFingerprint(
+                database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
+            )
+            preferences.edit()
+                .putBoolean("likes_initialized_" + user.id, true)
+                .putString("likes_hash_" + user.id, finalLikesHash)
+                .putLong("last_full_sync_" + user.id, System.currentTimeMillis())
+                .apply()
 
             // Kord playlists are device-local only. Never upload or restore playlist rows from Supabase.
 
@@ -672,6 +696,22 @@ internal object KordCloudSync {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun likedSongsFingerprint(songs: List<Song>): String {
+        val keys = songs.map { song ->
+            val metadata = song.song
+            trackKey(
+                metadata.id,
+                metadata.isLocal,
+                metadata.title,
+                song.artists.joinToString(", ") { it.name },
+                metadata.albumName,
+            )
+        }.sorted()
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(keys.joinToString("\n").toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun safeArtworkUrl(value: String?): String? =
