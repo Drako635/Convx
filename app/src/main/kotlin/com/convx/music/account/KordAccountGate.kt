@@ -109,22 +109,10 @@ class KordAuthRepository(private val context: Context) {
             mutableState.value = KordAuthState.SignedOut
             return@withContext
         }
-        val session = try {
-            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 30L) {
-                try {
-                    refresh(stored.getString("refresh_token"))
-                } catch (networkError: java.io.IOException) {
-                    // Keep the encrypted cached identity while offline so local playback
-                    // remains available; cloud operations will retry when connectivity returns.
-                    stored
-                }
-            } else stored
-        } catch (authError: Exception) {
-            signedInInProcess = false
-            clearSession()
-            mutableState.value = KordAuthState.SignedOut
-            return@withContext
-        }
+        // Restore the encrypted local identity without contacting Kord/Supabase.
+        // Token refresh is deferred to the network-constrained background sync worker.
+        // This lets the app open immediately in airplane mode and keeps local playback available.
+        val session = stored
         val user = session.optJSONObject("user")
         val id = user?.optString("id").orEmpty()
         val email = user?.optString("email").orEmpty()
@@ -137,7 +125,7 @@ class KordAuthRepository(private val context: Context) {
             writeSession(session)
             val kordUser = KordUser(id, email)
             mutableState.value = KordAuthState.SignedIn(kordUser)
-            runCatching { syncAccountBasics(kordUser, session.getString("access_token")) }
+            // Cloud profile work is handled by the background sync worker.
         }
     }
 
@@ -249,11 +237,10 @@ class KordAuthRepository(private val context: Context) {
 
     internal suspend fun sessionForSync(): Pair<KordUser, String>? = withContext(Dispatchers.IO) {
         val stored = runCatching { readSession() }.getOrNull() ?: return@withContext null
-        val session = runCatching {
-            if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
-                refresh(stored.getString("refresh_token"))
-            } else stored
-        }.getOrNull() ?: return@withContext null
+        // Do not swallow refresh failures: WorkManager must retry when connectivity returns.
+        val session = if (stored.optLong("expires_at", 0L) <= System.currentTimeMillis() / 1000L + 60L) {
+            refresh(stored.getString("refresh_token"))
+        } else stored
         val user = session.optJSONObject("user") ?: return@withContext null
         val id = user.optString("id")
         val access = session.optString("access_token")
@@ -431,7 +418,7 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
 
     LaunchedEffect(state) {
         val signedIn = state as? KordAuthState.SignedIn ?: return@LaunchedEffect
-        runCatching { KordCloudSync.sync(context.applicationContext, database, repository) }
+        // Schedule network work and return immediately; never hold the UI on cloud connectivity.
         KordCloudSync.schedule(context.applicationContext)
     }
 
@@ -449,7 +436,7 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     CircularProgressIndicator(color = Color(0xFFB8C9FF))
                     Spacer(Modifier.height(12.dp))
-                    Text(if (spanish) "Conectando con Kord…" else "Connecting to Kord…")
+                    Text(if (spanish) "Iniciando Kord…" else "Starting Kord…")
                 }
             }
         }
