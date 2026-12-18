@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -34,18 +36,32 @@ internal object KordCloudSync {
     private const val PREFS = "kord_cloud_sync"
     private const val DEVICE_KEY = "device_id"
     private const val PERIODIC_WORK = "kord_cloud_sync_periodic"
+    private const val CONNECTIVITY_WORK = "kord_cloud_sync_when_online"
 
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
+        val workManager = WorkManager.getInstance(context)
+
+        // One-shot work runs as soon as Android has a usable network. If offline,
+        // WorkManager keeps it pending instead of polling Kord from the foreground.
+        val reconnectRequest = OneTimeWorkRequestBuilder<KordCloudSyncWorker>()
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        workManager.enqueueUniqueWork(
+            CONNECTIVITY_WORK,
+            ExistingWorkPolicy.KEEP,
+            reconnectRequest,
+        )
+
+        val periodicRequest = PeriodicWorkRequestBuilder<KordCloudSyncWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        workManager.enqueueUniquePeriodicWork(
             PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.KEEP,
-            request,
+            periodicRequest,
         )
     }
 
@@ -713,9 +729,11 @@ internal class KordCloudSyncWorker(
         val database = GlobalContext.get().get<MusicDatabase>()
         val auth = KordAuthRepository(applicationContext)
         auth.restore()
+        auth.restore()
         KordCloudSync.sync(applicationContext, database, auth)
         Result.success()
     } catch (error: Exception) {
-        if (runAttemptCount < 5) Result.retry() else Result.failure()
+        // Network loss, expired access tokens, and temporary server errors remain queued.
+        if (runAttemptCount < 10) Result.retry() else Result.retry()
     }
 }
