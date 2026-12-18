@@ -20,6 +20,10 @@ on:
   pull_request:
     branches: [ '**' ]
 
+concurrency:
+  group: kord-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build_debug:
     name: Build Optimized ARM64 GMS Debug
