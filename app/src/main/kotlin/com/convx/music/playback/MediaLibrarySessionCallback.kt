@@ -522,10 +522,11 @@ class MediaLibrarySessionCallback(
         }
 
         val targetIndex = searchResults.indexOfFirst { it.id == songId }
+        if (targetIndex < 0) return defaultResult
 
         return MediaItemsWithStartPosition(
             searchResults.map { it.toMediaItem() },
-            if (targetIndex >= 0) targetIndex else 0,
+            targetIndex,
             C.TIME_UNSET
         )
     }
