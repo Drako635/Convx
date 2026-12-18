@@ -45,6 +45,7 @@ import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.Song
 import com.convx.music.extensions.toMediaItem
+import com.convx.music.extensions.isInternetConnected
 import com.convx.music.extensions.toggleRepeatMode
 import com.convx.music.models.toMediaMetadata
 import com.convx.music.utils.dataStore
@@ -154,7 +155,9 @@ class MediaLibrarySessionCallback(
     private suspend fun loadChildren(parentId: String): List<MediaItem> =
         when (parentId) {
             MusicService.ROOT -> rootChildren()
-            MusicService.SONG -> database.songsByCreateDateAsc().first().map { it.toMediaItem(parentId) }
+            MusicService.SONG -> database.songsByCreateDateAsc().first()
+                .filter { isOfflineAvailable(it) || context.isInternetConnected() }
+                .map { it.toMediaItem(parentId) }
             MusicService.ARTIST -> artistChildren()
             MusicService.ALBUM -> albumChildren()
             MusicService.PLAYLIST -> playlistRootChildren()
@@ -183,10 +186,18 @@ class MediaLibrarySessionCallback(
         )
     }
 
+    private fun isOfflineAvailable(song: Song): Boolean {
+        val metadata = song.song
+        return metadata.isLocal || metadata.isDownloaded ||
+            downloadUtil.downloads.value[metadata.id]?.state == Download.STATE_COMPLETED
+    }
+
     private suspend fun playlistRootChildren(): List<MediaItem> {
         val likedSongCount = database.likedSongsCount().first()
         val downloadedSongCount = downloadUtil.downloads.value.size
-        val youtubePlaylists = try {
+        val youtubePlaylists = if (!context.isInternetConnected()) {
+            emptyList()
+        } else try {
             YouTube.home().getOrNull()?.sections
                 ?.flatMap { it.items }
                 ?.filterIsInstance<PlaylistItem>()
@@ -224,13 +235,18 @@ class MediaLibrarySessionCallback(
             PlaylistEntity.LIKED_PLAYLIST_ID -> database.likedSongs(SongSortType.CREATE_DATE, true)
             PlaylistEntity.DOWNLOADED_PLAYLIST_ID -> downloadedSongs()
             else -> database.playlistSongs(playlistId).map { entries -> entries.map { it.song } }
-        }.first()
+        }.first().filter { isOfflineAvailable(it) || context.isInternetConnected() }
 
         return listOf(shuffleMediaItem(parentId)) + songs.map { it.toMediaItem(parentId) }
     }
 
     private suspend fun youtubePlaylistChildren(parentId: String): List<MediaItem> {
         val playlistId = parentId.removePrefix("${MusicService.YOUTUBE_PLAYLIST}/")
+        if (!context.isInternetConnected()) {
+            val cached = database.playlistSongs(playlistId).first().map { it.song }
+                .filter { isOfflineAvailable(it) }
+            return listOf(shuffleMediaItem(parentId)) + cached.map { it.toMediaItem(parentId) }
+        }
         return try {
             val songs = YouTube.playlist(playlistId).getOrNull()?.songs
                 ?.take(100)
@@ -319,6 +335,7 @@ class MediaLibrarySessionCallback(
         localSongs: List<Song>,
         searchResults: MutableList<MediaItem>,
     ) {
+        if (!context.isInternetConnected()) return
         try {
             val localSongIds = localSongs.mapTo(mutableSetOf()) { it.id }
             val onlineSongs = YouTube.search(query, SearchFilter.FILTER_SONG)
