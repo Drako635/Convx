@@ -726,7 +726,9 @@ internal class KordCloudSyncWorker(
         KordCloudSync.sync(applicationContext, database, auth)
         Result.success()
     } catch (error: Exception) {
-        // Keep pending offline changes durable; WorkManager retries with backoff.
-        Result.retry()
+        val message = error.message.orEmpty()
+        val retryable = error is java.io.IOException ||
+            Regex("\\((408|425|429|5\\d\\d)\\)").containsMatchIn(message)
+        if (retryable) Result.retry() else Result.failure()
     }
 }
