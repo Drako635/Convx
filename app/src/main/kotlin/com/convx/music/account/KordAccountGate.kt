@@ -430,18 +430,15 @@ fun KordAccountGate(database: MusicDatabase, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { KordAuthRepository(context.applicationContext) }
     val state by repository.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val spanish = remember { java.util.Locale.getDefault().language == "es" }
     LaunchedEffect(repository) { repository.restore() }
 
     LaunchedEffect(state) {
-        val signedIn = state as? KordAuthState.SignedIn ?: return@LaunchedEffect
+        if (state !is KordAuthState.SignedIn) return@LaunchedEffect
         runCatching { KordCloudSync.sync(context.applicationContext, database, repository) }
         KordCloudSync.schedule(context.applicationContext)
     }
 
     // Kord is offline-first: authentication must never block local playback or library access.
     // The account can be linked or managed later from Settings > Account.
-    content()}
+    content()
+}
