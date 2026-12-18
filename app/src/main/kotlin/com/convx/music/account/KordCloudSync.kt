@@ -19,6 +19,8 @@ import com.convx.music.db.entities.PlaylistSongMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import org.koin.core.context.GlobalContext
@@ -38,6 +40,7 @@ internal object KordCloudSync {
     private const val DEVICE_KEY = "device_id"
     private const val PERIODIC_WORK = "kord_cloud_sync_periodic"
     private const val IMMEDIATE_WORK = "kord_cloud_sync_immediate"
+    private val syncMutex = Mutex()
 
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
@@ -65,7 +68,8 @@ internal object KordCloudSync {
     }
 
     suspend fun sync(context: Context, database: MusicDatabase, auth: KordAuthRepository) =
-        withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            withContext(Dispatchers.IO) {
             val (user, token) = auth.sessionForSync() ?: return@withContext
             val baseUrl = com.convx.music.BuildConfig.SUPABASE_URL.trimEnd('/')
             val apiKey = com.convx.music.BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -177,6 +181,7 @@ internal object KordCloudSync {
             )
             postRows(baseUrl, apiKey, token, "device_sessions", "user_id,device_key", device)
             invokeSmartProfile(baseUrl, apiKey, token)
+            }
         }
 
     /**
