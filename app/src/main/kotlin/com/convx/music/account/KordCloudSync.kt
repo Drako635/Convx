@@ -16,6 +16,7 @@ import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.PlaylistEntity
 import com.convx.music.db.entities.Event
 import com.convx.music.db.entities.PlaylistSongMap
+import com.convx.music.db.entities.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -169,11 +170,10 @@ internal object KordCloudSync {
                 )
             }
             pullSavedTracks(baseUrl, apiKey, token, user.id, database)
+            val refreshedLikes = database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
             preferences.edit()
                 .putBoolean("likes_initialized_" + user.id, true)
-                .putString("likes_hash_" + user.id, likedSongsFingerprint(
-                    database.likedSongs(SongSortType.CREATE_DATE, descending = true).first()
-                ))
+                .putString("likes_hash_" + user.id, likedSongsFingerprint(refreshedLikes))
                 .putLong("last_full_sync_" + user.id, System.currentTimeMillis())
                 .apply()
 
@@ -679,6 +679,22 @@ internal object KordCloudSync {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun likedSongsFingerprint(songs: List<Song>): String {
+        val keys = songs.map { song ->
+            val metadata = song.song
+            trackKey(
+                metadata.id,
+                metadata.isLocal,
+                metadata.title,
+                song.artists.joinToString(", ") { it.name },
+                metadata.albumName,
+            )
+        }.sorted()
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(keys.joinToString("\n").toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     private fun safeArtworkUrl(value: String?): String? =
