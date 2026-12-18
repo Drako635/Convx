@@ -450,11 +450,9 @@ class MediaLibrarySessionCallback(
                             C.TIME_UNSET
                         )
                     } else {
-                        MediaItemsWithStartPosition(
-                            songs,
-                            songs.indexOfFirst { it.mediaId.endsWith(songId) }.takeIf { it != -1 } ?: 0,
-                            C.TIME_UNSET
-                        )
+                        val targetIndex = songs.indexOfFirst { it.mediaId.endsWith(songId) }
+                        if (targetIndex < 0) defaultResult
+                        else MediaItemsWithStartPosition(songs, targetIndex, C.TIME_UNSET)
                     }
                 }
 
