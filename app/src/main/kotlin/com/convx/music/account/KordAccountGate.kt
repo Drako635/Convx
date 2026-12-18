@@ -280,7 +280,7 @@ class KordAuthRepository(private val context: Context) {
         mutableState.value = KordAuthState.SignedOut
     }
 
-    private suspend fun acceptSession(response: JSONObject) {
+    private suspend fun acceptSession(response: JSONObject) = withContext(Dispatchers.IO) {
         val user = response.optJSONObject("user") ?: error("Supabase no devolvió el usuario.")
         val access = response.optString("access_token")
         val refresh = response.optString("refresh_token")
