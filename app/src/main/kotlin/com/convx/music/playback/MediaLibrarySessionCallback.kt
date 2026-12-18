@@ -319,7 +319,8 @@ class MediaLibrarySessionCallback(
             }
 
             try {
-                val localSongs = findLocalSearchSongs(query)
+                val foundLocalSongs = findLocalSearchSongs(query)
+                val localSongs = if (canStreamRemote()) foundLocalSongs else foundLocalSongs.availableOffline()
                 val searchResults = localSongs.map { song ->
                     song.toMediaItem(
                         path = "${MusicService.SEARCH}/$query",
@@ -466,11 +467,15 @@ class MediaLibrarySessionCallback(
         songs: List<Song>,
         songId: String,
         startPositionMs: Long,
-    ) = MediaItemsWithStartPosition(
-        songs.map { it.toMediaItem() },
-        songs.indexOfFirst { it.id == songId }.coerceAtLeast(0),
-        startPositionMs,
-    )
+    ): MediaItemsWithStartPosition {
+        val startIndex = songs.indexOfFirst { it.id == songId }
+        if (startIndex < 0) return MediaItemsWithStartPosition(emptyList(), 0, C.TIME_UNSET)
+        return MediaItemsWithStartPosition(
+            songs.map { it.toMediaItem() },
+            startIndex,
+            startPositionMs,
+        )
+    }
 
     private suspend fun resolveSearchItems(
         path: List<String>,
