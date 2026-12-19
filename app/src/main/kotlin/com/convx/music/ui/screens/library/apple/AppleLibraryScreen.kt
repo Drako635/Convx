@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import com.composables.sfsymbols.SfSymbol
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -482,6 +483,7 @@ private fun FilterChip(source: String, label: String, selected: Boolean, onClick
         "local" -> Color(0xFF4DA3FF)
         "spotify" -> Color(0xFF1DB954)
         "youtube" -> Color(0xFFFF0033)
+        "kord" -> Color(0xFFE83DAD)
         else -> colors.label
     }
     Row(
@@ -515,6 +517,12 @@ private fun PlaylistSourceIcon(source: String, tint: Color) {
             drawArc(arcColor, 205f, 125f, false, androidx.compose.ui.geometry.Offset(size.width * .25f, size.height * .40f), androidx.compose.ui.geometry.Size(size.width * .50f, size.height * .30f), style = Stroke(stroke, cap = StrokeCap.Round))
             drawArc(arcColor, 205f, 120f, false, androidx.compose.ui.geometry.Offset(size.width * .30f, size.height * .54f), androidx.compose.ui.geometry.Size(size.width * .40f, size.height * .22f), style = Stroke(stroke, cap = StrokeCap.Round))
         }
+        "kord" -> androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.kord_logo),
+            contentDescription = "Kord",
+            modifier = Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)),
+            contentScale = ContentScale.Fit,
+        )
         "youtube" -> androidx.compose.foundation.Canvas(Modifier.size(width = 18.dp, height = 14.dp)) {
             drawRoundRect(tint, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * .22f))
             val path = Path().apply {
