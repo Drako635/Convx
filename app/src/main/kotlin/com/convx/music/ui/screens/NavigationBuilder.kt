@@ -73,7 +73,6 @@ import com.convx.music.ui.screens.settings.diy.PlayerIconsScreen
 import com.convx.music.ui.screens.settings.diy.PresetsScreen
 import com.convx.music.ui.screens.settings.FontSelectionScreen
 import com.convx.music.ui.screens.settings.GlassEffectSettings
-import com.convx.music.ui.screens.settings.PlayerThemeScreen
 import com.convx.music.ui.screens.settings.BackupAndRestore
 import com.convx.music.ui.screens.settings.CrashLogsSettingsScreen
 import com.convx.music.ui.screens.settings.SpotifyScreen
@@ -518,10 +517,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable("settings/ambient") {
         AmbientModeSettings(navController, scrollBehavior)
-    }
-
-    sharedComposable("settings/appearance/playertheme") {
-        PlayerThemeScreen(navController, scrollBehavior)
     }
 
     sharedComposable("settings/appearance/liquidglass") {
