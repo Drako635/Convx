@@ -152,7 +152,7 @@ import com.convx.music.ui.component.rememberChromeScrimProgress
 import androidx.compose.ui.draw.clip
 import java.time.LocalDateTime
 import com.convx.music.playback.DownloadTarget
-import com.convx.music.playback.combinedDownloadState
+import com.convx.music.playback.displayDownloadState
 import com.convx.music.playback.cancelDownloads
 import com.convx.music.playback.downloadSongs
 import com.convx.music.playback.removeDownloads
@@ -237,7 +237,7 @@ fun TopPlaylistScreen(
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadState = remember(songs, downloads) {
-        combinedDownloadState(songs, downloads) { it.song.id }
+        displayDownloadState(songs, downloads) { it.song.id }
     }
 
     LaunchedEffect(songs) {
@@ -410,6 +410,7 @@ fun TopPlaylistScreen(
                             isActive = song.song.id == mediaMetadata?.id,
                             isPlaying = isPlaying,
                             showInLibraryIcon = true,
+                            showDownloadIcon = false,
                             flat = true,
                             secondaryAdditiveChrome = onTint == androidx.compose.ui.graphics.Color.White,
                             subtitleAdditiveChrome = false,
