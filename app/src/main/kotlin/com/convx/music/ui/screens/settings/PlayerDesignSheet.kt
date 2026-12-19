@@ -102,6 +102,7 @@ import com.convx.music.ui.player.PreviewTrack
 import com.convx.music.ui.player.rememberPreviewPosition
 import com.convx.music.ui.theme.decodeGradientStops
 import com.convx.music.ui.theme.encodeGradientStops
+import com.convx.music.ui.theme.tiltedGradient
 import com.convx.music.utils.rememberEnumPreference
 import com.convx.music.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -278,7 +279,7 @@ fun ColumnScope.PlayerDesignSheetContent() {
                                 Modifier.padding(start = 16.dp, bottom = 12.dp)
                                     .fillMaxWidth().height(32.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(gradientStops))
+                                    .tiltedGradient(gradientStops, gradientAngle)
                             )
                         }
                     }
