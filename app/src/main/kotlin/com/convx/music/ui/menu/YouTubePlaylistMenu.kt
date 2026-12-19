@@ -83,6 +83,10 @@ import com.convx.music.ui.component.YouTubeListItem
 import com.convx.music.ui.utils.resize
 import com.convx.music.utils.joinByBullet
 import com.convx.music.utils.makeTimeString
+import com.convx.music.utils.dataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -114,6 +118,9 @@ fun YouTubePlaylistMenu(
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsState(initial = null)
     val currentPlaylist = dbPlaylist?.playlist
     val isPlaylistLiked = currentPlaylist?.bookmarkedAt != null
+    val kordSavedIdsKey = stringSetPreferencesKey("kord_saved_playlist_ids")
+    val savedInKord by context.dataStore.data.map { playlist.id in it[kordSavedIdsKey].orEmpty() }
+        .collectAsStateWithLifecycle(initialValue = false)
     val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsState(initial = false)
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -430,6 +437,53 @@ fun YouTubePlaylistMenu(
                             }
                         )
                     } else null,
+                    IosMenuItemData(
+                        title = { Text(text = if (savedInKord) "Quitar de Biblioteca · Kord" else "Guardar en Biblioteca · Kord") },
+                        description = { Text(text = "Conservar esta playlist en tu biblioteca de Kord, separada de Local") },
+                        icon = {
+                            SymbolIcon(symbol = sf(if (savedInKord) "checkmark.circle.fill" else "plus.circle"), contentDescription = null)
+                        },
+                        onClick = {
+                            coroutineScope.launch(Dispatchers.IO) {
+                                context.dataStore.edit { prefs ->
+                                    val ids = prefs[kordSavedIdsKey].orEmpty().toMutableSet()
+                                    if (playlist.id in ids) ids.remove(playlist.id) else ids.add(playlist.id)
+                                    prefs[kordSavedIdsKey] = ids
+                                }
+                                if (!savedInKord && currentPlaylist == null) {
+                                    val entity = PlaylistEntity(
+                                        name = playlist.title,
+                                        browseId = playlist.id,
+                                        thumbnailUrl = playlist.thumbnail,
+                                        isEditable = playlist.isEditable,
+                                        remoteSongCount = playlist.songCountText?.let {
+                                            Regex("""\\d+""").find(it)?.value?.toIntOrNull()
+                                        },
+                                        playEndpointParams = playlist.playEndpoint?.params,
+                                        shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                        radioEndpointParams = playlist.radioEndpoint?.params,
+                                    )
+                                    database.transaction { insert(entity) }
+                                    val completeSongs = YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                                    if (completeSongs.isNotEmpty()) {
+                                        val metadata = completeSongs.map { it.toMediaMetadata() }
+                                        database.transaction {
+                                            metadata.forEach(::insert)
+                                            metadata.mapIndexed { index, song ->
+                                                PlaylistSongMap(
+                                                    songId = song.id,
+                                                    playlistId = entity.id,
+                                                    position = index,
+                                                    setVideoId = song.setVideoId,
+                                                )
+                                            }.forEach(::insert)
+                                        }
+                                    }
+                                }
+                            }
+                            onDismiss()
+                        }
+                    ),
                     IosMenuItemData(
                         title = { Text(text = stringResource(R.string.add_to_playlist)) },
                         description = { Text(text = stringResource(R.string.add_to_playlist_desc)) },
