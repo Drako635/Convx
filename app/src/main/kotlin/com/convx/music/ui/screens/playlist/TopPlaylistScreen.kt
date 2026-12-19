@@ -237,7 +237,7 @@ fun TopPlaylistScreen(
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadState = remember(songs, downloads) {
-        displayDownloadState(songs, downloads) { it.song.id }
+        displayDownloadState(songs.orEmpty(), downloads) { it.id }
     }
 
     LaunchedEffect(songs) {
@@ -613,7 +613,7 @@ val context = LocalContext.current
     com.convx.music.ui.component.CollectionDetailHeader(
         title = title,
         artwork = artwork,
-        isExplicit = songs.any { it.explicit },
+        isExplicit = false,
         metadata = pluralStringResource(R.plurals.n_song, songs.size, songs.size) +
             if (likeLength > 0) " \u00b7 " + makeTimeString(likeLength * 1000L) else "",
         foreground = appearance.foreground,
@@ -653,8 +653,8 @@ val context = LocalContext.current
                                 },
                                 onDownload = {
                                     when (downloadState) {
-                                        Download.STATE_COMPLETED -> onShowRemoveDownloadDialog()
-                                        Download.STATE_DOWNLOADING -> cancelDownloads(
+                                        3 -> onShowRemoveDownloadDialog()
+                                        2 -> cancelDownloads(
                                             context,
                                             songs.map { it.id },
                                             downloads,
