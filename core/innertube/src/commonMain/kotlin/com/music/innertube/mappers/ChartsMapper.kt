@@ -36,7 +36,7 @@ internal object ChartsMapper {
                 tab.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
             }
             response.contents?.twoColumnBrowseResultsRenderer?.tabs.orEmpty().forEach { tab ->
-                tab.tabRenderer.content.sectionListRenderer?.contents?.let(::addAll)
+                tab.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
             }
             response.contents?.sectionListRenderer?.contents?.let(::addAll)
         }
