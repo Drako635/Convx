@@ -683,7 +683,7 @@ fun AppleLocalSongsPage(
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val allPlaylists by playlistViewModel.allPlaylists.collectAsStateWithLifecycle()
     val localPlaylists = remember(allPlaylists) {
-        allPlaylists.filter { it.isLocal && it.id.startsWith("LP") && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
+        allPlaylists.filter { it.isLocal && it.id.startsWith("KORD_LOCAL_") && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
             .distinctBy { it.id }
     }
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
