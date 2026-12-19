@@ -333,7 +333,7 @@ fun HomeScreen(
     val accountImageUrl = homeState.accountImageUrl
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val spotifySession by rememberPreference(SpotifySessionKey, "")
-    val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, true)
+    val (randomizeHomeOrder) = rememberPreference(RandomizeHomeOrderKey, false)
 
     val shouldShowWrappedCard = homeState.showWrappedCard
     val wrappedState by viewModel.wrappedManager.state.collectAsStateWithLifecycle()
