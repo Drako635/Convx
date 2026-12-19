@@ -1051,6 +1051,13 @@ fun LocalPlaylistHeader(
             else playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.map { it.song.toMediaItem() }))
         },
         onShuffle = { playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.shuffled().map { it.song.toMediaItem() })) },
+        onShare = {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "Kord · ${detail.name}")
+            }
+            context.startActivity(Intent.createChooser(intent, "Kord"))
+        },
         onSearch = onStartSearch,
         searchValue = searchValue,
         onSearchValueChange = onSearchValueChange,
