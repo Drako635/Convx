@@ -1,6 +1,7 @@
 package com.convx.music.ui.component
 
 import androidx.compose.foundation.background
+import androidx.media3.exoplayer.offline.Download
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
@@ -56,6 +57,8 @@ fun CollectionDetailHeader(
     enabled: Boolean,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    downloadState: Int = Download.STATE_STOPPED,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     description: String? = null,
@@ -227,6 +230,41 @@ fun CollectionDetailHeader(
                     if (onRightAction != null) {
                         ContrastCircleButton(foreground, onRightAction, size = 54.dp) {
                             SymbolIcon(sf(rightSymbol), stringResource(R.string.more_options), size = 26.dp)
+                        }
+                    }
+                }
+                if (onDownload != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(28.dp))
+                                .background(foreground.copy(alpha = .13f))
+                                .border(1.dp, foreground.copy(alpha = .22f), RoundedCornerShape(28.dp))
+                                .clickable(role = Role.Button, onClick = onDownload)
+                                .padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            if (downloadState == Download.STATE_COMPLETED) {
+                                SymbolIcon(sf("checkmark.circle.fill"), "Todas las canciones descargadas", tint = Color(0xFF30D158), size = 22.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Text("Downloaded", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
+                            } else {
+                                SymbolIcon(sf("arrow.down.to.line"), "Descargar playlist", size = 22.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Text("Save", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
+                            }
+                        }
+                        ContrastCircleButton(foreground, onShuffle, size = 54.dp, enabled = enabled) {
+                            SymbolIcon(sf("shuffle"), stringResource(R.string.shuffle), size = 24.dp)
+                        }
+                        if (onRightAction != null) {
+                            ContrastCircleButton(foreground, onRightAction, size = 54.dp) {
+                                SymbolIcon(sf("ellipsis"), stringResource(R.string.more_options), size = 24.dp)
+                            }
                         }
                     }
                 }
