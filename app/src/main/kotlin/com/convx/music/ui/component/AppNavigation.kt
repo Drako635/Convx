@@ -92,8 +92,17 @@ internal fun rememberStickySelectedRoute(
     }?.route
     // Held outside composition state on purpose: the bar is rebuilt whenever search opens or closes, and a
     // remembered copy was lost each time, leaving the selected slot empty on a page reached from search.
-    LaunchedEffect(matched) { if (matched != null) lastSelectedTabRoute = matched }
-    return matched ?: lastSelectedTabRoute
+    // If the previously selected tab was hidden or removed from the current
+    // navigation set, the folded bar used to keep its stale route. FoldingTabBar
+    // then could not find that tab and rendered an empty circle. Always resolve
+    // the compact anchor to a tab that is actually present, with Home as the
+    // permanent fallback so its house glyph can never disappear.
+    val validHeldRoute = lastSelectedTabRoute?.takeIf { route ->
+        navigationItems.any { it.route == route }
+    }
+    val resolved = matched ?: validHeldRoute ?: Screens.Home.route
+    LaunchedEffect(resolved) { lastSelectedTabRoute = resolved }
+    return resolved
 }
 
 private var lastSelectedTabRoute: String? by mutableStateOf(null)
