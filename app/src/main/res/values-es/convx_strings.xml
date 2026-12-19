@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="listen_together_room_name">Nombre de la sala</string>
+    <string name="listen_together_default_room_name">Sala de escucha</string>
     <string name="spotify_import_background">Importando en segundo plano</string>
     <string name="spotify_import_show_progress">Ver progreso</string>
     <string name="spotify_import_hide">Ocultar</string>
