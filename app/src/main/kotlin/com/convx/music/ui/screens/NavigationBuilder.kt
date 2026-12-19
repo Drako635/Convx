@@ -66,7 +66,6 @@ import com.convx.music.ui.screens.playlist.OnlinePlaylistScreen
 import com.convx.music.ui.screens.playlist.TopPlaylistScreen
 import com.convx.music.ui.screens.search.OnlineSearchResult
 import com.convx.music.ui.screens.search.SearchScreen
-import com.convx.music.ui.screens.settings.AboutScreen
 import com.convx.music.ui.screens.settings.AppearanceSettings
 import com.convx.music.ui.screens.settings.CanvasSelection
 import com.convx.music.ui.screens.settings.diy.DiyEditorScreen
@@ -201,7 +200,7 @@ fun NavGraphBuilder.navigationBuilder(
     sharedComposable(
         route = "listen_together_from_topbar",
     ) {
-        com.convx.music.ui.screens.JamScreen(navController)
+        ListenTogetherScreen(navController = navController, showTopBar = true)
     }
 
     sharedComposable("listen_together/chat") {
@@ -693,10 +692,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable("settings/discord/login") {
         DiscordLoginScreen(navController)
-    }
-
-    sharedComposable("settings/about") {
-        AboutScreen(navController, scrollBehavior)
     }
 
     sharedComposable("update") {
