@@ -37,8 +37,10 @@ import com.music.innertube.models.WatchEndpoint
 import com.convx.music.R
 import com.convx.music.db.entities.Album
 import com.convx.music.db.entities.Artist
+import com.convx.music.db.entities.Song
 import com.convx.music.library.PlaylistCardData
 import com.convx.music.library.PlaylistDetail
+import com.convx.music.library.LocalPlaylistSongDataSource
 import com.convx.music.ui.utils.albumRoute
 import com.convx.music.ui.utils.artistRoute
 import com.convx.music.ui.utils.localPlaylistRoute
@@ -51,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 
 @Composable
 fun LibraryArtistListItem(
@@ -207,7 +210,7 @@ fun LibraryPlaylistListItem(
         sharedArtworkId = if (isRemoteOnly) playlist.browseId else playlist.id,
         trailingContent = {
             if (playlist.browseId != null && !playlist.isEditable) {
-                LibraryRemotePlaylistDownloadAction(playlist)
+                LibraryPlaylistDownloadAction(playlist)
             }
             androidx.compose.material3.IconButton(onClick = openMenu) {
                 SymbolIcon(symbol = sf("ellipsis"), contentDescription = null)
@@ -277,50 +280,90 @@ fun LibraryPlaylistGridItem(
 }
 
 @Composable
-private fun LibraryRemotePlaylistDownloadAction(playlist: PlaylistCardData) {
-    val browseId = playlist.browseId ?: return
+private fun LibraryPlaylistDownloadAction(playlist: PlaylistCardData) {
+    // YouTube playlists are resolved from their complete remote track list; Spotify
+    // imports and Kord-created playlists use the playlist tracks already stored in Room.
+    val browseId = playlist.browseId
+    if (browseId == null && playlist.songCount <= 0) return
+
     val context = LocalContext.current
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
-    var allSongs by remember(browseId) { mutableStateOf<List<SongItem>?>(null) }
-    var loading by remember(browseId) { mutableStateOf(true) }
+    val localSongDataSource = koinInject<LocalPlaylistSongDataSource>()
+    var localSongs by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    var remoteSongs by remember(browseId) { mutableStateOf<List<SongItem>?>(null) }
+    var loading by remember(playlist.id, browseId) { mutableStateOf(true) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    LaunchedEffect(browseId) {
-        allSongs = withContext(Dispatchers.IO) {
-            YouTube.playlist(browseId).completed().getOrNull()?.songs
-        }
-        loading = false
-    }
-
-    val isComplete = remember(allSongs, downloads) {
-        val songs = allSongs.orEmpty()
-        songs.isNotEmpty() && combinedDownloadState(songs, downloads) { it.id } == Download.STATE_COMPLETED
-    }
-
-    androidx.compose.material3.IconButton(onClick = {
-        val songs = allSongs
-        if (songs.isNullOrEmpty()) {
-            scope.launch {
-                loading = true
-                allSongs = withContext(Dispatchers.IO) {
-                    YouTube.playlist(browseId).completed().getOrNull()?.songs
+    suspend fun loadSongs() {
+        loading = true
+        try {
+            if (browseId != null) {
+                remoteSongs = withContext(Dispatchers.IO) {
+                    YouTube.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
                 }
-                loading = false
+            } else {
+                localSongs = localSongDataSource.loadSongs(playlist.id).map { it.song }
             }
-        } else if (!isComplete) {
-            downloadSongs(context, songs.map { song ->
-                DownloadTarget(song.id, song.title, song.artists.firstOrNull()?.name, song.duration ?: 0)
-            }, downloads)
+        } finally {
+            loading = false
         }
-    }) {
+    }
+
+    LaunchedEffect(playlist.id, browseId) {
+        loadSongs()
+    }
+
+    val downloadState = when {
+        browseId != null && remoteSongs != null ->
+            combinedDownloadState(remoteSongs.orEmpty(), downloads) { it.id }
+        browseId == null && localSongs != null ->
+            combinedDownloadState(localSongs.orEmpty(), downloads) { it.id }
+        else -> Download.STATE_STOPPED
+    }
+    val hasSongs = if (browseId != null) !remoteSongs.isNullOrEmpty() else !localSongs.isNullOrEmpty()
+    val isComplete = hasSongs && downloadState == Download.STATE_COMPLETED
+    val isDownloading = downloadState == Download.STATE_QUEUED ||
+        downloadState == Download.STATE_DOWNLOADING ||
+        downloadState == Download.STATE_RESTARTING
+
+    androidx.compose.material3.IconButton(
+        enabled = !loading && !isComplete && !isDownloading,
+        onClick = {
+            val targets = if (browseId != null) {
+                remoteSongs.orEmpty().map { song ->
+                    DownloadTarget(song.id, song.title, song.artists.firstOrNull()?.name, song.duration ?: 0)
+                }
+            } else {
+                localSongs.orEmpty().map { song ->
+                    DownloadTarget(song.id, song.title, song.artists.firstOrNull()?.name, song.song.duration)
+                }
+            }
+            if (targets.isEmpty()) {
+                scope.launch { loadSongs() }
+            } else {
+                downloadSongs(context, targets, downloads)
+            }
+        },
+    ) {
         when {
-            loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            isComplete -> SymbolIcon(symbol = sf("checkmark.circle.fill"), contentDescription = "Playlist descargada completa", tint = androidx.compose.ui.graphics.Color(0xFF30D158))
-            else -> SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = "Descargar playlist completa")
+            loading || isDownloading ->
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            isComplete ->
+                SymbolIcon(
+                    symbol = sf("checkmark.circle.fill"),
+                    contentDescription = "Playlist descargada completa",
+                    tint = androidx.compose.ui.graphics.Color(0xFF30D158),
+                )
+            else ->
+                SymbolIcon(
+                    symbol = sf("arrow.down.circle"),
+                    contentDescription = "Descargar playlist completa",
+                )
         }
     }
 }
+
 @Composable
 internal fun rememberLibraryPlaylistMenuAction(
     playlist: PlaylistCardData,
