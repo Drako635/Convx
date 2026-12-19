@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
@@ -194,7 +195,7 @@ private fun LibraryTopBarActions(navController: NavHostController) {
             modifier = Modifier
                 .size(44.dp)
                 .iosGlass(shape = CircleShape, spec = IosGlassSpec.Control, interactive = true)
-                .menuTrigger { menuExpanded = true },
+                .clickable { menuExpanded = true },
         ) {
             IosGlyph(
                 symbol = sf("ellipsis"),
