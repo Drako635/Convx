@@ -137,6 +137,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
+import androidx.room.withTransaction
 import com.convx.music.ui.ios.component.IosGlyph
 import com.convx.music.ui.ios.component.IosMenuItem
 import com.convx.music.ui.ios.component.IosMenuSection
@@ -184,6 +185,7 @@ fun AppleLibraryScreen(
     var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showDeleteLocalConfirmation by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val database = LocalDatabase.current.get()
     val deleteLocalMediaLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
@@ -193,8 +195,30 @@ fun AppleLibraryScreen(
         }
     }
     val needsAccess = selectedFilter == "local" && !permission.granted
-    // Scan only when the user taps the single scan card; never scan silently on entry.
-    LaunchedEffect(Unit) { syncUtils.syncSavedPlaylists() }
+    // Remove legacy local playlists once. KORD_LOCAL_ IDs are the only local playlists
+    // created by the current Kord flow; remote and built-in playlists are preserved.
+    LaunchedEffect(Unit) {
+        val migrationPrefs = context.getSharedPreferences("kord_migrations", android.content.Context.MODE_PRIVATE)
+        if (!migrationPrefs.getBoolean("legacy_local_playlists_cleared_v1", false)) {
+            val legacyLocalPlaylists = withContext(Dispatchers.IO) {
+                database.allPlaylistsByCreateDateAsc().first().filter { item ->
+                    val id = item.id
+                    !id.startsWith("KORD_LOCAL_") &&
+                        !id.startsWith("SPOTIFY_") &&
+                        !id.startsWith("LP_") &&
+                        item.playlist.browseId == null &&
+                        (item.playlist.isLocal || id.startsWith("LP"))
+                }.map { it.playlist }
+            }
+            if (legacyLocalPlaylists.isNotEmpty()) {
+                database.withTransaction {
+                    legacyLocalPlaylists.forEach { delete(it) }
+                }
+            }
+            migrationPrefs.edit().putBoolean("legacy_local_playlists_cleared_v1", true).apply()
+        }
+        syncUtils.syncSavedPlaylists()
+    }
     LaunchedEffect(selectedFilter) {
         if (selectedFilter == "youtube") syncUtils.syncSavedPlaylists()
     }
