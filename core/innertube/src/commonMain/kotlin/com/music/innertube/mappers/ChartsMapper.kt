@@ -29,10 +29,15 @@ internal object ChartsMapper {
         // Charts may arrive as single-column tabs, two-column tabs, or a
         // root section list depending on the YouTube Music client response.
         val sectionContents = buildList {
-            response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
-                ?.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
-            response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()
-                ?.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
+            // Depending on the active YouTube Music client, charts can be nested
+            // under a tab. Read every returned tab, not only the first one: some
+            // accounts/locales put Trending in a later tab.
+            response.contents?.singleColumnBrowseResultsRenderer?.tabs.orEmpty().forEach { tab ->
+                tab.tabRenderer.content.sectionListRenderer?.contents?.let(::addAll)
+            }
+            response.contents?.twoColumnBrowseResultsRenderer?.tabs.orEmpty().forEach { tab ->
+                tab.tabRenderer.content.sectionListRenderer?.contents?.let(::addAll)
+            }
             response.contents?.sectionListRenderer?.contents?.let(::addAll)
         }
 
@@ -58,6 +63,26 @@ internal object ChartsMapper {
                             title = title,
                             items = items,
                             chartType = determineChartType(title)
+                        )
+                    )
+                }
+            }
+
+            // The Trending chart is commonly delivered as a musicShelfRenderer,
+            // not a carousel. Ignoring this renderer made the entire YouTube Trends
+            // shelf disappear even though the response contained chart songs.
+            content.musicShelfRenderer?.let { renderer ->
+                val title = renderer.title?.runs?.firstOrNull()?.text
+                    ?: "Trending"
+                val items = renderer.contents.orEmpty().mapNotNull { item ->
+                    item.musicResponsiveListItemRenderer?.let(::convertToChartItem)
+                }
+                if (items.isNotEmpty()) {
+                    sections.add(
+                        ChartsPage.ChartSection(
+                            title = title,
+                            items = items,
+                            chartType = determineChartType(title),
                         )
                     )
                 }
@@ -105,7 +130,7 @@ internal object ChartsMapper {
     private fun convertToChartItem(renderer: MusicResponsiveListItemRenderer): YTItem? {
         return try {
             when {
-                renderer.flexColumns.size >= 3 && renderer.playlistItemData?.videoId != null -> {
+                renderer.flexColumns.size >= 2 && renderer.playlistItemData?.videoId != null -> {
                     val firstColumn = renderer.flexColumns.getOrNull(0)
                         ?.musicResponsiveListItemFlexColumnRenderer
                         ?.text ?: return null
