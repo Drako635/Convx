@@ -399,15 +399,14 @@ fun LibraryPlaylistsScreen(
                                         coroutineScope,
                                         loadPlaylistForMenu,
                                     )
-                                    PlaylistGridItem(
+                                    LibraryPlaylistGridItem(
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
                                         playlist = playlist,
-                                        fillMaxWidth = false,
+                                        loadPlaylist = loadPlaylistForMenu,
                                         modifier = Modifier
-                                            .width(150.dp)
-                                            .combinedBounceClick(
-                                                onClick = { navController.navigate(localPlaylistRoute(playlist.id, null)) },
-                                                onLongClick = openMenu,
-                                            ),
+                                            .width(150.dp),
                                     )
                                 }
                             }
@@ -606,15 +605,14 @@ fun LibraryPlaylistsScreen(
                                         coroutineScope,
                                         loadPlaylistForMenu,
                                     )
-                                    PlaylistGridItem(
+                                    LibraryPlaylistGridItem(
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
                                         playlist = playlist,
-                                        fillMaxWidth = false,
+                                        loadPlaylist = loadPlaylistForMenu,
                                         modifier = Modifier
-                                            .width(150.dp)
-                                            .combinedBounceClick(
-                                                onClick = { navController.navigate(localPlaylistRoute(playlist.id, null)) },
-                                                onLongClick = openMenu,
-                                            ),
+                                            .width(150.dp),
                                     )
                                 }
                             }
