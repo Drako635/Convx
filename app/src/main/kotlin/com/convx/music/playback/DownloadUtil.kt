@@ -319,7 +319,10 @@ class DownloadUtil(
     private fun downloadStreamUrl(playbackData: YTPlayerUtils.PlaybackData): String = when {
         playbackData.isHlsStream || playbackData.isDashStream -> HlsJoinDataSource.uriFor(playbackData.streamUrl).toString()
         playbackData.isSaavnStream || playbackData.isTidalStream || playbackData.isSpineStream -> playbackData.streamUrl
-        else -> "${playbackData.streamUrl}&range=0-${playbackData.format.contentLength ?: 10_000_000}"
+        // RangedUpstreamDataSource issues real HTTP Range headers for each chunk.
+        // Appending a fixed range=0-end query here makes every later chunk request
+        // conflict with its Range header and can be rejected by Googlevideo with HTTP 403.
+        else -> playbackData.streamUrl
     }
 
     // Separate joined HLS bytes from any cached YouTube rendition.
