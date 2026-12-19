@@ -612,6 +612,7 @@ val context = LocalContext.current
     com.convx.music.ui.component.CollectionDetailHeader(
         title = title,
         artwork = artwork,
+        isExplicit = songs.any { it.explicit },
         metadata = pluralStringResource(R.plurals.n_song, songs.size, songs.size) +
             if (likeLength > 0) " \u00b7 " + makeTimeString(likeLength * 1000L) else "",
         foreground = appearance.foreground,
