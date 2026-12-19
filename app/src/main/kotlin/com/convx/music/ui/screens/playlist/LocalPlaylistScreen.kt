@@ -1040,6 +1040,8 @@ fun LocalPlaylistHeader(
     com.convx.music.ui.component.CollectionDetailHeader(
         title = detail.name,
         artwork = artwork,
+        artworkCollage = detail.artworkUrls,
+        isExplicit = songs.any { it.song.song.explicit },
         metadata = pluralStringResource(R.plurals.n_song, count, count) +
             if (duration > 0) " \u00b7 " + makeTimeString(duration * 1000L) else "",
         description = detail.description,
