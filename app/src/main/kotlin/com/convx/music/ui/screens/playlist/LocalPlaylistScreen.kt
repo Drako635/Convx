@@ -235,9 +235,9 @@ fun LocalPlaylistScreen(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val playerConnection = LocalPlayerConnection.current
+    val isPlaying = playerConnection?.isEffectivelyPlaying?.collectAsStateWithLifecycle()?.value ?: false
+    val mediaMetadata = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
 
     val playlistDetail by viewModel.playlistDetail.collectAsStateWithLifecycle()
     val playlistDisplayPreferences by viewModel.playlistDisplayPreferences.collectAsStateWithLifecycle()
@@ -780,10 +780,10 @@ fun LocalPlaylistScreen(
                                         if (inSelectMode) {
                                             onCheckedChange(!selection.contains(song.map.id))
                                         } else if (song.song.id == mediaMetadata?.id) {
-                                            playerConnection.togglePlayPause()
+                                            playerConnection?.togglePlayPause()
                                         } else {
                                             playlistDetail?.let { currentPlaylist ->
-                                                playerConnection.playQueue(
+                                                playerConnection?.playQueue(
                                                     ListQueue(
                                                         title = currentPlaylist.name,
                                                         items = mutableSongs.map { it.song.toMediaItem() },
@@ -991,9 +991,9 @@ fun LocalPlaylistHeader(
     onSearchImeAction: () -> Unit = {},
     searchFocusRequester: FocusRequester? = null,
 ) {
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val playerConnection = LocalPlayerConnection.current
+    val isPlaying = playerConnection?.isEffectivelyPlaying?.collectAsStateWithLifecycle()?.value ?: false
+    val mediaMetadata = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
 
     val context = LocalContext.current
     val menuState = LocalMenuState.current
@@ -1021,10 +1021,10 @@ fun LocalPlaylistHeader(
         playing = isPlaying && songs.any { it.song.id == mediaMetadata?.id },
         enabled = songs.isNotEmpty(),
         onPlay = {
-            if (songs.any { it.song.id == mediaMetadata?.id }) playerConnection.togglePlayPause()
-            else playerConnection.playQueue(ListQueue(title = detail.name, items = songs.map { it.song.toMediaItem() }))
+            if (songs.any { it.song.id == mediaMetadata?.id }) playerConnection?.togglePlayPause()
+            else playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.map { it.song.toMediaItem() }))
         },
-        onShuffle = { playerConnection.playQueue(ListQueue(title = detail.name, items = songs.shuffled().map { it.song.toMediaItem() })) },
+        onShuffle = { playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.shuffled().map { it.song.toMediaItem() })) },
         onSearch = onStartSearch,
         searchValue = searchValue,
         onSearchValueChange = onSearchValueChange,
@@ -1071,7 +1071,7 @@ fun LocalPlaylistHeader(
                                     }
                                 },
                                 onQueue = {
-                                    playerConnection.addToQueue(
+                                    playerConnection?.addToQueue(
                                         items = songs.map { it.song.toMediaItem() }
                                     )
                                 },
