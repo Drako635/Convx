@@ -488,7 +488,7 @@ private fun PlayerDesignPreset.displayName(): String = when (this) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GradientSheet(
+internal fun GradientSheet(
     stops: List<Color>,
     angle: Float,
     onDismiss: () -> Unit,
