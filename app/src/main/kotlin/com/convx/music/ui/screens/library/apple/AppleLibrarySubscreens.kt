@@ -613,9 +613,9 @@ internal fun ApplePlaylistDownloadAction(playlistId: String, browseId: String?) 
     val songDataSource = koinInject<LocalPlaylistSongDataSource>()
     val scope = rememberCoroutineScope()
     var localSongs by remember(playlistId) { mutableStateOf<List<Song>?>(null) }
-    var remoteSongs by remember(playlist.id) { mutableStateOf<List<com.music.innertube.models.SongItem>?>(null) }
-    var loading by remember(playlist.id) { mutableStateOf(true) }
-    var reload by remember(playlist.id) { mutableStateOf(0) }
+    var remoteSongs by remember(playlistId) { mutableStateOf<List<com.music.innertube.models.SongItem>?>(null) }
+    var loading by remember(playlistId) { mutableStateOf(true) }
+    var reload by remember(playlistId) { mutableStateOf(0) }
 
     LaunchedEffect(playlistId, browseId, reload) {
         loading = true
