@@ -457,7 +457,7 @@ fun YouTubePlaylistMenu(
                                         thumbnailUrl = playlist.thumbnail,
                                         isEditable = playlist.isEditable,
                                         remoteSongCount = playlist.songCountText?.let {
-                                            Regex("""\\d+""").find(it)?.value?.toIntOrNull()
+                                            Regex("""\d+""").find(it)?.value?.toIntOrNull()
                                         },
                                         playEndpointParams = playlist.playEndpoint?.params,
                                         shuffleEndpointParams = playlist.shuffleEndpoint?.params,
