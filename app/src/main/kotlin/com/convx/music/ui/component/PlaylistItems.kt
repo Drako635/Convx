@@ -57,7 +57,6 @@ import com.convx.music.ui.theme.AppleTokens
 import com.convx.music.ui.utils.resize
 import com.convx.music.ui.utils.sharedArtworkSource
 import com.convx.music.ui.utils.sharedTitleSource
-import com.convx.music.ui.utils.sf
 import org.koin.compose.koinInject
 
 @Composable
