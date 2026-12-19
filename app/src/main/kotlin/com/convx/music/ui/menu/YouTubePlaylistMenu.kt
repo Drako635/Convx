@@ -487,7 +487,7 @@ fun YouTubePlaylistMenu(
                                         downloadSongs(
                                             context,
                                             completeSongs.map {
-                                                DownloadTarget(it.id, it.title, it.artists.firstOrNull()?.name, it.duration)
+                                                DownloadTarget(it.id, it.title, it.artists.firstOrNull()?.name, it.duration ?: 0)
                                             },
                                             downloads
                                         )
