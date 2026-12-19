@@ -206,7 +206,10 @@ class OnlinePlaylistViewModel(
                         }
                     }.onFailure { throwable ->
                         reportException(throwable)
-                        currentProactiveToken = null // Stop proactive loading on error
+                        // Keep the continuation so the next manual retry can resume
+                        // from the failed page instead of silently marking the playlist complete.
+                        this@OnlinePlaylistViewModel.continuation = currentProactiveToken
+                        break
                     }
             }
         }
@@ -257,9 +260,9 @@ class OnlinePlaylistViewModel(
 
     private fun applySongFilters(songs: List<SongItem>): List<SongItem> {
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false) || context.dataStore.get(DataSaverEnabledKey, false)
-        return songs
-            .distinctBy { it.id }
-            .filterVideoSongs(hideVideoSongs)
+        // A playlist may intentionally contain the same song more than once.
+        // Keep every occurrence and its order; only apply the user's video filter.
+        return songs.filterVideoSongs(hideVideoSongs)
     }
 
     override fun onCleared() {
