@@ -14,6 +14,7 @@ import com.convx.music.ui.utils.FloatingChromeSpacer
 import com.convx.music.ui.utils.appTopBarWindowInsets
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -205,6 +206,7 @@ import com.convx.music.ui.theme.HeroTintedContent
 import com.convx.music.ui.utils.backToMain
 import com.convx.music.utils.listItemShape
 import com.convx.music.utils.makeTimeString
+import com.convx.music.utils.ShareUtils
 import com.convx.music.utils.rememberPreference
 import com.convx.music.viewmodels.LocalPlaylistViewModel
 import kotlinx.coroutines.delay
@@ -955,6 +957,30 @@ fun LocalPlaylistScreen(
                     Spacer(Modifier.weight(1f))
                 }
 
+                val ambientColor = LocalAmbientBackgroundColor.current.value
+                GlassCircleButton(
+                    onClick = {
+                        playlistDetail?.let { detail ->
+                            val link = ShareUtils.playlistUrl(detail.id)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Kord · $link")
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Kord"))
+                        }
+                    },
+                    modifier = with(localChrome) {
+                        Modifier.size(42.dp).backEnter()
+                    },
+                ) {
+                    SymbolIcon(
+                        symbol = sf("square.and.arrow.up"),
+                        contentDescription = stringResource(R.string.share),
+                        size = 20.dp,
+                        modifier = Modifier.additiveChrome(useGlass && ambientColor.isSpecified),
+                        tint = if (useGlass && ambientColor.isSpecified) ambientColor.asSoftIconTint() else chromeContentColor,
+                    )
+                }
             }
         }
         }
