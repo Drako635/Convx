@@ -842,7 +842,7 @@ private fun OnlinePlaylistHeader(
         onDownload = {
             when (downloadState) {
                 Download.STATE.COMPLETED -> removeDownloads(context, songs.map { it.id })
-                Download.STATE.DOWNLOADING, Download.STATE_QUEUED -> cancelDownloads(context, songs.map { it.id }, downloads)
+                Download.STATE.DOWNLOADING, 0 -> cancelDownloads(context, songs.map { it.id }, downloads)
                 else -> downloadSongs(context, songs.map { DownloadTarget(it.id, it.title) }, downloads)
             }
         },
