@@ -260,7 +260,7 @@ fun AppleLibraryScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (selectedFilter == "local") Color.Black else colors.systemBackground),
+            .background(colors.systemBackground),
         contentPadding = pageInsets,
     ) {
         item(key = "top_gap", contentType = "gap") { Spacer(Modifier.height(firstItemGap)) }
@@ -275,6 +275,9 @@ fun AppleLibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                FilterChip("kord", "Kord", selected = selectedFilter == "kord") {
+                    selectedFilter = if (selectedFilter == "kord") "all" else "kord"
+                }
                 FilterChip("local", "Local", selected = selectedFilter == "local") {
                     selectedFilter = if (selectedFilter == "local") "all" else "local"
                 }
@@ -283,9 +286,6 @@ fun AppleLibraryScreen(
                 }
                 FilterChip("youtube", "YouTube Music", selected = selectedFilter == "youtube") {
                     selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
-                }
-                FilterChip("kord", "Kord", selected = selectedFilter == "kord") {
-                    selectedFilter = if (selectedFilter == "kord") "all" else "kord"
                 }
                 Box(
                     modifier = Modifier.size(34.dp).clip(CircleShape)
