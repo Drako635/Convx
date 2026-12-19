@@ -1,6 +1,8 @@
 package com.convx.music.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
@@ -46,6 +48,8 @@ import com.convx.music.ui.utils.sharedTitleTarget
 fun CollectionDetailHeader(
     title: String,
     artwork: String?,
+    artworkCollage: List<String> = emptyList(),
+    isExplicit: Boolean = false,
     metadata: String,
     foreground: Color,
     playing: Boolean,
@@ -70,7 +74,7 @@ fun CollectionDetailHeader(
 ) {
     CompositionLocalProvider(LocalContentColor provides foreground) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
-            val artworkSize = minOf(maxWidth * .68f, 300.dp)
+            val artworkSize = minOf(maxWidth, 420.dp)
             var artworkFailed by remember(artwork) { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 22.dp),
@@ -116,35 +120,43 @@ fun CollectionDetailHeader(
                     Spacer(Modifier.height(26.dp))
                 }
                 Box(
-                    Modifier.size(artworkSize).shadow(18.dp, RoundedCornerShape(12.dp), clip = false,
-                        ambientColor = Color.Black.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .18f)),
+                    Modifier.fillMaxWidth().height(artworkSize * .78f)
+                        .shadow(18.dp, RoundedCornerShape(0.dp), clip = false,
+                            ambientColor = Color.Black.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .18f)),
                 ) {
                     Box(
-                        Modifier.sharedArtworkTarget().fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        Modifier.sharedArtworkTarget().fillMaxSize()
                             .background(foreground.copy(alpha = .12f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val seeded = SharedArtworkSeedImage(Modifier.fillMaxSize(), ContentScale.Crop)
-                        if (artwork.isNullOrBlank() || artworkFailed) {
-                            SymbolIcon(sf("music.note.list"), null, tint = foreground.copy(alpha = .5f), size = 72.dp)
-                        } else if (!seeded) {
-                            // Keep the tapped tile's decoded image as the hero for the
-                            // whole screen lifetime. Starting another request after the
-                            // morph causes a visible swap and defeats the seeded handoff.
-                            SubcomposeAsyncImage(
-                                model = artwork,
-                                contentDescription = null,
-                                onError = { if (!seeded) artworkFailed = true },
-                                contentScale = ContentScale.Crop,
-                                loading = {
-                                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator(modifier = Modifier.size(30.dp), color = Color.White.copy(alpha = 0.82f), strokeWidth = 2.dp)
-                                    }
-                                },
-                                error = { Box(Modifier.fillMaxSize().background(Color.Black)) },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                        val collage = artworkCollage.filter(String::isNotBlank).distinct().take(4)
+                        if (collage.size >= 2) {
+                            Column(Modifier.fillMaxSize()) {
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    collage.getOrNull(0)?.let { SubcomposeAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight()) }
+                                    collage.getOrNull(1)?.let { SubcomposeAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight()) }
+                                }
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    collage.getOrNull(2)?.let { SubcomposeAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight()) }
+                                    collage.getOrNull(3)?.let { SubcomposeAsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.weight(1f).fillMaxHeight()) }
+                                }
+                            }
+                        } else {
+                            val seeded = SharedArtworkSeedImage(Modifier.fillMaxSize(), ContentScale.Crop)
+                            if (artwork.isNullOrBlank() || artworkFailed) {
+                                SymbolIcon(sf("music.note.list"), null, tint = foreground.copy(alpha = .5f), size = 72.dp)
+                            } else if (!seeded) {
+                                SubcomposeAsyncImage(
+                                    model = artwork, contentDescription = null,
+                                    onError = { if (!seeded) artworkFailed = true },
+                                    contentScale = ContentScale.Crop,
+                                    loading = { Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { CircularProgressIndicator(modifier = Modifier.size(30.dp), color = Color.White.copy(alpha = 0.82f), strokeWidth = 2.dp) } },
+                                    error = { Box(Modifier.fillMaxSize().background(Color.Black)) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, foreground.copy(alpha = .22f)))))
                         artworkOverlay?.invoke(this)
                     }
                     if (onShare != null) {
@@ -179,8 +191,20 @@ fun CollectionDetailHeader(
                 if (metadata.isNotBlank()) {
                     Spacer(Modifier.height(7.dp))
                     Text(metadata, style = SfStyle(15.sp, 19.sp, FontWeight.Medium),
-                        color = foreground.copy(alpha = .48f), textAlign = TextAlign.Center,
+                        color = foreground.copy(alpha = .65f), textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 24.dp))
+                }
+                if (isExplicit) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.clip(RoundedCornerShape(18.dp))
+                            .background(foreground.copy(alpha = .12f))
+                            .border(1.dp, foreground.copy(alpha = .22f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Ⓔ  Explicit", style = SfStyle(13.sp, 17.sp, FontWeight.SemiBold), color = foreground)
+                    }
                 }
                 Row(Modifier.padding(top = 17.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
