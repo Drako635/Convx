@@ -255,7 +255,7 @@ fun LibraryPlaylistGridItem(
         sharedArtworkId = if (isRemoteOnly) playlist.browseId else playlist.id,
         badges = {
             if (playlist.browseId != null && !playlist.isEditable) {
-                LibraryRemotePlaylistDownloadAction(playlist)
+                LibraryPlaylistDownloadAction(playlist)
             }
         },
         modifier = modifier
