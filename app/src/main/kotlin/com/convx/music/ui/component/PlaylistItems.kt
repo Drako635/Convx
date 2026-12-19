@@ -57,6 +57,7 @@ import com.convx.music.ui.theme.AppleTokens
 import com.convx.music.ui.utils.resize
 import com.convx.music.ui.utils.sharedArtworkSource
 import com.convx.music.ui.utils.sharedTitleSource
+import com.convx.music.ui.utils.sf
 import org.koin.compose.koinInject
 
 @Composable
@@ -104,10 +105,10 @@ fun PlaylistListItem(
         }
         if (downloadState == Download.STATE_COMPLETED) {
             SymbolIcon(
-                symbol = sf("checkmark.circle.fill"),
-                contentDescription = "Descargada",
+                symbol = sf("arrow.down.circle.fill"),
+                contentDescription = "Todas las canciones descargadas",
                 tint = Color(0xFF30D158),
-                size = 20.dp
+                size = 20.dp,
             )
         } else {
             Icon.Download(downloadState)
@@ -214,7 +215,16 @@ fun PlaylistGridItem(
             }
         }
 
-        Icon.Download(downloadState)
+        if (downloadState == Download.STATE_COMPLETED) {
+            SymbolIcon(
+                symbol = sf("arrow.down.circle.fill"),
+                contentDescription = "Todas las canciones descargadas",
+                tint = Color(0xFF30D158),
+                size = 20.dp,
+            )
+        } else {
+            Icon.Download(downloadState)
+        }
     },
     fillMaxWidth: Boolean = false,
     showIconOnly: Boolean = false,
