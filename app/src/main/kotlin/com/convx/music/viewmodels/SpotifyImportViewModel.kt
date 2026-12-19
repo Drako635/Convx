@@ -14,6 +14,7 @@ import com.music.spotify.models.SpotifyPlaylist
 import com.music.spotify.models.SpotifyImage
 import com.music.spotify.models.SpotifyTrack
 import com.convx.music.constants.SpotifySessionKey
+import com.convx.music.constants.PlaylistSortType
 import com.convx.music.db.MusicDatabase
 import com.convx.music.db.entities.ArtistEntity
 import com.convx.music.db.entities.PlaylistEntity
@@ -53,6 +54,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import java.security.MessageDigest
 
 @Serializable
 data class SpotifySession(
@@ -93,7 +95,8 @@ private data class PlaylistImportData(
     val title: String,
     val songs: List<Song>,
     val localPlaylistId: String,
-    val thumbnailUrl: String?
+    val thumbnailUrl: String?,
+    val sourceSignature: String? = null
 )
 
 class SpotifyImportViewModel(
@@ -288,15 +291,17 @@ class SpotifyImportViewModel(
                     if (offset >= page.total) break
                 }
 
+                val availablePlaylists = playlistsList.distinctBy { it.id }
                 _uiState.update {
                     it.copy(
-                        playlists = playlistsList.distinctBy { it.id },
+                        playlists = availablePlaylists,
                         likedSongsCount = likedSongsResult.total,
                         isLoading = false,
                         accountName = meResult.displayName.orEmpty(),
                         accountAvatarUrl = meResult.images.firstOrNull()?.url
                     )
                 }
+                syncImportedSpotifyPlaylists(availablePlaylists)
             } catch (e: Exception) {
                 reportException(e)
                 _uiState.update {
@@ -307,6 +312,27 @@ class SpotifyImportViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun syncImportedSpotifyPlaylists(remotePlaylists: List<SpotifyPlaylist>) {
+        if (importJob?.isActive == true) return
+        val importedIds = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
+            .map { it.playlist.id }
+            .filter { it.startsWith("SPOTIFY_PLAYLIST_") }
+            .map { it.removePrefix("SPOTIFY_PLAYLIST_") }
+            .toSet()
+        if (importedIds.isEmpty()) return
+
+        val remoteById = remotePlaylists.associateBy { it.id }
+        val prefs = context.getSharedPreferences("kord_spotify_playlist_sync", Context.MODE_PRIVATE)
+        val changedIds = mutableListOf<String>()
+        for (playlistId in importedIds) {
+            if (remoteById[playlistId] == null) continue
+            val (_, currentSignature) = fetchPlaylistTracks(playlistId)
+            val localKey = "SPOTIFY_PLAYLIST_$playlistId"
+            if (prefs.getString(localKey, null) != currentSignature) changedIds += playlistId
+        }
+        if (changedIds.isNotEmpty()) startImport(changedIds)
     }
 
     /**
@@ -457,11 +483,12 @@ class SpotifyImportViewModel(
                 block()
             }
 
-    suspend fun fetchPlaylistTracks(playlistId: String): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun fetchPlaylistTracks(playlistId: String): Pair<List<Song>, String> = withContext(Dispatchers.IO) {
         val tracks = mutableListOf<SpotifyTrack>()
         var offset = 0
         val limit = 100
-        while (true) {
+        val visitedOffsets = mutableSetOf<Int>()
+        while (visitedOffsets.add(offset)) {
             val page = spotifyCallWithTokenRetry {
                 Spotify.playlistTracks(playlistId, limit = limit, offset = offset).getOrThrow()
             }
@@ -470,11 +497,18 @@ class SpotifyImportViewModel(
             val nextOffset = offset + page.items.size
             if (nextOffset <= offset) break
             offset = nextOffset
-            // Do not stop on a short response if Spotify still reports more tracks.
-            if (offset >= page.total) break
+            // Some responses omit totalCount. Continue until an empty page in that case.
+            if (page.total > 0 && offset >= page.total) break
         }
 
-        return@withContext tracks.map { track ->
+        val signatureInput = tracks.mapIndexed { index, track ->
+            "$index:${track.uri ?: track.id}"
+        }.joinToString("|")
+        val signature = MessageDigest.getInstance("SHA-256")
+            .digest(signatureInput.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        val songs = tracks.map { track ->
             Song(
                 song = SongEntity(
                     id = "",
@@ -485,6 +519,7 @@ class SpotifyImportViewModel(
                 artists = track.artists.map { ArtistEntity(id = "", name = it.name) },
             )
         }
+        songs to signature
     }
 
     suspend fun fetchLikedSongsTracks(): List<Song> = withContext(Dispatchers.IO) {
@@ -532,11 +567,13 @@ class SpotifyImportViewModel(
                 .firstOrNull { it.playlistId == id }
                 ?.asSpotifyPlaylist()
             ?: return null
+        val (songs, signature) = fetchPlaylistTracks(playlist.id)
         return PlaylistImportData(
             title = playlist.name,
-            songs = fetchPlaylistTracks(playlist.id),
+            songs = songs,
             localPlaylistId = "SPOTIFY_PLAYLIST_${playlist.id}",
             thumbnailUrl = SpotifyMapper.getPlaylistThumbnail(playlist),
+            sourceSignature = signature,
         )
     }
 
@@ -682,6 +719,10 @@ class SpotifyImportViewModel(
                             )
                         }
                         update(entity.copy(lastUpdateTime = now))
+                    }
+                    importData.sourceSignature?.let { signature ->
+                        context.getSharedPreferences("kord_spotify_playlist_sync", Context.MODE_PRIVATE)
+                            .edit().putString(importData.localPlaylistId, signature).apply()
                     }
                     // Spotify imports stay as Spotify playlists; do not upload them to YouTube.
                 }
