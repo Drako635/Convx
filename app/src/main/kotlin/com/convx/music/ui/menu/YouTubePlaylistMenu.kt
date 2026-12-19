@@ -108,7 +108,7 @@ fun YouTubePlaylistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current.get()
     val downloadUtil = LocalDownloadUtil.current.get()
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val listenTogetherManager = LocalListenTogetherManager.current
     val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsState(initial = null)
@@ -321,7 +321,7 @@ fun YouTubePlaylistMenu(
         item {
             NewActionGrid(
                 actions = buildList {
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         playlist.playEndpoint?.let { playEndpoint ->
                             add(
                                 NewAction(
@@ -373,7 +373,7 @@ fun YouTubePlaylistMenu(
         item {
             IosMenuGroup(
                 items = listOfNotNull(
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.play_next)) },
                             description = { Text(text = stringResource(R.string.play_next_desc)) },
@@ -403,7 +403,7 @@ fun YouTubePlaylistMenu(
                             }
                         )
                     } else null,
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.add_to_queue)) },
                             description = { Text(text = stringResource(R.string.add_to_queue_desc)) },
