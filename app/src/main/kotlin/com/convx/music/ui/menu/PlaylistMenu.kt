@@ -142,7 +142,7 @@ fun PlaylistMenu(
     val pendingPlaylistDeletionRepository = koinInject<PendingPlaylistDeletionRepository>()
     val localPlaylistSongDataSource = koinInject<LocalPlaylistSongDataSource>()
     val downloadUtil = LocalDownloadUtil.current.get()
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val listenTogetherManager = LocalListenTogetherManager.current
     val isGuest = listenTogetherManager?.isInRoom == true && !listenTogetherManager.isHost
     val observedPlaylist by observePlaylist(playlist.id).collectAsState(initial = playlist)
@@ -370,7 +370,7 @@ fun PlaylistMenu(
         item {
             NewActionGrid(
                 actions = listOfNotNull(
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         NewAction(
                             icon = {
                                 SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
@@ -430,7 +430,7 @@ fun PlaylistMenu(
         item {
             IosMenuGroup(
                 items = buildList {
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         currentPlaylist.browseId?.let { browseId ->
                             add(
                                 IosMenuItemData(
