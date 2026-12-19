@@ -1657,10 +1657,10 @@ class ListenTogetherManager(
         client.disconnect()
     }
 
-    fun createRoom(username: String) {
+    fun createRoom(username: String, roomName: String = "Sala de escucha") {
         initialize()
-        Timber.tag(TAG).d("Creating room with username: $username")
-        client.createRoom(username)
+        Timber.tag(TAG).d("Creating room '$roomName' with username: $username")
+        client.createRoom(username, roomName)
     }
 
     fun joinRoom(roomCode: String, username: String) {
