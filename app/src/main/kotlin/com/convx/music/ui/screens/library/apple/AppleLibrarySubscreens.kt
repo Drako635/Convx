@@ -683,7 +683,7 @@ fun AppleLocalSongsPage(
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val allPlaylists by playlistViewModel.allPlaylists.collectAsStateWithLifecycle()
     val localPlaylists = remember(allPlaylists) {
-        allPlaylists.filter { it.isLocal && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
+        allPlaylists.filter { it.isLocal && it.id.startsWith("LP") && it.browseId == null && !it.id.startsWith("SPOTIFY_") }
             .distinctBy { it.id }
     }
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
@@ -705,6 +705,7 @@ fun AppleLocalSongsPage(
         navController = navController,
         onBack = onBack,
         localFileActions = localFileActions,
+        searchEnabled = true,
         header = {
             Column {
                 if (localPlaylists.isNotEmpty()) {
@@ -830,34 +831,44 @@ internal fun AppleSongList(
     placeholder: (@Composable () -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     localFileActions: LocalSongFileActions? = null,
+    searchEnabled: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleSongs = remember(songs, searchQuery) {
+        if (!searchEnabled || searchQuery.isBlank()) songs
+        else songs.filter { song ->
+            song.song.title.contains(searchQuery, ignoreCase = true) ||
+                song.artists.any { it.name.contains(searchQuery, ignoreCase = true) } ||
+                song.album?.title?.contains(searchQuery, ignoreCase = true) == true
+        }
+    }
     val state = rememberLazyListState()
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var renameTarget by remember { mutableStateOf<Song?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTargets by remember { mutableStateOf<List<Song>>(emptyList()) }
-    val selectedSongs = remember(songs, selectedIds) { songs.filter { it.id in selectedIds } }
+    val selectedSongs = remember(visibleSongs, selectedIds) { visibleSongs.filter { it.id in selectedIds } }
     BackHandler(enabled = selectedIds.isNotEmpty()) { selectedIds = emptySet() }
 
     // By title, Apple groups under letter headers.
-    val sections = remember(songs, sortType) {
+    val sections = remember(visibleSongs, sortType) {
         if (sortType != SongSortType.NAME) null
-        else songs.groupBy { sectionLetter(it.song.title) }.toList()
+        else visibleSongs.groupBy { sectionLetter(it.song.title) }.toList()
     }
     // Rail map: letter -> index among the rail's items (headers + rows), which are the
     // last items of the list, as ListScrollRail expects.
-    val railIndex = remember(sections, songs) {
-        if (sections == null) com.convx.music.ui.component.buildAlphabetSectionIndex(songs) { it.song.title }
+    val railIndex = remember(sections, visibleSongs) {
+        if (sections == null) com.convx.music.ui.component.buildAlphabetSectionIndex(visibleSongs) { it.song.title }
         else {
             var i = 0
             sections.associate { (letter, list) -> letter to i.also { i += 1 + list.size } }
         }
     }
-    val railCount = if (sections == null) songs.size else songs.size + sections.size
+    val railCount = if (sections == null) visibleSongs.size else visibleSongs.size + sections.size
 
     fun play(start: Int, shuffle: Boolean = false) {
-        val items = songs.map(Song::toMediaItem)
+        val items = visibleSongs.map(Song::toMediaItem)
         if (items.isEmpty()) return
         playerConnection?.playQueue(
             if (shuffle) ListQueue(title = title, items = items.shuffled()) else ListQueue(title = title, items = items, startIndex = start),
@@ -879,9 +890,21 @@ internal fun AppleSongList(
             }
         },
     ) {
+        if (searchEnabled) {
+            item(key = "local_song_search", contentType = "search") {
+                TextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    singleLine = true,
+                    placeholder = { Text("Buscar canciones") },
+                    leadingIcon = { IosGlyph(sf("SFMagnifyingglass"), IosTheme.colors.secondaryLabel, 18.dp) },
+                )
+            }
+        }
         if (localFileActions != null && selectedIds.isNotEmpty() && placeholder == null) {
             item(key = "local_selection_toolbar", contentType = "selection_toolbar") {
-                val allSongIds = songs.map { it.id }.toSet()
+                val allSongIds = visibleSongs.map { it.id }.toSet()
                 val allSelected = allSongIds.isNotEmpty() && selectedIds.containsAll(allSongIds)
                 Row(
                     modifier = Modifier
@@ -970,7 +993,7 @@ internal fun AppleSongList(
                 offset += list.size
             }
         } else {
-            itemsIndexed(songs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
+            itemsIndexed(visibleSongs, key = { _, s -> s.id }, contentType = { _, _ -> "song" }) { i, song ->
                 if (localFileActions != null) {
                     LocalSongRow(song, selectedIds.isNotEmpty(), song.id in selectedIds,
                         onClick = { if (selectedIds.isNotEmpty()) selectedIds = selectedIds.toggle(song.id) else play(i) },
