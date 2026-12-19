@@ -209,7 +209,7 @@ fun AppleLibraryScreen(
                 "youtube" -> item.playlist.browseId != null
                 "local" -> item.playlist.isLocal && item.playlist.id.startsWith("KORD_LOCAL_")
                 "spotify" -> !item.playlist.isLocal && item.playlist.browseId == null
-                else -> true
+                else -> !item.playlist.isLocal || item.playlist.id.startsWith("KORD_LOCAL_")
             }
         }
     }
