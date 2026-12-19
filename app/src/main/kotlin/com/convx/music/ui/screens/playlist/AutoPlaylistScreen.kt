@@ -699,6 +699,14 @@ val totalLength = remember(songs) { songs.fastSumBy { it.song.duration } }
             else playerConnection.playQueue(ListQueue(title = title, items = songs.map { it.toMediaItem() }))
         },
         onShuffle = { playerConnection.playQueue(ListQueue(title = title, items = songs.shuffled().map { it.toMediaItem() })) },
+        downloadState = downloadState,
+        onDownload = {
+            when (downloadState) {
+                Download.STATE.COMPLETED -> removeDownloads(context, downloadableSongs.map { it.id })
+                Download.STATE_DOWNLOADING, Download.STATE_QUEUED -> cancelDownloads(context, downloadableSongs.map { it.id }, downloads)
+                else -> downloadSongs(context, downloadableSongs.map { DownloadTarget(it.id, it.song.title, it.artists.firstOrNull()?.name, it.song.duration) }, downloads)
+            }
+        },
         onShare = {
             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                 type = "text/plain"
