@@ -1326,6 +1326,8 @@ internal fun AppRootContent(
 
                                         }
                                 )
+                                // Host for context menus opened by playlist, song and library screens.
+                                OverlayMenu(state = menuState)
                                 if (sharedSong != null) {
                                     YouTubeSongMenu(
                                         song = sharedSong!!,
