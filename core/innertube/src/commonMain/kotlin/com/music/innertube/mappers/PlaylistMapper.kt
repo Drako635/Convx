@@ -119,8 +119,9 @@ internal object PlaylistMapper {
             .mapNotNull { content: MusicShelfRenderer.Content -> content.musicResponsiveListItemRenderer }
             .mapNotNull { renderer -> PlaylistPage.fromMusicResponsiveListItemRenderer(renderer) }
 
-        val nextContinuation = if (songs.isEmpty()) null else {
-            response.continuationContents
+        // Some playlist continuation responses contain only a wrapper/metadata page.
+        // Continue whenever the API supplies a new token; the caller guards repeated tokens.
+        val nextContinuation = response.continuationContents
                 ?.sectionListContinuation
                 ?.continuations
                 ?.getContinuation()
