@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -116,6 +117,8 @@ import com.convx.music.constants.PlayerHorizontalPadding
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
 import com.convx.music.constants.PlayerArtworkStyle
 import com.convx.music.constants.PlayerArtworkStyleKey
+import com.convx.music.constants.ShowPlayerThumbnailShadowKey
+import com.convx.music.constants.PlayerThumbnailShadowElevationKey
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -638,6 +641,9 @@ private fun ThumbnailItem(
 ) {
     val (artworkStyle) = rememberEnumPreference(PlayerArtworkStyleKey, defaultValue = PlayerArtworkStyle.CARD)
     val coverStyle = artworkStyle.coverStyle()
+    val coverShape = coverStyle.shape(dimensions.cornerRadius)
+    val (showThumbnailShadow) = rememberPreference(ShowPlayerThumbnailShadowKey, false)
+    val (thumbnailShadowElevation) = rememberPreference(PlayerThumbnailShadowElevationKey, 8f)
     val rotatingThumbnail = coverStyle.spins
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val isCurrentItem = item.mediaId == currentMediaId
@@ -707,6 +713,13 @@ private fun ThumbnailItem(
             modifier = Modifier
                 .coverMorph(coverStyle)
                 .size(dimensions.thumbnailSize)
+                .then(
+                    if (showThumbnailShadow) Modifier.shadow(
+                        elevation = thumbnailShadowElevation.coerceIn(0f, 24f).dp,
+                        shape = coverShape,
+                        clip = false,
+                    ) else Modifier
+                )
                 // Register the morph target shape and hide its traveling copy during handoff.
                 .fullArtworkMorphTarget(
                     cornerRadiusPx = with(artworkDensity) {
@@ -721,7 +734,7 @@ private fun ThumbnailItem(
                 .graphicsLayer {
                     rotationZ = rotation.value
                 }
-                .clip(coverStyle.shape(dimensions.cornerRadius))
+                .clip(coverShape)
                 // A record spins with its label, so only a style whose art stays upright counter-rotates.
                 .graphicsLayer {
                     rotationZ = if (coverStyle.artSpinsWithShape) 0f else -rotation.value
