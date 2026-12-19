@@ -141,14 +141,16 @@ data class RoomState(
     @SerialName("control_mode") val controlMode: String = ControlModes.OWNER,
     /** Unix ms when the room closes; 0 when the server does not expire rooms. */
     @SerialName("expires_at") val expiresAt: Long = 0,
-    @SerialName("extensions_used") val extensionsUsed: Int = 0
+    @SerialName("extensions_used") val extensionsUsed: Int = 0,
+    @SerialName("room_name") val roomName: String = "Sala de escucha"
 )
 
 // Request payloads
 
 @Serializable
 data class CreateRoomPayload(
-    val username: String
+    val username: String,
+    @SerialName("room_name") val roomName: String = "Sala de escucha"
 )
 
 @Serializable
@@ -362,8 +364,14 @@ data class RoomClosedPayload(
 /** Body of `POST /api/rooms`. The room code has to exist before the socket
  *  opens, because the server routes the connection by room. */
 @Serializable
+data class RoomAllocationRequest(
+    @SerialName("room_name") val roomName: String
+)
+
+@Serializable
 data class RoomAllocationResponse(
-    @SerialName("room_code") val roomCode: String
+    @SerialName("room_code") val roomCode: String,
+    @SerialName("room_name") val roomName: String = "Sala de escucha"
 )
 
 /**
