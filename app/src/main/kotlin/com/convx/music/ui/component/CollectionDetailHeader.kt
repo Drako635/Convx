@@ -32,6 +32,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.TextFieldValue
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
+import androidx.compose.material3.CircularProgressIndicator
 import com.convx.music.R
 import com.convx.music.ui.ios.compat.LocalContentColor
 import com.convx.music.ui.ios.compat.Text
@@ -128,8 +130,19 @@ fun CollectionDetailHeader(
                             // Keep the tapped tile's decoded image as the hero for the
                             // whole screen lifetime. Starting another request after the
                             // morph causes a visible swap and defeats the seeded handoff.
-                            AsyncImage(artwork, null, onError = { if (!seeded) artworkFailed = true },
-                                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            SubcomposeAsyncImage(
+                                model = artwork,
+                                contentDescription = null,
+                                onError = { if (!seeded) artworkFailed = true },
+                                contentScale = ContentScale.Crop,
+                                loading = {
+                                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(modifier = Modifier.size(30.dp), color = Color.White.copy(alpha = 0.82f), strokeWidth = 2.dp)
+                                    }
+                                },
+                                error = { Box(Modifier.fillMaxSize().background(Color.Black)) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                         artworkOverlay?.invoke(this)
                     }
