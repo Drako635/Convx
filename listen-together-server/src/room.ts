@@ -29,6 +29,7 @@ interface Member {
 
 interface RoomData {
   room_code: string;
+  room_name: string;
   host_id: string | null;
   current_track: TrackInfo | null;
   is_playing: boolean;
@@ -129,6 +130,7 @@ export class Room {
       const now = Date.now();
       this.room = {
         room_code: code,
+        room_name: (url.searchParams.get('room_name') ?? 'Listening room').trim().slice(0, 48) || 'Listening room',
         host_id: null,
         current_track: null,
         is_playing: false,
@@ -207,6 +209,7 @@ export class Room {
     }));
     return {
       room_code: r.room_code,
+      room_name: r.room_name ?? 'Listening room',
       host_id: r.host_id ?? '',
       users,
       current_track: r.current_track,
@@ -363,6 +366,7 @@ export class Room {
   private syncPayload() {
     const r = this.room!;
     return {
+      room_name: r.room_name ?? 'Listening room',
       current_track: r.current_track,
       is_playing: r.is_playing,
       position: r.position,
