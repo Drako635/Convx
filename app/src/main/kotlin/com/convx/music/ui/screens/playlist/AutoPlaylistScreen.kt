@@ -703,7 +703,7 @@ val totalLength = remember(songs) { songs.fastSumBy { it.song.duration } }
         downloadState = downloadState,
         onDownload = {
             when (downloadState) {
-                Download.STATE.COMPLETED -> removeDownloads(context, downloadableSongs.map { it.id })
+                3 -> removeDownloads(context, downloadableSongs.map { it.id })
                 2, 0 -> cancelDownloads(context, downloadableSongs.map { it.id }, downloads)
                 else -> downloadSongs(context, downloadableSongs.map { DownloadTarget(it.id, it.song.title, it.artists.firstOrNull()?.name, it.song.duration) }, downloads)
             }
