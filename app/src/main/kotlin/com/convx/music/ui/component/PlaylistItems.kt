@@ -105,7 +105,7 @@ fun PlaylistListItem(
         }
         if (downloadState == Download.STATE_COMPLETED) {
             SymbolIcon(
-                symbol = sf("arrow.down.circle.fill"),
+                symbol = sf("checkmark.circle.fill"),
                 contentDescription = "Todas las canciones descargadas",
                 tint = Color(0xFF30D158),
                 size = 20.dp,
@@ -217,7 +217,7 @@ fun PlaylistGridItem(
 
         if (downloadState == Download.STATE_COMPLETED) {
             SymbolIcon(
-                symbol = sf("arrow.down.circle.fill"),
+                symbol = sf("checkmark.circle.fill"),
                 contentDescription = "Todas las canciones descargadas",
                 tint = Color(0xFF30D158),
                 size = 20.dp,
