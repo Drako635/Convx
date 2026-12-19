@@ -178,7 +178,7 @@ fun LibraryPlaylistListItem(
     modifier: Modifier = Modifier,
     showIconOnly: Boolean = true,
 ) {
-    val openMenu = rememberLibraryPlaylistMenuAction(playlist.id, menuState, coroutineScope, loadPlaylist)
+    val openMenu = rememberLibraryPlaylistMenuAction(playlist, menuState, coroutineScope, loadPlaylist)
     val isRemoteOnly = !playlist.isEditable && playlist.songCount == 0 && playlist.remoteSongCount != 0
 
     PlaylistListItem(
@@ -219,7 +219,7 @@ fun LibraryPlaylistGridItem(
     modifier: Modifier = Modifier,
     showIconOnly: Boolean = true,
 ) {
-    val openMenu = rememberLibraryPlaylistMenuAction(playlist.id, menuState, coroutineScope, loadPlaylist)
+    val openMenu = rememberLibraryPlaylistMenuAction(playlist, menuState, coroutineScope, loadPlaylist)
     val isRemoteOnly = !playlist.isEditable && playlist.songCount == 0 && playlist.remoteSongCount != 0
 
     PlaylistGridItem(
@@ -250,16 +250,33 @@ fun LibraryPlaylistGridItem(
 
 @Composable
 internal fun rememberLibraryPlaylistMenuAction(
-    playlistId: String,
+    playlist: PlaylistCardData,
     menuState: MenuState,
     coroutineScope: CoroutineScope,
     loadPlaylist: suspend (String) -> PlaylistDetail?,
 ): () -> Unit {
-    return androidx.compose.runtime.remember(playlistId, menuState, coroutineScope, loadPlaylist) {
+    return androidx.compose.runtime.remember(playlist.id, menuState, coroutineScope, loadPlaylist) {
         {
             coroutineScope.launch {
-                val playlist = loadPlaylist(playlistId) ?: return@launch
-                menuState.show { LibraryPlaylistMenuContent(playlist, coroutineScope, menuState) }
+                // Keep the overflow menu usable even when its detail row is not cached.
+                val detail = loadPlaylist(playlist.id) ?: PlaylistDetail(
+                    id = playlist.id,
+                    name = playlist.name,
+                    artworkUrls = playlist.artworkUrls,
+                    songCount = playlist.songCount,
+                    remoteSongCount = playlist.remoteSongCount,
+                    browseId = playlist.browseId,
+                    sourceThumbnailUrl = playlist.sourceThumbnailUrl,
+                    isEditable = playlist.isEditable,
+                    isBookmarked = playlist.isBookmarked,
+                    isLocal = playlist.isLocal,
+                    pinnedAtEpochMillis = playlist.pinnedAtEpochMillis,
+                    description = null,
+                    playEndpointParams = null,
+                    shuffleEndpointParams = null,
+                    radioEndpointParams = null,
+                )
+                menuState.show { LibraryPlaylistMenuContent(detail, coroutineScope, menuState) }
             }
         }
     }
