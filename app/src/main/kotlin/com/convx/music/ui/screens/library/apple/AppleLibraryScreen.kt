@@ -187,12 +187,12 @@ fun AppleLibraryScreen(
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val syncUtils: SyncUtils = koinInject()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
+    val context = LocalContext.current
     var selectedFilter by remember { mutableStateOf("all") }
     val kordSavedPlaylistIds by context.dataStore.data.map { it[KordSavedPlaylistIdsKey].orEmpty() }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showDeleteLocalConfirmation by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val database = LocalDatabase.current.get()
     val deleteLocalMediaLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
