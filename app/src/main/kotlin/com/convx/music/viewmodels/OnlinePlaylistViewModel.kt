@@ -180,7 +180,8 @@ class OnlinePlaylistViewModel(
         proactiveLoadJob?.cancel() // Cancel previous job if any
         proactiveLoadJob = viewModelScope.launch(Dispatchers.IO) {
             var currentProactiveToken = continuation
-            while (currentProactiveToken != null && isActive) {
+            val visitedContinuations = mutableSetOf<String>()
+            while (currentProactiveToken != null && isActive && visitedContinuations.add(currentProactiveToken)) {
                 // If a manual loadMore is happening, pause proactive loading
                 if (_isLoadingMore.value) {
                     break 
