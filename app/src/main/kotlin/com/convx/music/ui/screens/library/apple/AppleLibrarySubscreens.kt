@@ -524,7 +524,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                         subtitle = pluralStringResource(R.plurals.n_song, playlist.songCount, playlist.songCount),
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                ApplePlaylistDownloadAction(playlist)
+                                ApplePlaylistDownloadAction(playlist.id, playlist.browseId)
                                 when (source) {
                                     "spotify" -> AsyncImage(model = R.drawable.spotify, contentDescription = "Spotify", modifier = Modifier.size(19.dp))
                                     "youtube" -> AsyncImage(model = R.drawable.youtube_music, contentDescription = "YouTube Music", modifier = Modifier.size(19.dp))
@@ -558,7 +558,7 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                                 .padding(horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ApplePlaylistDownloadAction(item)
+                            ApplePlaylistDownloadAction(item.id, item.browseId)
                             PlaylistOverflowButton { menuController.open() }
                         }
                     }
@@ -606,30 +606,30 @@ private fun PlaylistOverflowButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ApplePlaylistDownloadAction(playlist: PlaylistSummary) {
+internal fun ApplePlaylistDownloadAction(playlistId: String, browseId: String?) {
     val context = LocalContext.current
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val songDataSource = koinInject<LocalPlaylistSongDataSource>()
     val scope = rememberCoroutineScope()
-    var localSongs by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    var localSongs by remember(playlistId) { mutableStateOf<List<Song>?>(null) }
     var remoteSongs by remember(playlist.id) { mutableStateOf<List<com.music.innertube.models.SongItem>?>(null) }
     var loading by remember(playlist.id) { mutableStateOf(true) }
     var reload by remember(playlist.id) { mutableStateOf(0) }
 
-    LaunchedEffect(playlist.id, playlist.browseId, reload) {
+    LaunchedEffect(playlistId, browseId, reload) {
         loading = true
-        val local = if (playlist.browseId == null) {
+        val local = if (browseId == null) {
             withContext(Dispatchers.IO) {
-                runCatching { songDataSource.loadSongs(playlist.id).map { it.song } }.getOrDefault(emptyList())
+                runCatching { songDataSource.loadSongs(playlistId).map { it.song } }.getOrDefault(emptyList())
             }
         } else {
             emptyList()
         }
         localSongs = local
-        remoteSongs = if (playlist.browseId != null) {
+        remoteSongs = if (browseId != null) {
             withContext(Dispatchers.IO) {
-                YouTube.playlist(playlist.browseId).completed().getOrNull()?.songs.orEmpty()
+                YouTube.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
             }
         } else {
             emptyList()
