@@ -605,7 +605,7 @@ fun OnlinePlaylistScreen(
                                                         is PlaylistItem -> navController.navigate(onlinePlaylistRoute(item.id, item.title, item.thumbnail))
                                                         is AlbumItem -> navController.navigate(albumRoute(item.browseId, item.thumbnail))
                                                         is ArtistItem -> navController.navigate(artistRoute(item.id, item.thumbnail))
-                                                        is SongItem -> playerConnection.playQueue(
+                                                        is SongItem -> playerConnection?.playQueue(
                                                             YouTubeQueue(WatchEndpoint(videoId = item.id))
                                                         )
                                                     }
@@ -862,13 +862,13 @@ private fun OnlinePlaylistHeader(
         playing = isPlaying && songs.any { it.id == mediaMetadata?.id },
         enabled = songs.isNotEmpty(),
         onPlay = {
-            if (songs.any { it.id == mediaMetadata?.id }) playerConnection.togglePlayPause()
-            else playerConnection.playQueue(YouTubePlaylistQueue(
+            if (songs.any { it.id == mediaMetadata?.id }) playerConnection?.togglePlayPause()
+            else playerConnection?.playQueue(YouTubePlaylistQueue(
                 playlistId = playlist.id, playlistTitle = playlist.title,
                 initialSongs = songs, initialContinuation = continuation,
             ))
         },
-        onShuffle = { playerConnection.playQueue(ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })) },
+        onShuffle = { playerConnection?.playQueue(ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })) },
         onSearch = onStartSearch,
         searchValue = searchValue,
         onSearchValueChange = onSearchValueChange,
