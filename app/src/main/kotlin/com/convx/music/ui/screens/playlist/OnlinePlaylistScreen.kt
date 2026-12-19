@@ -856,6 +856,8 @@ private fun OnlinePlaylistHeader(
         title = playlist.title,
         subtitle = playlist.author?.name,
         artwork = artwork,
+        artworkCollage = songs.mapNotNull { it.thumbnail },
+        isExplicit = songs.any { it.explicit },
         metadata = pluralStringResource(R.plurals.n_song, songs.size, songs.size) +
             if (duration > 0) " \u00b7 " + makeTimeString(duration * 1000L) else "",
         foreground = appearance.foreground,
