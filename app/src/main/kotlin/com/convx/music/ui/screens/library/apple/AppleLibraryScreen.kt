@@ -208,8 +208,8 @@ fun AppleLibraryScreen(
             when (selectedFilter) {
                 "youtube" -> item.playlist.browseId != null
                 "local" -> item.playlist.isLocal && item.playlist.id.startsWith("KORD_LOCAL_")
-                "spotify" -> !item.playlist.isLocal && item.playlist.browseId == null
-                else -> !item.playlist.isLocal || item.playlist.id.startsWith("KORD_LOCAL_")
+                "spotify" -> !item.playlist.isLocal && item.playlist.id.startsWith("SPOTIFY_")
+                else -> item.playlist.browseId != null || item.playlist.id.startsWith("SPOTIFY_") || item.playlist.id.startsWith("KORD_LOCAL_")
             }
         }
     }
