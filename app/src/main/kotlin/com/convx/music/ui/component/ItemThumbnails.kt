@@ -159,7 +159,6 @@ fun ItemThumbnail(
     val actualTargetSizePx = targetSizePx
     val displayUrl = com.convx.music.utils.rememberAppleArtworkUrl(appleArtQuery, thumbnailUrl, actualTargetSizePx)
     val artworkOwner = com.convx.music.ui.utils.rememberArtworkSourceOwner()
-    val imageListener = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl)
     val imageListener = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, displayUrl)
     val imageRequest = remember(displayUrl, actualTargetSizePx) {
         val resolvedUrl = displayUrl?.resize(actualTargetSizePx, actualTargetSizePx)
@@ -270,6 +269,7 @@ fun LocalThumbnail(
     // local thumbnail's resolution, so it's what needs to be density-scaled, not 544.
     val targetPx = thumbnailPx(GridThumbnailHeight)
     val artworkOwner = com.convx.music.ui.utils.rememberArtworkSourceOwner()
+    val imageListener = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl)
     val imageRequest = remember(thumbnailUrl, targetPx) {
         val resolvedUrl = thumbnailUrl?.resize(targetPx, targetPx)
         ImageRequest.Builder(context)
