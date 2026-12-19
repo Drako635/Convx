@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.util.UUID
 import java.util.logging.Logger
 
 /** Full-height playlist creation sheet with a cover picker, title field, and sync option. */
@@ -142,10 +143,12 @@ fun CreatePlaylistDialog(
 
             val playlistEntity = try {
                 val base = PlaylistEntity(
+                    id = if (browseId == null) "KORD_LOCAL_${UUID.randomUUID()}" else PlaylistEntity.generatePlaylistId(),
                     name = playlistName,
                     browseId = browseId,
                     bookmarkedAt = LocalDateTime.now(),
                     isEditable = true,
+                    isLocal = browseId == null,
                 )
                 // Persist the selected image before inserting so the playlist row
                 // never points at a cover file that failed to copy.
