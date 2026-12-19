@@ -1057,8 +1057,8 @@ fun LocalPlaylistHeader(
         downloadState = downloadState,
         onDownload = {
             when (downloadState) {
-                Download.STATE.COMPLETED -> onShowRemoveDownloadDialog()
-                Download.STATE.DOWNLOADING -> cancelDownloads(context, songs.map { it.song.id }, downloads)
+                3 -> onShowRemoveDownloadDialog()
+                2 -> cancelDownloads(context, songs.map { it.song.id }, downloads)
                 else -> downloadSongs(context, songs.map { DownloadTarget(it.song.id, it.song.song.title, it.song.artists.firstOrNull()?.name, it.song.song.duration) }, downloads)
             }
         },
