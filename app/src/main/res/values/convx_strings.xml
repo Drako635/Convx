@@ -1574,6 +1574,8 @@
     <string name="settings_layout_home">Layout &amp; home</string>
     <string name="settings_home_feed_order">Home feed order</string>
     <string name="settings_group_accounts">Accounts</string>
+    <string name="listen_together_room_name">Room name</string>
+    <string name="listen_together_default_room_name">Listening room</string>
     <string name="settings_desc_player_design">Card, Vinyl, Clover, Apple Music — live previews</string>
     <string name="settings_desc_controls_layout">Thumbnail, mini player, buttons and badges</string>
     <string name="settings_desc_player_icons">Choose the playback control icons</string>
