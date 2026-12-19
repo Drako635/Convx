@@ -527,14 +527,7 @@ fun OnlinePlaylistScreen(
                                 } else {
                                     val songDownload = downloads[songItem.id]
                                     when (songDownload?.state) {
-                                        Download.STATE_COMPLETED -> {
-                                            SymbolIcon(
-                                                symbol = sf("checkmark.circle.fill"),
-                                                contentDescription = "Descargada",
-                                                tint = Color(0xFF30D158),
-                                                size = 22.dp
-                                            )
-                                        }
+                                        Download.STATE_COMPLETED -> Unit
                                         Download.STATE_QUEUED, Download.STATE_DOWNLOADING,
                                         Download.STATE_RESTARTING -> {
                                             CircularProgressIndicator(
@@ -871,6 +864,14 @@ private fun OnlinePlaylistHeader(
             ))
         },
         onShuffle = { playerConnection?.playQueue(ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })) },
+        downloadState = downloadState,
+        onDownload = {
+            when (downloadState) {
+                Download.STATE.COMPLETED -> removeDownloads(context, songs.map { it.id })
+                Download.STATE.DOWNLOADING, Download.STATE_QUEUED -> cancelDownloads(context, songs.map { it.id }, downloads)
+                else -> downloadSongs(context, songs.map { DownloadTarget(it.id, it.title) }, downloads)
+            }
+        },
         onShare = {
             val link = playlist.shareLink
             val intent = Intent(Intent.ACTION_SEND).apply {
