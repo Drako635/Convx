@@ -7,6 +7,7 @@ package com.convx.music.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,8 +36,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.util.fastForEachIndexed
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import com.convx.music.R
 import com.convx.music.constants.GridCardArtShape
@@ -327,7 +330,7 @@ fun PlaylistThumbnail(
         ) {
             placeHolder()
         }
-        1 -> AsyncImage(
+        1 -> SubcomposeAsyncImage(
             onSuccess = com.convx.music.ui.utils.sharedArtworkImageListener(
                 com.convx.music.ui.utils.rememberArtworkSourceOwner(), thumbnails[0],
             ),
@@ -346,8 +349,8 @@ fun PlaylistThumbnail(
             },
             contentDescription = null,
             contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-            placeholder = painterResource(R.drawable.thumbnail_fallback),
-            error = painterResource(R.drawable.thumbnail_fallback),
+            loading = { PlaylistArtworkLoading() },
+            error = { PlaylistArtworkError() },
             modifier = Modifier
                 .size(size)
                 .clip(shape)
@@ -363,7 +366,7 @@ fun PlaylistThumbnail(
                 Alignment.BottomStart,
                 Alignment.BottomEnd
             ).fastForEachIndexed { index, alignment ->
-                AsyncImage(
+                SubcomposeAsyncImage(
                     model = remember(thumbnails, index, targetPx) {
                         val resolvedUrl = thumbnails.getOrNull(index)?.resize(targetPx, targetPx)
                         ImageRequest.Builder(context)
@@ -376,8 +379,8 @@ fun PlaylistThumbnail(
                     },
                     contentDescription = null,
                     contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                    placeholder = painterResource(R.drawable.thumbnail_fallback),
-                    error = painterResource(R.drawable.thumbnail_fallback),
+                    loading = { PlaylistArtworkLoading() },
+                    error = { PlaylistArtworkError() },
                     modifier = Modifier
                         .align(alignment)
                         .size(size / 2)
@@ -385,4 +388,23 @@ fun PlaylistThumbnail(
             }
         }
     }
+}
+
+@Composable
+private fun PlaylistArtworkLoading() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(22.dp),
+            color = Color.White.copy(alpha = 0.82f),
+            strokeWidth = 2.dp,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistArtworkError() {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
 }
