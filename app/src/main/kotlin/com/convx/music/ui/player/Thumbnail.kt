@@ -96,6 +96,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
+import com.convx.music.ui.component.ArtworkLoadingPlaceholder
+import com.convx.music.ui.component.ArtworkErrorPlaceholder
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -897,7 +900,7 @@ private fun HiddenThumbnailPlaceholder(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(AppTheme.colorScheme.surfaceVariant),
+            .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -1092,7 +1095,7 @@ internal fun ThumbnailImage(
         // The resting frame: a plain image respecting cropArtwork exactly like
         // before. The shader only ever draws on top of this during the brief
         // transition window below, so the steady state pays nothing extra.
-        AsyncImage(
+        SubcomposeAsyncImage(
             model = ImageRequest.Builder(context)
                 .data(currentUrl)
                 .size(CoilSize.ORIGINAL)
@@ -1106,6 +1109,8 @@ internal fun ThumbnailImage(
             },
             contentDescription = null,
             contentScale = if (cropArtwork) ContentScale.Crop else ContentScale.Fit,
+            loading = { ArtworkLoadingPlaceholder() },
+            error = { ArtworkErrorPlaceholder() },
             modifier = Modifier.fillMaxSize(),
         )
 
