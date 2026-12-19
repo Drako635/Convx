@@ -451,9 +451,9 @@ fun AppearanceSettings(
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.gradient),
-                    title = { Text(stringResource(R.string.player_theme)) },
-                    description = { Text(stringResource(R.string.player_theme_desc)) },
-                    onClick = { navController.navigate("settings/appearance/playertheme") }
+                    title = { Text(stringResource(R.string.settings_player_design)) },
+                    description = { Text(stringResource(R.string.settings_desc_player_design)) },
+                    onClick = { SettingsSheets.open = SettingsAction.PlayerDesign }
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.crop),
