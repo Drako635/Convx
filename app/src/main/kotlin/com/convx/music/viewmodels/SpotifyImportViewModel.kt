@@ -364,7 +364,17 @@ class SpotifyImportViewModel(
         for (local in importedPlaylists) {
             val localId = local.playlist.id
             val playlistId = localId.removePrefix("SPOTIFY_PLAYLIST_")
-            val remote = remoteById[playlistId] ?: continue
+            val remote = remoteById[playlistId]
+            if (remote == null) {
+                // The source playlist was deleted or removed from the Spotify library.
+                // Remove only the imported Spotify mirror, never user-created/local lists.
+                database.withTransaction {
+                    clearPlaylist(localId)
+                    delete(local.playlist)
+                }
+                prefs.edit().remove(localId).apply()
+                continue
+            }
             val (_, currentSignature) = fetchPlaylistTracks(playlistId)
             val tracksChanged = prefs.getString(localId, null) != currentSignature
             val metadataChanged = local.playlist.name != remote.name ||
