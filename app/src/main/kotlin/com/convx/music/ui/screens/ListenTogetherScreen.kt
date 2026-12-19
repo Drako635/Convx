@@ -153,6 +153,7 @@ fun ListenTogetherScreen(
     
     var savedUsername by rememberPreference(ListenTogetherUsernameKey, "")
     var roomCodeInput by rememberSaveable { mutableStateOf("") }
+    var roomNameInput by rememberSaveable { mutableStateOf("") }
     var usernameInput by rememberSaveable { mutableStateOf(savedUsername) }
 
     var isCreatingRoom by rememberSaveable { mutableStateOf(false) }
@@ -333,6 +334,7 @@ fun ListenTogetherScreen(
                 item {
                     RoomStatusCard(
                         roomCode = room.roomCode,
+                        roomName = room.roomName,
                         isHost = isHost,
                         context = context,
                         navController = navController
@@ -426,6 +428,8 @@ fun ListenTogetherScreen(
                 JoinCreateRoomSection(
                     usernameInput = usernameInput,
                     onUsernameChange = { usernameInput = it },
+                    roomNameInput = roomNameInput,
+                    onRoomNameChange = { roomNameInput = it },
                     roomCodeInput = roomCodeInput,
                     onRoomCodeChange = { roomCodeInput = it },
                     savedUsername = savedUsername,
@@ -443,7 +447,10 @@ fun ListenTogetherScreen(
                             isJoiningRoom = false
                             joinErrorMessage = null
                             // createRoom allocates the code before opening its socket.
-                            listenTogetherManager.createRoom(finalUsername)
+                            val finalRoomName = roomNameInput.trim()
+                                .ifBlank { context.getString(R.string.listen_together_default_room_name) }
+                                .take(48)
+                            listenTogetherManager.createRoom(finalUsername, finalRoomName)
                         } else {
                             Toast.makeText(context, R.string.error_username_empty, Toast.LENGTH_SHORT).show()
                         }
@@ -603,6 +610,7 @@ private fun ConnectionStatusCard(
 @Composable
 private fun RoomStatusCard(
     roomCode: String,
+    roomName: String,
     isHost: Boolean,
     context: Context,
     navController: NavController
@@ -628,6 +636,16 @@ private fun RoomStatusCard(
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text(
+            text = roomName,
+            style = AppTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = AppTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -1005,6 +1023,8 @@ private fun PendingSuggestionsSection(
 private fun JoinCreateRoomSection(
     usernameInput: String,
     onUsernameChange: (String) -> Unit,
+    roomNameInput: String,
+    onRoomNameChange: (String) -> Unit,
     roomCodeInput: String,
     onRoomCodeChange: (String) -> Unit,
     savedUsername: String,
@@ -1038,6 +1058,14 @@ private fun JoinCreateRoomSection(
                     )
                 }
             }
+        )
+
+        Spacer(Modifier.height(14.dp))
+        EntryField(
+            value = roomNameInput,
+            onValueChange = { onRoomNameChange(it.take(48)) },
+            placeholder = stringResource(R.string.listen_together_room_name),
+            onFieldFocused = onFieldFocused
         )
 
         Spacer(Modifier.height(24.dp))
