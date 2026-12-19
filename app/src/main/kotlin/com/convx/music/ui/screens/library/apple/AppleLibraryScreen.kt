@@ -207,7 +207,7 @@ fun AppleLibraryScreen(
         playlists.filter { item ->
             when (selectedFilter) {
                 "youtube" -> item.playlist.browseId != null
-                "local" -> item.playlist.isLocal
+                "local" -> item.playlist.isLocal && item.playlist.id.startsWith("KORD_LOCAL_")
                 "spotify" -> !item.playlist.isLocal && item.playlist.browseId == null
                 else -> true
             }
