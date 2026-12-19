@@ -869,6 +869,14 @@ private fun OnlinePlaylistHeader(
             ))
         },
         onShuffle = { playerConnection?.playQueue(ListQueue(title = playlist.title, items = songs.shuffled().map { it.toMediaItem() })) },
+        onShare = {
+            val link = playlist.shareLink
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, if (!link.isNullOrBlank()) "Kord · ${playlist.title}\n$link" else "Kord · ${playlist.title}")
+            }
+            context.startActivity(Intent.createChooser(intent, "Kord"))
+        },
         onSearch = onStartSearch,
         searchValue = searchValue,
         onSearchValueChange = onSearchValueChange,
