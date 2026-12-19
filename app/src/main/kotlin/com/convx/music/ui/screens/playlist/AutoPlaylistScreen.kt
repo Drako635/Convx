@@ -697,6 +697,13 @@ val totalLength = remember(songs) { songs.fastSumBy { it.song.duration } }
             else playerConnection.playQueue(ListQueue(title = title, items = songs.map { it.toMediaItem() }))
         },
         onShuffle = { playerConnection.playQueue(ListQueue(title = title, items = songs.shuffled().map { it.toMediaItem() })) },
+        onShare = {
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, "Kord · $title")
+            }
+            context.startActivity(android.content.Intent.createChooser(intent, "Kord"))
+        },
         onSearch = onStartSearch,
         searchValue = searchValue,
         onSearchValueChange = onSearchValueChange,
