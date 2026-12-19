@@ -1093,8 +1093,8 @@ fun LocalPlaylistHeader(
                                 onDelete = onshowDeletePlaylistDialog,
                                 onDownload = {
                                     when (downloadState) {
-                                        Download.STATE_COMPLETED -> onShowRemoveDownloadDialog()
-                                        Download.STATE_DOWNLOADING -> cancelDownloads(
+                                        3 -> onShowRemoveDownloadDialog()
+                                        2 -> cancelDownloads(
                                             context,
                                             songs.map { it.song.id },
                                             downloads,
