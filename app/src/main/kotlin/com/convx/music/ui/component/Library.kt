@@ -11,9 +11,24 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.convx.music.ui.ios.compat.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavController
+import androidx.media3.exoplayer.offline.Download
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.convx.music.LocalDownloadUtil
+import com.convx.music.playback.DownloadTarget
+import com.convx.music.playback.combinedDownloadState
+import com.convx.music.playback.downloadSongs
+import com.music.innertube.YouTube
+import com.music.innertube.models.SongItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.WatchEndpoint
 import com.convx.music.R
@@ -31,6 +46,8 @@ import com.convx.music.ui.menu.PlaylistMenu
 import com.convx.music.ui.menu.YouTubePlaylistMenu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun LibraryArtistListItem(
@@ -186,6 +203,9 @@ fun LibraryPlaylistListItem(
         showIconOnly = showIconOnly,
         sharedArtworkId = if (isRemoteOnly) playlist.browseId else playlist.id,
         trailingContent = {
+            if (playlist.browseId != null && !playlist.isEditable) {
+                LibraryRemotePlaylistDownloadAction(playlist)
+            }
             androidx.compose.material3.IconButton(onClick = openMenu) {
                 SymbolIcon(symbol = sf("ellipsis"), contentDescription = null)
             }
@@ -248,6 +268,51 @@ fun LibraryPlaylistGridItem(
     )
 }
 
+@Composable
+private fun LibraryRemotePlaylistDownloadAction(playlist: PlaylistCardData) {
+    val browseId = playlist.browseId ?: return
+    val context = LocalContext.current
+    val downloadUtil = LocalDownloadUtil.current.get()
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    var allSongs by remember(browseId) { mutableStateOf<List<SongItem>?>(null) }
+    var loading by remember(browseId) { mutableStateOf(true) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    LaunchedEffect(browseId) {
+        allSongs = withContext(Dispatchers.IO) {
+            YouTube.playlist(browseId).completed().getOrNull()?.songs
+        }
+        loading = false
+    }
+
+    val isComplete = remember(allSongs, downloads) {
+        val songs = allSongs.orEmpty()
+        songs.isNotEmpty() && combinedDownloadState(songs, downloads) { it.id } == Download.STATE_COMPLETED
+    }
+
+    androidx.compose.material3.IconButton(onClick = {
+        val songs = allSongs
+        if (songs.isNullOrEmpty()) {
+            scope.launch {
+                loading = true
+                allSongs = withContext(Dispatchers.IO) {
+                    YouTube.playlist(browseId).completed().getOrNull()?.songs
+                }
+                loading = false
+            }
+        } else if (!isComplete) {
+            downloadSongs(context, songs.map { song ->
+                DownloadTarget(song.id, song.title, song.artists.firstOrNull()?.name, song.duration ?: 0)
+            }, downloads)
+        }
+    }) {
+        when {
+            loading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            isComplete -> SymbolIcon(symbol = sf("checkmark.circle.fill"), contentDescription = "Playlist descargada completa", tint = androidx.compose.ui.graphics.Color(0xFF30D158))
+            else -> SymbolIcon(symbol = sf("arrow.down.circle"), contentDescription = "Descargar playlist completa")
+        }
+    }
+}
 @Composable
 internal fun rememberLibraryPlaylistMenuAction(
     playlist: PlaylistCardData,
