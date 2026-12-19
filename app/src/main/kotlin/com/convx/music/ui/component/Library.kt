@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavController
@@ -30,6 +31,7 @@ import com.convx.music.playback.combinedDownloadState
 import com.convx.music.playback.downloadSongs
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
+import com.music.innertube.utils.completed
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.WatchEndpoint
 import com.convx.music.R
