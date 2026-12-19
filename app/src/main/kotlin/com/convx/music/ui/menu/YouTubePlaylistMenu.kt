@@ -469,6 +469,34 @@ fun YouTubePlaylistMenu(
         item {
             IosMenuGroup(
                 items = buildList {
+                    // Full-playlist download is independent from the currently visible
+                    // playlist rows, which may only contain the first loaded page.
+                    add(
+                        IosMenuItemData(
+                            title = { Text(text = "Descargar playlist completa") },
+                            description = { Text(text = "Instala todas las canciones disponibles de esta playlist") },
+                            icon = {
+                                SymbolIcon(symbol = sf("arrow.down.to.line.compact"), contentDescription = null)
+                            },
+                            onClick = {
+                                coroutineScope.launch {
+                                    val completeSongs = withContext(Dispatchers.IO) {
+                                        YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                                    }
+                                    if (completeSongs.isNotEmpty()) {
+                                        downloadSongs(
+                                            context,
+                                            completeSongs.map {
+                                                DownloadTarget(it.id, it.title, it.artists.firstOrNull()?.name, it.duration)
+                                            },
+                                            downloads
+                                        )
+                                    }
+                                    onDismiss()
+                                }
+                            }
+                        )
+                    )
                     if (songs.isNotEmpty()) {
                         add(
                             when (downloadState) {
