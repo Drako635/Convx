@@ -241,7 +241,7 @@ fun AppleLibraryScreen(
                 "youtube" -> item.playlist.browseId != null
                 "local" -> item.playlist.isLocal && item.playlist.id.startsWith("KORD_LOCAL_")
                 "spotify" -> !item.playlist.isLocal && item.playlist.id.startsWith("SPOTIFY_")
-                "kord" -> item.playlist.id.startsWith("KORD_LOCAL_") || item.playlist.browseId in kordSavedPlaylistIds
+                "kord" -> item.playlist.id.startsWith("KORD_LOCAL_") || item.playlist.browseId?.let { it in kordSavedPlaylistIds } == true
                 else -> item.playlist.browseId != null || item.playlist.id.startsWith("SPOTIFY_") || item.playlist.id.startsWith("KORD_LOCAL_")
             }
         }
