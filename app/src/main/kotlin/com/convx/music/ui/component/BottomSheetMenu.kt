@@ -57,7 +57,8 @@ import com.convx.music.constants.SheetCornerRadiusKey
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
 import com.convx.music.utils.rememberPreference
 
-val LocalMenuState = compositionLocalOf { MenuState() }
+private val defaultAppMenuState = MenuState()
+val LocalMenuState = compositionLocalOf { defaultAppMenuState }
 
 @Stable
 class MenuState(
