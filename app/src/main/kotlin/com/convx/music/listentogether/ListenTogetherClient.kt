@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -91,7 +92,7 @@ enum class LogLevel {
 
 /** Room action waiting for a connection. */
 sealed class PendingAction {
-    data class CreateRoom(val username: String) : PendingAction()
+    data class CreateRoom(val username: String, val roomName: String) : PendingAction()
     data class JoinRoom(val roomCode: String, val username: String) : PendingAction()
 }
 
@@ -538,7 +539,7 @@ class ListenTogetherClient(
         when (action) {
             is PendingAction.CreateRoom -> {
                 log(LogLevel.INFO, "Executing pending create room", action.username)
-                sendMessage(MessageTypes.CREATE_ROOM, CreateRoomPayload(action.username))
+                sendMessage(MessageTypes.CREATE_ROOM, CreateRoomPayload(action.username, action.roomName))
             }
             is PendingAction.JoinRoom -> {
                 log(LogLevel.INFO, "Executing pending join room", "${action.roomCode} as ${action.username}")
@@ -1324,7 +1325,7 @@ class ListenTogetherClient(
      * Create a new listening room.
      * If not connected, will queue the action and connect first.
      */
-    fun createRoom(username: String) {
+    fun createRoom(username: String, roomName: String = "Sala de escucha") {
         clearPersistedSession()
         sessionToken = null
         storedRoomCode = null
@@ -1338,9 +1339,9 @@ class ListenTogetherClient(
         // we fall back to letting the server mint the code after connecting,
         // which is what the previous protocol did.
         scope.launch(Dispatchers.IO) {
-            val allocated = allocateRoomCode()
+            val allocated = allocateRoomCode(roomName)
             withContext(Dispatchers.Main) {
-                pendingAction = PendingAction.CreateRoom(username)
+                pendingAction = PendingAction.CreateRoom(username, roomName)
                 if (allocated != null) {
                     storedRoomCode = allocated
                     connect(allocated)
@@ -1353,10 +1354,12 @@ class ListenTogetherClient(
     }
 
     /** POST /api/rooms on the configured server. Null when unsupported. */
-    private fun allocateRoomCode(): String? = try {
+    private fun allocateRoomCode(roomName: String): String? = try {
+        val requestBody = json.encodeToString(RoomAllocationRequest(roomName.trim().take(48)))
+            .toRequestBody("application/json; charset=utf-8".toMediaType())
         val request = Request.Builder()
             .url("${httpBase()}/api/rooms")
-            .post(ByteArray(0).toRequestBody(null, 0, 0))
+            .post(requestBody)
             .build()
         client.newCall(request).execute().use { response ->
             val body = response.body.string()
