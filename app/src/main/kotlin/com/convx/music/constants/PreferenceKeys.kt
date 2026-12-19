@@ -22,7 +22,6 @@ val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
 val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
 val DonationPromptLastShownKey = longPreferencesKey("donationPromptLastShown")
 val DonationPromptDismissedKey = booleanPreferencesKey("donationPromptDismissed")
-val AppIconKey = stringPreferencesKey("appIcon")
 
 /**
  * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
