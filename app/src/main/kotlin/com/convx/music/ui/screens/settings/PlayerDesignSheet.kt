@@ -7,6 +7,7 @@ package com.convx.music.ui.screens.settings
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.Slider
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,10 +50,16 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -71,12 +78,14 @@ import com.convx.music.constants.PlayerGradientStopsKey
 import com.convx.music.constants.PlayerLook
 import com.convx.music.constants.PlayerLookKey
 import com.convx.music.constants.PlayerStaticColorKey
+import com.convx.music.constants.PlayerThumbnailShadowElevationKey
 import com.convx.music.constants.ShowPlayerThumbnailShadowKey
 import com.convx.music.constants.ShowUpNextKey
 import com.convx.music.constants.HideVolumeBarKey
 import com.convx.music.constants.SliderStyle
 import com.convx.music.constants.SliderStyleKey
 import com.convx.music.constants.UseAppleMusicPlayerKey
+import com.convx.music.ui.component.ColorPickerDialog
 import com.convx.music.ui.component.LocalMenuState
 import com.convx.music.ui.component.MenuState
 import com.convx.music.ui.component.shapes.ContinuousRoundedRectangle
@@ -93,6 +102,7 @@ import com.convx.music.ui.player.PlayerSeekBarSample
 import com.convx.music.ui.player.PreviewTrack
 import com.convx.music.ui.player.rememberPreviewPosition
 import com.convx.music.ui.theme.decodeGradientStops
+import com.convx.music.ui.theme.encodeGradientStops
 import com.convx.music.utils.rememberEnumPreference
 import com.convx.music.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,9 +121,12 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
     val (artworkStyle, setArtworkStyle) = rememberEnumPreference(PlayerArtworkStyleKey, PlayerArtworkStyle.CARD)
     val (background, setBackground) = rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.GRADIENT)
     val (sliderStyle, setSliderStyle) = rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
-    val (staticColor) = rememberPreference(PlayerStaticColorKey, 0xFF1A1A1A.toInt())
-    val (gradientRaw) = rememberPreference(PlayerGradientStopsKey, "")
-    val (gradientAngle) = rememberPreference(PlayerGradientAngleKey, 90f)
+    val (staticColor, setStaticColor) = rememberPreference(PlayerStaticColorKey, 0xFF1A1A1A.toInt())
+    val (gradientRaw, setGradientRaw) = rememberPreference(PlayerGradientStopsKey, "")
+    val (gradientAngle, setGradientAngle) = rememberPreference(PlayerGradientAngleKey, 90f)
+    val (shadowElevation, setShadowElevation) = rememberPreference(PlayerThumbnailShadowElevationKey, 8f)
+    var showStaticColorPicker by rememberSaveable { mutableStateOf(false) }
+    var showGradientEditor by rememberSaveable { mutableStateOf(false) }
     val (useV2, setUseV2) = rememberPreference(UseAppleMusicPlayerKey, true)
     val (look, setLook) = rememberEnumPreference(PlayerLookKey, PlayerLook.SQUARED)
     val (shadow, setShadow) = rememberPreference(ShowPlayerThumbnailShadowKey, false)
@@ -249,11 +262,23 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                             spec = specFor(shown),
                             onPick = setBackground,
                         )
-                        if (background == PlayerBackgroundStyle.STATIC || background == PlayerBackgroundStyle.CUSTOM_GRADIENT) {
+                        if (background == PlayerBackgroundStyle.STATIC) {
                             Divider()
-                            LinkRow(
-                                if (background == PlayerBackgroundStyle.STATIC) "Edit color" else "Edit gradient",
-                                onMoreOptions,
+                            LinkRow("Edit background color", { showStaticColorPicker = true })
+                            Box(
+                                Modifier.padding(start = 16.dp, bottom = 12.dp).size(26.dp)
+                                    .clip(CircleShape).background(Color(staticColor))
+                                    .border(1.dp, IosTheme.colors.separator, CircleShape)
+                            )
+                        }
+                        if (background == PlayerBackgroundStyle.CUSTOM_GRADIENT) {
+                            Divider()
+                            LinkRow("Edit gradient", { showGradientEditor = true })
+                            Box(
+                                Modifier.padding(start = 16.dp, bottom = 12.dp)
+                                    .fillMaxWidth().height(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(gradientStops))
                             )
                         }
                     }
@@ -285,16 +310,44 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                     val heroLayout = shown == PlayerDesign.APPLE_MUSIC || (shown == PlayerDesign.APPLE_MUSIC_V2 && look == PlayerLook.HERO)
                     if (!heroLayout) {
                         SwitchRow("Artwork shadow", shadow, setShadow)
+                        if (shadow) {
+                            Text("Shadow strength", style = IosTheme.typography.footnote, color = IosTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                            Slider(
+                                value = shadowElevation.coerceIn(1f, 24f),
+                                onValueChange = setShadowElevation,
+                                valueRange = 1f..24f,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
                         Divider()
                     }
                     SwitchRow("Show next track", showUpNext, setShowUpNext)
                     Divider()
                     SwitchRow("Volume bar", !hideVolumeBar) { setHideVolumeBar(!it) }
                     Divider()
-                    LinkRow("More player options", onMoreOptions)
+                    LinkRow("All player design options are available above", {})
                 }
             }
         }
+    }
+
+    if (showStaticColorPicker) {
+        ColorPickerDialog(
+            initialColor = Color(staticColor),
+            title = "Player background color",
+            onDismiss = { showStaticColorPicker = false },
+            onConfirm = { color -> setStaticColor(color.toArgb()); showStaticColorPicker = false },
+            defaultColor = Color(0xFF1A1A1A),
+        )
+    }
+    if (showGradientEditor) {
+        GradientSheet(
+            stops = gradientStops,
+            angle = gradientAngle,
+            onDismiss = { showGradientEditor = false },
+            onStopsChange = { setGradientRaw(encodeGradientStops(it)) },
+            onAngleChange = setGradientAngle,
+        )
     }
 }
 
