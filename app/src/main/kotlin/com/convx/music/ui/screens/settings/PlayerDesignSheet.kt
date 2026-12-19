@@ -151,6 +151,7 @@ fun ColumnScope.PlayerDesignSheetContent() {
         gradientStops = gradientStops,
         gradientAngle = gradientAngle,
         thumbnailShadow = shadow,
+        thumbnailShadowElevation = shadowElevation,
         showUpNext = showUpNext,
         showVolumeBar = !hideVolumeBar,
     )
