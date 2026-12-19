@@ -623,6 +623,14 @@ val context = LocalContext.current
             else playerConnection.playQueue(ListQueue(title = title, items = songs.map { it.toMediaItem() }))
         },
         onShuffle = { playerConnection.playQueue(ListQueue(title = title, items = songs.shuffled().map { it.toMediaItem() })) },
+        downloadState = downloadState,
+        onDownload = {
+            when (downloadState) {
+                Download.STATE.COMPLETED -> onShowRemoveDownloadDialog()
+                Download.STATE.DOWNLOADING -> cancelDownloads(context, songs.map { it.id }, downloads)
+                else -> downloadSongs(context, songs.map { DownloadTarget(it.id, it.title, it.artists.firstOrNull()?.name, it.song.duration) }, downloads)
+            }
+        },
         onShare = {
             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                 type = "text/plain"
