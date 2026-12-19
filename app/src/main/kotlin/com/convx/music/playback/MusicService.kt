@@ -1484,10 +1484,10 @@ class MusicService :
             .setLoadControl(
                 androidx.media3.exoplayer.DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
-                        50_000,   // Min buffer: 50s
-                        50_000,   // Max buffer: 50s
-                        750,      // Buffer for playback: 750ms — start audio as soon as we have it
-                        2_000     // Buffer for playback after re-buffer: 2s
+                        15_000,   // Min buffer: avoid holding 50s of audio for every active queue
+                        45_000,   // Max buffer: retain enough headroom for unstable mobile networks
+                        750,      // Buffer for playback: start as soon as a short chunk is ready
+                        1_500     // Re-buffer threshold: recover quickly without an oversized wait
                     )
                     .build()
             )
