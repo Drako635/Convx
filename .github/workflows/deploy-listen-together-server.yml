@@ -1,0 +1,41 @@
+name: Deploy Listen Together Server
+
+on:
+  push:
+    branches:
+      - kord/recovery-from-apk-651
+    paths:
+      - "listen-together-server/**"
+      - ".github/workflows/deploy-listen-together-server.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: listen-together-server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: listen-together-server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check Worker
+        run: npm run typecheck
+
+      - name: Deploy Cloudflare Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          workingDirectory: listen-together-server
