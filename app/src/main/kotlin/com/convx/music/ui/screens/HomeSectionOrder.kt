@@ -73,7 +73,7 @@ internal fun buildHomeSections(
     if (explorePage?.moodAndGenres != null) list.add(HomeSection.MoodAndGenres)
 
     // Apply hidden-section filtering once after building the available sections.
-    list.retainAll { it.id !in hidden }
+    list.retainAll { it.id !in hidden || it == HomeSection.FromTheCommunity }
 
     val customOrder = savedSectionOrder.lineSequence()
         .map(String::trim)
