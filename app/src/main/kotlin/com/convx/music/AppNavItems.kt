@@ -48,7 +48,9 @@ fun rememberAppNavItems(): AppNavItems {
     }
     // Explore is only shown in the floating navigation bar, and is online-only.
     val floatingNavigationItems = remember(navigationItems, localOnlyMode, hiddenRoutes) {
-        val available = navigationItems + if (Screens.Explore.route !in hiddenRoutes) listOf(Screens.Explore) else emptyList()
+        // Home is a permanent anchor: hiding the other tabs must never remove its house icon.
+        val available = (listOf(Screens.Home) + navigationItems.filter { it != Screens.Home } +
+            if (Screens.Explore.route !in hiddenRoutes) listOf(Screens.Explore) else emptyList()).distinct()
         val preferredOrder = listOf(Screens.Home, Screens.Favorites, Screens.Library, Screens.Explore, Screens.Search)
         preferredOrder.filter { it in available }
     }
