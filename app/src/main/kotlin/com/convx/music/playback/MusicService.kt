@@ -2016,8 +2016,13 @@ class MusicService :
 
             incrementRetryCount(mediaId)
 
-            songUrlCache.remove(mediaId)
-            Timber.tag(TAG).d("Cleared cached URL for $mediaId")
+            // Stream URLs are cached by effectiveCacheKey(), which may include
+            // quality/provider suffixes. Remove every entry owned by this media ID;
+            // removing only the bare ID leaves an expired quality-specific URL in place
+            // and causes repeated HTTP 403 failures instead of resolving a fresh stream.
+            val staleKeys = songUrlCache.keys.filter { it == mediaId || it.startsWith("$mediaId#") }
+            staleKeys.forEach(songUrlCache::remove)
+            Timber.tag(TAG).d("Cleared ${staleKeys.size} cached stream URL(s) for $mediaId")
 
             try {
                 YTPlayerUtils.forceRefreshForVideo(mediaId)
