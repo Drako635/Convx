@@ -52,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,7 +116,7 @@ import kotlin.math.abs
  * Reads and writes the player's own preferences, so it stays live wherever it is shown.
  */
 @Composable
-fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
+fun ColumnScope.PlayerDesignSheetContent() {
     val (artworkStyle, setArtworkStyle) = rememberEnumPreference(PlayerArtworkStyleKey, PlayerArtworkStyle.CARD)
     val (background, setBackground) = rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.GRADIENT)
     val (sliderStyle, setSliderStyle) = rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
@@ -324,8 +323,6 @@ fun ColumnScope.PlayerDesignSheetContent(onMoreOptions: () -> Unit) {
                     SwitchRow("Show next track", showUpNext, setShowUpNext)
                     Divider()
                     SwitchRow("Volume bar", !hideVolumeBar) { setHideVolumeBar(!it) }
-                    Divider()
-                    LinkRow("All player design options are available above", {})
                 }
             }
         }
