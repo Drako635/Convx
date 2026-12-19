@@ -280,8 +280,12 @@ class SpotifyImportViewModel(
                     }
                     if (page.items.isEmpty()) break
                     playlistsList.addAll(page.items)
-                    offset += page.items.size
-                    if (offset >= page.total || page.items.size < limit) break
+                    val nextOffset = offset + page.items.size
+                    if (nextOffset <= offset) break
+                    offset = nextOffset
+                    // Spotify can return a short page while still reporting more results.
+                    // Trust the server's total count instead of truncating at page-size.
+                    if (offset >= page.total) break
                 }
 
                 _uiState.update {
@@ -463,8 +467,11 @@ class SpotifyImportViewModel(
             }
             if (page.items.isEmpty()) break
             tracks.addAll(page.items.mapNotNull { it.track })
-            offset += page.items.size
-            if (offset >= page.total || page.items.size < limit) break
+            val nextOffset = offset + page.items.size
+            if (nextOffset <= offset) break
+            offset = nextOffset
+            // Do not stop on a short response if Spotify still reports more tracks.
+            if (offset >= page.total) break
         }
 
         return@withContext tracks.map { track ->
@@ -490,8 +497,10 @@ class SpotifyImportViewModel(
             }
             if (page.items.isEmpty()) break
             tracks.addAll(page.items.map { it.track })
-            offset += page.items.size
-            if (offset >= page.total || page.items.size < limit) break
+            val nextOffset = offset + page.items.size
+            if (nextOffset <= offset) break
+            offset = nextOffset
+            if (offset >= page.total) break
         }
 
         return@withContext tracks.map { track ->
