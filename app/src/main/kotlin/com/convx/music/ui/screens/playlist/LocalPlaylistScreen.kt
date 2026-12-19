@@ -214,7 +214,7 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.convx.music.playback.DownloadTarget
-import com.convx.music.playback.combinedDownloadState
+import com.convx.music.playback.displayDownloadState
 import com.convx.music.playback.cancelDownloads
 import com.convx.music.playback.downloadSongs
 import com.convx.music.playback.removeDownloads
@@ -329,7 +329,7 @@ fun LocalPlaylistScreen(
         }
         if (songs.isEmpty()) return@LaunchedEffect
         downloadUtil.downloads.collect { downloads ->
-            downloadState = combinedDownloadState(songs, downloads) { it.song.id }
+            downloadState = displayDownloadState(songs, downloads) { it.song.id }
         }
     }
 
@@ -727,6 +727,7 @@ fun LocalPlaylistScreen(
                             isActive = song.song.id == mediaMetadata?.id,
                             isPlaying = isPlaying,
                             showInLibraryIcon = true,
+                            showDownloadIcon = false,
                             shape = listItemShape(
                                 index = index,
                                 count = if (isSearching) filteredSongs.size else mutableSongs.size
@@ -1026,7 +1027,7 @@ fun LocalPlaylistHeader(
     val scope = rememberCoroutineScope()
     val downloadUtil = LocalDownloadUtil.current.get()
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
-    val downloadState = remember(songs, downloads) { combinedDownloadState(songs, downloads) { it.song.id } }
+    val downloadState = remember(songs, downloads) { displayDownloadState(songs, downloads) { it.song.id } }
     val launchCoverPicker = rememberPlaylistCoverPicker(
         playlistId = detail.id,
         browseId = detail.browseId,
