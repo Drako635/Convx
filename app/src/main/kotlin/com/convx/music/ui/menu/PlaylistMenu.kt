@@ -455,7 +455,7 @@ fun PlaylistMenu(
                             )
                         }
                     }
-                    if (!isGuest) {
+                    if (!isGuest && playerConnection != null) {
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.play_next)) },
