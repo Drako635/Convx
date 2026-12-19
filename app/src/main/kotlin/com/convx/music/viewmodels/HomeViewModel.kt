@@ -461,6 +461,12 @@ class HomeViewModel(
                             reportException(error)
                         }
                     }
+
+                // The first Home load can race account restoration: it may fetch
+                // community shelves before YouTube.cookie is installed and skip
+                // the account playlists entirely. Refresh both after auth is ready.
+                loadAccountPlaylists()
+                getCommunityPlaylists()
             } else {
                 accountName.value = "Guest"
                 accountImageUrl.value = null
@@ -603,7 +609,24 @@ class HomeViewModel(
             }
         }
 
-        val uniqueCandidates = candidatePlaylists.distinctBy { it.id }.shuffled().take(5)
+        // Listening history is not guaranteed to exist on a fresh install.
+        // Seed a public/community discovery fallback so this shelf does not vanish
+        // just because the user linked an account before building playback history.
+        if (candidatePlaylists.size < 5) {
+            listOf(
+                "popular public music playlists",
+                "community music playlists",
+                "listas de reproducción populares",
+            ).forEach { query ->
+                YouTube.search(query, com.music.innertube.SearchFilter.FILTER_FEATURED_PLAYLIST)
+                    .getOrNull()?.items.orEmpty()
+                    .filterIsInstance<PlaylistItem>()
+                    .filter(::isCommunityPlaylist)
+                    .forEach(candidatePlaylists::add)
+            }
+        }
+
+        val uniqueCandidates = candidatePlaylists.distinctBy { it.id }.shuffled().take(8)
 
         val playlists = java.util.Collections.synchronizedList(mutableListOf<CommunityPlaylistItem>())
 
