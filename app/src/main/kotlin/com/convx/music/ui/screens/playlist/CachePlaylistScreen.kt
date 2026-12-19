@@ -585,6 +585,8 @@ val cacheLength = remember(songs) { songs.fastSumBy { it.song.duration } }
     com.convx.music.ui.component.CollectionDetailHeader(
         title = title,
         artwork = artwork,
+        artworkCollage = songs.mapNotNull { it.song.thumbnailUrl },
+        isExplicit = songs.any { it.song.explicit },
         metadata = pluralStringResource(R.plurals.n_song, songs.size, songs.size) +
             if (cacheLength > 0) " \u00b7 " + makeTimeString(cacheLength * 1000L) else "",
         foreground = appearance.foreground,
