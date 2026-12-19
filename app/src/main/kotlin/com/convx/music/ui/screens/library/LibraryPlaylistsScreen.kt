@@ -394,7 +394,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 items(pinnedPlaylists, key = { "pinned_${it.id}" }) { playlist ->
                                     val openMenu = rememberLibraryPlaylistMenuAction(
-                                        playlist.id,
+                                        playlist,
                                         menuState,
                                         coroutineScope,
                                         loadPlaylistForMenu,
@@ -601,7 +601,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 items(pinnedPlaylists, key = { "pinned_${it.id}" }) { playlist ->
                                     val openMenu = rememberLibraryPlaylistMenuAction(
-                                        playlist.id,
+                                        playlist,
                                         menuState,
                                         coroutineScope,
                                         loadPlaylistForMenu,
