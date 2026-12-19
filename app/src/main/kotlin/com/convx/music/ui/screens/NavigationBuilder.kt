@@ -69,7 +69,6 @@ import com.convx.music.ui.screens.search.SearchScreen
 import com.convx.music.ui.screens.settings.AboutScreen
 import com.convx.music.ui.screens.settings.AppearanceSettings
 import com.convx.music.ui.screens.settings.CanvasSelection
-import com.convx.music.ui.screens.settings.AppIconScreen
 import com.convx.music.ui.screens.settings.diy.DiyEditorScreen
 import com.convx.music.ui.screens.settings.diy.PlayerIconsScreen
 import com.convx.music.ui.screens.settings.diy.PresetsScreen
@@ -500,10 +499,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable("settings/appearance/font") {
         FontSelectionScreen(navController, scrollBehavior)
-    }
-
-    sharedComposable("settings/appearance/appicon") {
-        AppIconScreen(navController, scrollBehavior)
     }
 
     sharedComposable("settings/appearance/presets") {
