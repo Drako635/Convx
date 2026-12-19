@@ -59,6 +59,7 @@ fun CollectionDetailHeader(
     rightSymbol: String = "ellipsis",
     onRightAction: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
     searchValue: TextFieldValue? = null,
     onSearchValueChange: ((TextFieldValue) -> Unit)? = null,
@@ -145,6 +146,16 @@ fun CollectionDetailHeader(
                             )
                         }
                         artworkOverlay?.invoke(this)
+                    }
+                    if (onShare != null) {
+                        ContrastCircleButton(
+                            foreground,
+                            onShare,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                            size = 38.dp,
+                        ) {
+                            SymbolIcon(sf("square.and.arrow.up"), stringResource(R.string.share), size = 19.dp)
+                        }
                     }
                     if (onEditCover != null) {
                         ContrastCircleButton(foreground, onEditCover,
