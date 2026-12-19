@@ -159,6 +159,7 @@ fun ItemThumbnail(
     val actualTargetSizePx = targetSizePx
     val displayUrl = com.convx.music.utils.rememberAppleArtworkUrl(appleArtQuery, thumbnailUrl, actualTargetSizePx)
     val artworkOwner = com.convx.music.ui.utils.rememberArtworkSourceOwner()
+    val imageListener = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl)
     val imageListener = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, displayUrl)
     val imageRequest = remember(displayUrl, actualTargetSizePx) {
         val resolvedUrl = displayUrl?.resize(actualTargetSizePx, actualTargetSizePx)
@@ -297,7 +298,7 @@ fun LocalThumbnail(
             onLoading = { isArtworkLoading = true },
             onSuccess = {
                 isArtworkLoading = false
-                com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl)(it)
+                imageListener(it)
             },
             onError = { isArtworkLoading = false },
             contentDescription = null,
