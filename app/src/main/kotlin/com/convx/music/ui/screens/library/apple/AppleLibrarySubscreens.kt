@@ -13,6 +13,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.media3.exoplayer.offline.Download
+import com.convx.music.library.LocalPlaylistSongDataSource
+import com.convx.music.playback.combinedDownloadState
+import com.convx.music.ui.ios.component.rememberAppleMenuController
+import com.music.innertube.YouTube
+import com.music.innertube.utils.completed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -492,10 +503,17 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
             }
         } else if (viewType == LibraryViewType.LIST) {
             items(playlists, key = { it.id }, contentType = { "row" }) { playlist ->
+                val menuController = rememberAppleMenuController()
+                val openPlaylist = { navController.navigate(localPlaylistRoute(playlist.id, playlist.artworkUrls.firstOrNull())) }
                 LibraryItemMenu(
                     item = playlist,
-                    onOpen = { navController.navigate(localPlaylistRoute(playlist.id, playlist.artworkUrls.firstOrNull())) },
+                    onOpen = openPlaylist,
                     onTogglePin = { viewModel.togglePin(playlist.id) },
+                    controller = menuController,
+                    modifier = Modifier.fillMaxWidth().combinedClickable(
+                        onClick = openPlaylist,
+                        onLongClick = { menuController.open() },
+                    ),
                 ) {
                     ArtRow(
                         art = playlist.artworkUrls.firstOrNull(),
@@ -505,10 +523,14 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
                         title = playlist.name,
                         subtitle = pluralStringResource(R.plurals.n_song, playlist.songCount, playlist.songCount),
                         trailing = {
-                            when (source) {
-                                "spotify" -> AsyncImage(model = R.drawable.spotify, contentDescription = "Spotify", modifier = Modifier.size(19.dp))
-                                "youtube" -> AsyncImage(model = R.drawable.youtube_music, contentDescription = "YouTube Music", modifier = Modifier.size(19.dp))
-                                else -> Unit
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                ApplePlaylistDownloadAction(playlist)
+                                when (source) {
+                                    "spotify" -> AsyncImage(model = R.drawable.spotify, contentDescription = "Spotify", modifier = Modifier.size(19.dp))
+                                    "youtube" -> AsyncImage(model = R.drawable.youtube_music, contentDescription = "YouTube Music", modifier = Modifier.size(19.dp))
+                                    else -> Unit
+                                }
+                                PlaylistOverflowButton { menuController.open() }
                             }
                         },
                     )
@@ -516,12 +538,30 @@ fun ApplePlaylistsPage(navController: NavController, onBack: () -> Unit, viewMod
             }
         } else {
             playlistGridItems(playlists) { item ->
+                val menuController = rememberAppleMenuController()
+                val openPlaylist = { navController.navigate(localPlaylistRoute(item.id, item.artworkUrls.firstOrNull())) }
                 LibraryItemMenu(
                     item = item,
-                    onOpen = { navController.navigate(localPlaylistRoute(item.id, item.artworkUrls.firstOrNull())) },
+                    onOpen = openPlaylist,
                     onTogglePin = { viewModel.togglePin(item.id) },
+                    controller = menuController,
+                    modifier = Modifier.combinedClickable(
+                        onClick = openPlaylist,
+                        onLongClick = { menuController.open() },
+                    ),
                 ) {
-                    RecentTile(item)
+                    Box {
+                        RecentTile(item)
+                        Row(
+                            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
+                                .clip(CircleShape).background(colors.secondarySystemBackground.copy(alpha = 0.92f))
+                                .padding(horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ApplePlaylistDownloadAction(item)
+                            PlaylistOverflowButton { menuController.open() }
+                        }
+                    }
                 }
             }
         }
@@ -551,6 +591,87 @@ private fun LazyListScope.playlistGridItems(list: List<PlaylistSummary>, tile: @
         ) {
             pair.forEach { Box(Modifier.weight(1f)) { tile(it) } }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PlaylistOverflowButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        IosGlyph(sf("ellipsis"), IosTheme.colors.label, 19.dp)
+    }
+}
+
+@Composable
+private fun ApplePlaylistDownloadAction(playlist: PlaylistSummary) {
+    val context = LocalContext.current
+    val downloadUtil = LocalDownloadUtil.current.get()
+    val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
+    val songDataSource = koinInject<LocalPlaylistSongDataSource>()
+    val scope = rememberCoroutineScope()
+    var localSongs by remember(playlist.id) { mutableStateOf<List<Song>?>(null) }
+    var remoteSongs by remember(playlist.id) { mutableStateOf<List<com.music.innertube.models.SongItem>?>(null) }
+    var loading by remember(playlist.id) { mutableStateOf(true) }
+    var reload by remember(playlist.id) { mutableStateOf(0) }
+
+    LaunchedEffect(playlist.id, playlist.browseId, reload) {
+        loading = true
+        val local = withContext(Dispatchers.IO) {
+            runCatching { songDataSource.loadSongs(playlist.id).map { it.song } }.getOrDefault(emptyList())
+        }
+        localSongs = local
+        remoteSongs = if (local.isEmpty() && playlist.browseId != null) {
+            withContext(Dispatchers.IO) {
+                YouTube.playlist(playlist.browseId).completed().getOrNull()?.songs.orEmpty()
+            }
+        } else {
+            emptyList()
+        }
+        loading = false
+    }
+
+    val localState = remember(localSongs, downloads) {
+        localSongs?.takeIf { it.isNotEmpty() }?.let { combinedDownloadState(it, downloads) { song -> song.id } }
+    }
+    val remoteState = remember(remoteSongs, downloads) {
+        remoteSongs?.takeIf { it.isNotEmpty() }?.let { combinedDownloadState(it, downloads) { song -> song.id } }
+    }
+    val complete = localState == Download.STATE_COMPLETED || remoteState == Download.STATE_COMPLETED
+
+    Box(
+        modifier = Modifier.size(36.dp).clip(CircleShape).clickable(enabled = !loading && !complete) {
+            val local = localSongs.orEmpty()
+            val remote = remoteSongs.orEmpty()
+            when {
+                local.isNotEmpty() -> downloadSongs(
+                    context,
+                    local.map { song ->
+                        DownloadTarget(song.id, song.song.title, song.artists.firstOrNull()?.name, song.song.duration)
+                    },
+                    downloads,
+                )
+                remote.isNotEmpty() -> downloadSongs(
+                    context,
+                    remote.map { song ->
+                        DownloadTarget(song.id, song.title, song.artists.firstOrNull()?.name, song.duration ?: 0)
+                    },
+                    downloads,
+                )
+                else -> {
+                    reload += 1
+                    scope.launch { loading = true }
+                }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            loading -> CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+            complete -> IosGlyph(sf("checkmark.circle.fill"), Color(0xFF30D158), 20.dp)
+            else -> IosGlyph(sf("arrow.down.circle"), IosTheme.colors.label, 20.dp)
         }
     }
 }
