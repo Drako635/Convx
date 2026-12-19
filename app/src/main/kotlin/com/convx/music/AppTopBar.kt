@@ -166,6 +166,28 @@ fun AppTopBar(
                         if (effectiveRoute == Screens.Library.route) {
                             LibraryTopBarActions(navController)
                         } else {
+                            // Home keeps history and Listen Together one tap away,
+                            // beside the profile avatar, using the same Kord glass controls.
+                            if (effectiveRoute == Screens.Home.route) {
+                                GlassCircleButton(
+                                    size = 42.dp,
+                                    applyAdditiveChrome = false,
+                                    forceFlat = true,
+                                    onClick = { navController.navigate("history") },
+                                ) {
+                                    IosGlyph(sf("clock"), AppTheme.colorScheme.onSurface, 20.dp)
+                                }
+                                Spacer(Modifier.width(7.dp))
+                                GlassCircleButton(
+                                    size = 42.dp,
+                                    applyAdditiveChrome = false,
+                                    forceFlat = true,
+                                    onClick = { navController.navigate("listen_together_from_topbar") },
+                                ) {
+                                    IosGlyph(sf("person.2.wave.2"), AppTheme.colorScheme.onSurface, 20.dp)
+                                }
+                                Spacer(Modifier.width(7.dp))
+                            }
                             GlassCircleButton(size = 44.dp, applyAdditiveChrome = false, forceFlat = true, onClick = onAccountClick) {
                                 BadgedBox(badge = {}) {
                                     AccountAvatar(
