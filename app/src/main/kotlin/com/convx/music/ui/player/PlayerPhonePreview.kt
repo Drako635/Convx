@@ -123,6 +123,7 @@ data class PlayerLookSpec(
     val gradientStops: List<Color>,
     val gradientAngle: Float,
     val thumbnailShadow: Boolean,
+    val thumbnailShadowElevation: Float = 8f,
     val showUpNext: Boolean,
     val showVolumeBar: Boolean = true,
 )
@@ -315,7 +316,7 @@ private fun Artwork(spec: PlayerLookSpec, track: PreviewTrack?, isPlaying: Boole
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (spec.thumbnailShadow || v2) Modifier.shadow(24.dp, shape) else Modifier)
+                .then(if (spec.thumbnailShadow || v2) Modifier.shadow(spec.thumbnailShadowElevation.dp, shape) else Modifier)
                 .clip(shape)
                 .graphicsLayer { rotationZ = rotation }
                 .background(Color(0xFF2C2C2E)),
