@@ -748,6 +748,10 @@ class ConvxWidgetManager(
      * Artwork contributes only soft coloured refraction around the perimeter;
      * it never becomes an opaque/tinted card fill.
      */
+    /**
+     * Fully transparent widget surface. Only the rim and its soft halo are drawn;
+     * the album palette colours the perimeter glow, never the centre/background.
+     */
     private fun createNowPlayingGlassBackground(card: CardSize, albumArt: Bitmap?): Bitmap {
         val width = card.width
         val height = card.height
@@ -758,107 +762,68 @@ class ConvxWidgetManager(
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val bounds = RectF(0f, 0f, w, h)
-        val clip = android.graphics.Path().apply {
-            addRoundRect(bounds, radius, radius, android.graphics.Path.Direction.CW)
-        }
         val palette = albumArt?.let { runCatching { Palette.from(it).generate() }.getOrNull() }
         val accent = palette?.vibrantSwatch?.rgb
             ?: palette?.dominantSwatch?.rgb
             ?: palette?.mutedSwatch?.rgb
             ?: Color.rgb(150, 170, 195)
-        val accentSoft = ColorUtils.setAlphaComponent(accent, 0)
-        canvas.save()
-        canvas.clipPath(clip)
 
-        // Keep the wallpaper visible through a near-clear charcoal glass base.
-        canvas.drawColor(Color.argb(19, 9, 13, 21))
-        canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, w * 0.35f, h,
-                Color.argb(30, 255, 255, 255),
-                Color.argb(7, 255, 255, 255),
-                Shader.TileMode.CLAMP,
-            )
-        })
-
-        // Album colour appears as a restrained mist at opposing edges, not as a solid tint.
-        val glowRadius = shortEdge * 0.92f
-        canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.RadialGradient(
-                w * 0.04f, h * 0.04f, glowRadius,
-                intArrayOf(ColorUtils.setAlphaComponent(accent, 76), ColorUtils.setAlphaComponent(accent, 28), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.48f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        })
-        canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.RadialGradient(
-                w * 0.96f, h * 0.96f, glowRadius * 0.82f,
-                intArrayOf(ColorUtils.setAlphaComponent(accent, 54), ColorUtils.setAlphaComponent(accent, 18), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        })
-
-        // Soft white fog pools along the top and bottom edges.
-        canvas.drawRect(bounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, h,
-                intArrayOf(Color.argb(42, 255, 255, 255), Color.argb(5, 255, 255, 255), Color.argb(0, 255, 255, 255), Color.argb(24, 255, 255, 255)),
-                floatArrayOf(0f, 0.28f, 0.72f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        })
-
-        // Broad blurred white halo and a second coloured haze just inside the rim.
-        val haloRect = RectF(bounds).apply { inset(shortEdge * 0.018f, shortEdge * 0.018f) }
-        canvas.drawRoundRect(haloRect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // No fill, scrim, gradient or clipping: the centre remains alpha = 0.
+        // Artwork colour is restricted to blurred strokes following the perimeter.
+        val halo = RectF(bounds).apply { inset(shortEdge * 0.025f, shortEdge * 0.025f) }
+        val accentMist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = (shortEdge * 0.035f).coerceIn(3f, 11f)
-            color = Color.argb(130, 255, 255, 255)
-            maskFilter = android.graphics.BlurMaskFilter((shortEdge * 0.035f).coerceIn(4f, 13f), android.graphics.BlurMaskFilter.Blur.NORMAL)
-        })
-        canvas.drawRoundRect(haloRect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = (shortEdge * 0.022f).coerceIn(2f, 7f)
-            color = ColorUtils.setAlphaComponent(accent, 92)
-            maskFilter = android.graphics.BlurMaskFilter((shortEdge * 0.025f).coerceIn(3f, 9f), android.graphics.BlurMaskFilter.Blur.NORMAL)
-        })
+            strokeWidth = (shortEdge * 0.038f).coerceIn(3f, 12f)
+            color = ColorUtils.setAlphaComponent(accent, 150)
+            maskFilter = android.graphics.BlurMaskFilter(
+                (shortEdge * 0.045f).coerceIn(5f, 16f),
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+        canvas.drawRoundRect(halo, radius, radius, accentMist)
 
-        // Bright, crisp white outline with slight intensity variation for a misty glass edge.
-        val rim = RectF(bounds).apply { inset(1.1f, 1.1f) }
+        // White fog halo layered over the album-coloured edge.
+        val whiteMist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (shortEdge * 0.026f).coerceIn(2.5f, 8f)
+            color = Color.argb(175, 255, 255, 255)
+            maskFilter = android.graphics.BlurMaskFilter(
+                (shortEdge * 0.032f).coerceIn(4f, 12f),
+                android.graphics.BlurMaskFilter.Blur.NORMAL,
+            )
+        }
+        canvas.drawRoundRect(halo, radius, radius, whiteMist)
+
+        // Crisp luminous white rim.
+        val rim = RectF(bounds).apply { inset(1.5f, 1.5f) }
         canvas.drawRoundRect(rim, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = (shortEdge * 0.010f).coerceIn(1.5f, 3.4f)
             shader = LinearGradient(
                 0f, 0f, w, h,
-                intArrayOf(Color.argb(248, 255, 255, 255), Color.argb(145, 255, 255, 255), Color.argb(218, 255, 255, 255), Color.argb(170, 255, 255, 255)),
+                intArrayOf(
+                    Color.argb(250, 255, 255, 255),
+                    Color.argb(205, 255, 255, 255),
+                    Color.argb(245, 255, 255, 255),
+                    Color.argb(190, 255, 255, 255),
+                ),
                 floatArrayOf(0f, 0.34f, 0.72f, 1f),
                 Shader.TileMode.CLAMP,
             )
         })
-        val inner = RectF(bounds).apply { inset(shortEdge * 0.024f, shortEdge * 0.024f) }
-        canvas.drawRoundRect(inner, (radius - shortEdge * 0.024f).coerceAtLeast(2f), (radius - shortEdge * 0.024f).coerceAtLeast(2f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = (shortEdge * 0.003f).coerceIn(0.7f, 1.4f)
-            color = Color.argb(70, 255, 255, 255)
-        })
 
-        // Small concentrated glints make the corners read like polished glass.
-        val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeWidth = (shortEdge * 0.012f).coerceIn(1.4f, 3.2f)
-            color = Color.argb(235, 255, 255, 255)
-            maskFilter = android.graphics.BlurMaskFilter((shortEdge * 0.009f).coerceIn(1f, 3f), android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        val corner = (radius * 0.9f)
-        val glintLength = (shortEdge * 0.16f).coerceAtMost(w * 0.24f)
-        canvas.drawLine(corner, 1.5f, corner + glintLength, 1.5f, glint)
-        canvas.drawLine(1.5f, corner, 1.5f, corner + glintLength * 0.55f, glint)
-        canvas.drawLine(w - corner - glintLength, h - 1.5f, w - corner, h - 1.5f, glint)
-
-        canvas.restore()
+        // A faint inner highlight gives the edge a glass-like double reflection.
+        val inner = RectF(bounds).apply { inset(shortEdge * 0.022f, shortEdge * 0.022f) }
+        canvas.drawRoundRect(
+            inner,
+            (radius - shortEdge * 0.022f).coerceAtLeast(2f),
+            (radius - shortEdge * 0.022f).coerceAtLeast(2f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = (shortEdge * 0.003f).coerceIn(0.7f, 1.4f)
+                color = Color.argb(65, 255, 255, 255)
+            },
+        )
         return bitmap
     }
 
