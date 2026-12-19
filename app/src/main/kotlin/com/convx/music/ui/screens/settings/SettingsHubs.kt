@@ -109,7 +109,7 @@ private fun localizedSettingsText(value: String): String = when (value) {
     "Layout & home" -> stringResource(R.string.settings_layout_home)
     "Home feed order" -> stringResource(R.string.settings_home_feed_order)
     "Accounts" -> stringResource(R.string.settings_group_accounts)
-    "Card, Vinyl, Clover, Apple Music — live previews" -> stringResource(R.string.settings_desc_player_design)
+    "Card, Vinyl, Clover and Apple Music styles with live previews in Kord glass design" -> stringResource(R.string.settings_desc_player_design)
     "Thumbnail, mini player, buttons and badges" -> stringResource(R.string.settings_desc_controls_layout)
     "Choose the playback control icons" -> stringResource(R.string.settings_desc_player_icons)
     "Animated artwork behind the player" -> stringResource(R.string.settings_desc_canvas)
