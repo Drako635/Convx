@@ -288,7 +288,7 @@ class SpotifyImportViewModel(
                     offset = nextOffset
                     // Spotify can return a short page while still reporting more results.
                     // Trust the server's total count instead of truncating at page-size.
-                    if (offset >= page.total) break
+                    if (page.total > 0 && offset >= page.total) break
                 }
 
                 val availablePlaylists = playlistsList.distinctBy { it.id }
@@ -316,21 +316,22 @@ class SpotifyImportViewModel(
 
     private suspend fun syncImportedSpotifyPlaylists(remotePlaylists: List<SpotifyPlaylist>) {
         if (importJob?.isActive == true) return
-        val importedIds = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
-            .map { it.playlist.id }
-            .filter { it.startsWith("SPOTIFY_PLAYLIST_") }
-            .map { it.removePrefix("SPOTIFY_PLAYLIST_") }
-            .toSet()
-        if (importedIds.isEmpty()) return
+        val importedPlaylists = database.playlists(PlaylistSortType.CREATE_DATE, descending = false).first()
+            .filter { it.playlist.id.startsWith("SPOTIFY_PLAYLIST_") }
+        if (importedPlaylists.isEmpty()) return
 
         val remoteById = remotePlaylists.associateBy { it.id }
         val prefs = context.getSharedPreferences("kord_spotify_playlist_sync", Context.MODE_PRIVATE)
         val changedIds = mutableListOf<String>()
-        for (playlistId in importedIds) {
-            if (remoteById[playlistId] == null) continue
+        for (local in importedPlaylists) {
+            val localId = local.playlist.id
+            val playlistId = localId.removePrefix("SPOTIFY_PLAYLIST_")
+            val remote = remoteById[playlistId] ?: continue
             val (_, currentSignature) = fetchPlaylistTracks(playlistId)
-            val localKey = "SPOTIFY_PLAYLIST_$playlistId"
-            if (prefs.getString(localKey, null) != currentSignature) changedIds += playlistId
+            val tracksChanged = prefs.getString(localId, null) != currentSignature
+            val metadataChanged = local.playlist.name != remote.name ||
+                local.playlist.thumbnailUrl != SpotifyMapper.getPlaylistThumbnail(remote)
+            if (tracksChanged || metadataChanged) changedIds += playlistId
         }
         if (changedIds.isNotEmpty()) startImport(changedIds)
     }
@@ -535,7 +536,7 @@ class SpotifyImportViewModel(
             val nextOffset = offset + page.items.size
             if (nextOffset <= offset) break
             offset = nextOffset
-            if (offset >= page.total) break
+            if (page.total > 0 && offset >= page.total) break
         }
 
         return@withContext tracks.map { track ->
