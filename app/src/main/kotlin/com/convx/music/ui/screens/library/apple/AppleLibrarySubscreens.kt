@@ -619,11 +619,15 @@ private fun ApplePlaylistDownloadAction(playlist: PlaylistSummary) {
 
     LaunchedEffect(playlist.id, playlist.browseId, reload) {
         loading = true
-        val local = withContext(Dispatchers.IO) {
-            runCatching { songDataSource.loadSongs(playlist.id).map { it.song } }.getOrDefault(emptyList())
+        val local = if (playlist.browseId == null) {
+            withContext(Dispatchers.IO) {
+                runCatching { songDataSource.loadSongs(playlist.id).map { it.song } }.getOrDefault(emptyList())
+            }
+        } else {
+            emptyList()
         }
         localSongs = local
-        remoteSongs = if (local.isEmpty() && playlist.browseId != null) {
+        remoteSongs = if (playlist.browseId != null) {
             withContext(Dispatchers.IO) {
                 YouTube.playlist(playlist.browseId).completed().getOrNull()?.songs.orEmpty()
             }
