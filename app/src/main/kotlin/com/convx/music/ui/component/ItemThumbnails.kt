@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
+import androidx.compose.material3.CircularProgressIndicator
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
@@ -54,6 +56,27 @@ import com.convx.music.ui.ios.compat.Text
 import com.convx.music.ui.utils.resize
 import com.convx.music.ui.utils.sharedArtworkSource
 import kotlinx.coroutines.flow.first
+
+
+/** Uniform artwork loading state used by song, album and playlist thumbnails. */
+@Composable
+internal fun ArtworkLoadingPlaceholder() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(22.dp),
+            color = Color.White.copy(alpha = 0.85f),
+            strokeWidth = 2.dp,
+        )
+    }
+}
+
+@Composable
+internal fun ArtworkErrorPlaceholder() {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+}
 
 /** Real pixel size of a [dp] box on this device, for sizing an image decode to what
  *  the layout can actually show. */
@@ -162,13 +185,13 @@ fun ItemThumbnail(
             .clip(shape)
     ) {
         if (albumIndex == null) {
-            AsyncImage(
+            SubcomposeAsyncImage(
                 model = imageRequest,
                 onSuccess = imageListener,
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                placeholder = painterResource(R.drawable.thumbnail_fallback),
-                error = painterResource(R.drawable.thumbnail_fallback),
+                loading = { ArtworkLoadingPlaceholder() },
+                error = { ArtworkErrorPlaceholder() },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -258,11 +281,13 @@ fun LocalThumbnail(
             .aspectRatio(thumbnailRatio)
             .clip(shape)
     ) {
-        AsyncImage(
+        SubcomposeAsyncImage(
             model = imageRequest,
             onSuccess = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl),
             contentDescription = null,
             contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+            loading = { ArtworkLoadingPlaceholder() },
+            error = { ArtworkErrorPlaceholder() },
             modifier = Modifier.fillMaxSize()
         )
 
