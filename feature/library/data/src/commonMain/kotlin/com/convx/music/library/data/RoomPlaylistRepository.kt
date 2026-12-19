@@ -74,7 +74,7 @@ class RoomPlaylistRepository(
         if (normalizedName.isEmpty()) return null
         var id: String
         do {
-            id = "LP${kotlin.random.Random.nextLong().toULong().toString(36)}"
+            id = "KORD_LOCAL_${kotlin.random.Random.nextLong().toULong().toString(36)}"
         } while (dao.getPlaylist(id) != null)
         val now = nowEpochMillis()
         dao.upsertPlaylist(
