@@ -1053,6 +1053,14 @@ fun LocalPlaylistHeader(
             else playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.map { it.song.toMediaItem() }))
         },
         onShuffle = { playerConnection?.playQueue(ListQueue(title = detail.name, items = songs.shuffled().map { it.song.toMediaItem() })) },
+        downloadState = downloadState,
+        onDownload = {
+            when (downloadState) {
+                Download.STATE.COMPLETED -> onShowRemoveDownloadDialog()
+                Download.STATE.DOWNLOADING -> cancelDownloads(context, songs.map { it.song.id }, downloads)
+                else -> downloadSongs(context, songs.map { DownloadTarget(it.song.id, it.song.song.title, it.song.artists.firstOrNull()?.name, it.song.song.duration) }, downloads)
+            }
+        },
         onShare = {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
