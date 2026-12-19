@@ -138,7 +138,6 @@ internal object PlaylistMapper {
                     ?.appendContinuationItemsAction
                     ?.continuationItems
                     ?.getContinuation()
-        }
 
         PlaylistContinuationPage(
             songs = songs,
