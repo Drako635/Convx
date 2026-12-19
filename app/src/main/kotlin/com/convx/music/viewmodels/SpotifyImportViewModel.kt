@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,7 @@ class SpotifyImportViewModel(
 
     private var importJob: Job? = null
     private var homeFeedJob: Job? = null
+    private var periodicPlaylistSyncJob: Job? = null
     private var spotifyChartsJob: Job? = null
     @Volatile private var spotifyChartsFetchedAt = 0L
     private val spotifyChartsRefreshIntervalMs = 6 * 60 * 60_000L
@@ -302,6 +304,7 @@ class SpotifyImportViewModel(
                     )
                 }
                 syncImportedSpotifyPlaylists(availablePlaylists)
+                schedulePeriodicPlaylistRefresh()
             } catch (e: Exception) {
                 reportException(e)
                 _uiState.update {
@@ -309,6 +312,41 @@ class SpotifyImportViewModel(
                         isLoading = false,
                         errorMessage = e.message ?: "Failed to fetch playlists"
                     )
+                }
+            }
+        }
+    }
+
+    private fun schedulePeriodicPlaylistRefresh() {
+        if (periodicPlaylistSyncJob?.isActive == true) return
+        // Keep imported Spotify lists in step while Kord remains running. The refresh
+        // is network-only and does not block playback or foreground UI.
+        periodicPlaylistSyncJob = applicationScope.launch(Dispatchers.IO) {
+            while (true) {
+                delay(6 * 60 * 60_000L)
+                try {
+                    ensureAuthenticated()
+                    val refreshed = mutableListOf<SpotifyPlaylist>()
+                    var offset = 0
+                    val limit = 50
+                    val visitedOffsets = mutableSetOf<Int>()
+                    while (visitedOffsets.add(offset)) {
+                        val page = spotifyCallWithTokenRetry {
+                            Spotify.myPlaylists(limit = limit, offset = offset).getOrThrow()
+                        }
+                        if (page.items.isEmpty()) break
+                        refreshed.addAll(page.items)
+                        val nextOffset = offset + page.items.size
+                        if (nextOffset <= offset) break
+                        offset = nextOffset
+                        if (page.total > 0 && offset >= page.total) break
+                    }
+                    val available = refreshed.distinctBy { it.id }
+                    _uiState.update { it.copy(playlists = available) }
+                    syncImportedSpotifyPlaylists(available)
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    reportException(error)
                 }
             }
         }
