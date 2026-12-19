@@ -190,6 +190,9 @@ fun AppleLibraryScreen(
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     val context = LocalContext.current
     var selectedFilter by remember { mutableStateOf("all") }
+    var gridMode by remember {
+        mutableStateOf(context.getSharedPreferences("kord_library_ui", android.content.Context.MODE_PRIVATE).getBoolean("grid_mode", false))
+    }
     val kordSavedPlaylistIds by context.dataStore.data.map { it[KordSavedPlaylistIdsKey].orEmpty() }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -272,9 +275,6 @@ fun AppleLibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (selectedFilter != "all") {
-                    FilterChip("clear", "×", selected = false) { selectedFilter = "all" }
-                }
                 FilterChip("local", "Local", selected = selectedFilter == "local") {
                     selectedFilter = if (selectedFilter == "local") "all" else "local"
                 }
@@ -286,6 +286,18 @@ fun AppleLibraryScreen(
                 }
                 FilterChip("kord", "Kord", selected = selectedFilter == "kord") {
                     selectedFilter = if (selectedFilter == "kord") "all" else "kord"
+                }
+                Box(
+                    modifier = Modifier.size(34.dp).clip(CircleShape)
+                        .background(colors.tertiarySystemFill)
+                        .clickable {
+                            gridMode = !gridMode
+                            context.getSharedPreferences("kord_library_ui", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("grid_mode", gridMode).apply()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IosGlyph(sf(if (gridMode) "list.bullet" else "square.grid.2x2"), tint = colors.label, box = 19.dp)
                 }
             }
             if (selectedFilter == "local") {
@@ -395,19 +407,35 @@ fun AppleLibraryScreen(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
                     )
                 }
-                items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
-                    val menuController = rememberAppleMenuController()
-                    val openPlaylist = { open(playlist) }
-                    LibraryItemMenu(
-                        item = playlist,
-                        onOpen = openPlaylist,
-                        controller = menuController,
-                        modifier = Modifier.fillMaxWidth().combinedClickable(
-                            onClick = openPlaylist,
-                            onLongClick = { menuController.open() },
-                        ),
-                    ) {
-                        PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
+                if (gridMode) {
+                    items(visiblePlaylists.chunked(2), key = { row -> row.joinToString("|") { it.id } }, contentType = { "playlist_grid_row" }) { row ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { playlist ->
+                                val menuController = rememberAppleMenuController()
+                                val openPlaylist = { open(playlist) }
+                                LibraryItemMenu(item = playlist, onOpen = openPlaylist, controller = menuController,
+                                    modifier = Modifier.weight(1f).combinedClickable(onClick = openPlaylist, onLongClick = { menuController.open() })) {
+                                    PlaylistLibraryGridCard(playlist) { menuController.open() }
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                        val menuController = rememberAppleMenuController()
+                        val openPlaylist = { open(playlist) }
+                        LibraryItemMenu(
+                            item = playlist,
+                            onOpen = openPlaylist,
+                            controller = menuController,
+                            modifier = Modifier.fillMaxWidth().combinedClickable(
+                                onClick = openPlaylist,
+                                onLongClick = { menuController.open() },
+                            ),
+                        ) {
+                            PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
+                        }
                     }
                 }
             }
@@ -423,19 +451,35 @@ fun AppleLibraryScreen(
                 }
             }
         } else if (visiblePlaylists.isNotEmpty()) {
-            items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
-                val menuController = rememberAppleMenuController()
-                val openPlaylist = { open(playlist) }
-                LibraryItemMenu(
-                    item = playlist,
-                    onOpen = openPlaylist,
-                    controller = menuController,
-                    modifier = Modifier.fillMaxWidth().combinedClickable(
-                        onClick = openPlaylist,
-                        onLongClick = { menuController.open() },
-                    ),
-                ) {
-                    PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
+            if (gridMode) {
+                items(visiblePlaylists.chunked(2), key = { row -> row.joinToString("|") { it.id } }, contentType = { "playlist_grid_row" }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { playlist ->
+                            val menuController = rememberAppleMenuController()
+                            val openPlaylist = { open(playlist) }
+                            LibraryItemMenu(item = playlist, onOpen = openPlaylist, controller = menuController,
+                                modifier = Modifier.weight(1f).combinedClickable(onClick = openPlaylist, onLongClick = { menuController.open() })) {
+                                PlaylistLibraryGridCard(playlist) { menuController.open() }
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                    val menuController = rememberAppleMenuController()
+                    val openPlaylist = { open(playlist) }
+                    LibraryItemMenu(
+                        item = playlist,
+                        onOpen = openPlaylist,
+                        controller = menuController,
+                        modifier = Modifier.fillMaxWidth().combinedClickable(
+                            onClick = openPlaylist,
+                            onLongClick = { menuController.open() },
+                        ),
+                    ) {
+                        PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
+                    }
                 }
             }
         } else {
@@ -576,6 +620,32 @@ private fun PlaylistLibraryRow(item: Playlist, onMenuClick: () -> Unit) {
         ) {
             IosGlyph(sf("ellipsis"), IosTheme.colors.label, 19.dp)
         }
+    }
+}
+
+@Composable
+private fun PlaylistLibraryGridCard(item: Playlist, onMenuClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(IosTheme.colors.secondarySystemBackground)
+            .padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Cover(item.thumbnails.firstOrNull(), 10.dp, Modifier.fillMaxWidth().aspectRatio(1f))
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(30.dp)
+                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(onClick = onMenuClick),
+                contentAlignment = Alignment.Center,
+            ) { IosGlyph(sf("ellipsis"), Color.White, 17.dp) }
+        }
+        Text(item.title, style = SfStyle(14.sp, 18.sp, FontWeight.SemiBold),
+            color = IosTheme.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(pluralStringResource(R.plurals.n_song, item.songCount, item.songCount),
+            style = SfStyle(12.sp, 16.sp), color = IosTheme.colors.secondaryLabel, maxLines = 1)
+        ApplePlaylistDownloadAction(item.id, item.playlist.browseId)
     }
 }
 
