@@ -39,6 +39,8 @@ import com.convx.music.ui.component.ScrollingWaveformSeekBar
 import com.convx.music.ui.component.rememberNoArtworkPainter
 import com.convx.music.ui.component.rememberPlaybackFraction
 import com.convx.music.ui.component.thumbnailPx
+import com.convx.music.ui.component.ArtworkLoadingPlaceholder
+import com.convx.music.ui.component.ArtworkErrorPlaceholder
 import com.convx.music.constants.MiniPlayerWaveformKey
 import com.convx.music.constants.PlayerGradientAngleKey
 import com.convx.music.constants.PlayerGradientStopsKey
@@ -123,6 +125,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -450,7 +453,7 @@ private fun NewMiniPlayer(
                         .border(0.5.dp, outlineColor.copy(alpha = 0.3f), CircleShape)
                 ) {
                     mediaMetadata?.let { metadata ->
-                        AsyncImage(
+                        SubcomposeAsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(metadata.thumbnailUrl)
                                 .size(CoilSize(thumbnailPx(36.dp), thumbnailPx(36.dp)))
@@ -458,8 +461,8 @@ private fun NewMiniPlayer(
                                 .build(),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            placeholder = rememberNoArtworkPainter(),
-                            error = rememberNoArtworkPainter(),
+                            loading = { ArtworkLoadingPlaceholder() },
+                            error = { ArtworkErrorPlaceholder() },
                             modifier = Modifier.fillMaxSize().clip(CircleShape)
                         )
                     }
@@ -674,7 +677,7 @@ private fun NewMiniPlayerPlayButton(
                 }
             } else {
                 mediaMetadata?.let { metadata ->
-                    AsyncImage(
+                    SubcomposeAsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(metadata.thumbnailUrl)
                             .size(CoilSize(thumbnailPx(innerSize), thumbnailPx(innerSize)))
@@ -682,8 +685,8 @@ private fun NewMiniPlayerPlayButton(
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        placeholder = rememberNoArtworkPainter(),
-                        error = rememberNoArtworkPainter(),
+                        loading = { ArtworkLoadingPlaceholder() },
+                        error = { ArtworkErrorPlaceholder() },
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
                 }
@@ -1019,10 +1022,10 @@ private fun LegacyMiniMediaInfo(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(AppTheme.colorScheme.surfaceVariant)
+                    .background(Color.Black)
             )
 
-            AsyncImage(
+            SubcomposeAsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(mediaMetadata.thumbnailUrl)
                     .size(CoilSize(thumbnailPx(48.dp), thumbnailPx(48.dp)))
@@ -1030,8 +1033,8 @@ private fun LegacyMiniMediaInfo(
                     .build(),
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                placeholder = rememberNoArtworkPainter(),
-                error = rememberNoArtworkPainter(),
+                loading = { ArtworkLoadingPlaceholder() },
+                error = { ArtworkErrorPlaceholder() },
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(ContinuousRoundedRectangle(ThumbnailCornerRadius)),
