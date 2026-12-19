@@ -104,7 +104,7 @@ import com.convx.music.LocalPlayerConnection
 import com.convx.music.LocalDownloadUtil
 import androidx.media3.exoplayer.offline.Download
 import com.convx.music.playback.DownloadTarget
-import com.convx.music.playback.combinedDownloadState
+import com.convx.music.playback.displayDownloadState
 import com.convx.music.playback.downloadSongs
 import com.convx.music.playback.cancelDownloads
 import com.convx.music.playback.removeDownloads
@@ -437,6 +437,7 @@ fun AutoPlaylistScreen(
                                 isActive = song.id == mediaMetadata?.id,
                                 isPlaying = isPlaying,
                                 showInLibraryIcon = true,
+                            showDownloadIcon = false,
                                 flat = true,
                                 secondaryAdditiveChrome = onTint == androidx.compose.ui.graphics.Color.White && viewModel.playlist != "liked",
                                 subtitleAdditiveChrome = false,
@@ -675,7 +676,7 @@ private fun AutoPlaylistHeader(
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
     val downloadableSongs = remember(songs) { songs.filterNot { it.song.isLocal } }
     val downloadState = remember(downloadableSongs, downloads) {
-        combinedDownloadState(downloadableSongs, downloads) { it.id }
+        displayDownloadState(downloadableSongs, downloads) { it.id }
     }
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
