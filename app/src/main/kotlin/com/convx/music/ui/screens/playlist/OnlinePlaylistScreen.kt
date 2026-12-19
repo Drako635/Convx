@@ -122,7 +122,7 @@ import com.convx.music.db.entities.PlaylistSongMap
 import com.convx.music.extensions.toMediaItem
 import com.convx.music.models.toMediaMetadata
 import com.convx.music.playback.DownloadTarget
-import com.convx.music.playback.combinedDownloadState
+import com.convx.music.playback.displayDownloadState
 import com.convx.music.playback.cancelDownloads
 import com.convx.music.playback.downloadSongs
 import com.convx.music.playback.queues.ListQueue
@@ -248,7 +248,7 @@ fun OnlinePlaylistScreen(
     val downloads by downloadUtil.downloads.collectAsStateWithLifecycle()
 
     val downloadState = remember(songs, downloads) {
-        combinedDownloadState(songs, downloads) { it.id }
+        displayDownloadState(songs, downloads) { it.id }
     }
 
     val filteredSongs = remember(songs, query) {
@@ -525,32 +525,6 @@ fun OnlinePlaylistScreen(
                                         onCheckedChange = onCheckedChange
                                     )
                                 } else {
-                                    val songDownload = downloads[songItem.id]
-                                    when (songDownload?.state) {
-                                        Download.STATE_COMPLETED -> Unit
-                                        Download.STATE_QUEUED, Download.STATE_DOWNLOADING,
-                                        Download.STATE_RESTARTING -> {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(20.dp),
-                                                strokeWidth = 2.dp
-                                            )
-                                        }
-                                        else -> {
-                                            IconButton(onClick = {
-                                                downloadSongs(
-                                                    context,
-                                                    listOf(DownloadTarget(songItem.id, songItem.title)),
-                                                    downloads
-                                                )
-                                            }) {
-                                                SymbolIcon(
-                                                    symbol = sf("arrow.down.circle"),
-                                                    contentDescription = "Descargar",
-                                                    size = 22.dp
-                                                )
-                                            }
-                                        }
-                                    }
                                     IconButton(onClick = {
                                         menuState.show {
                                             YouTubeSongMenu(songItem, navController, menuState::dismiss)
