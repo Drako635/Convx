@@ -627,8 +627,8 @@ val context = LocalContext.current
         downloadState = downloadState,
         onDownload = {
             when (downloadState) {
-                Download.STATE.COMPLETED -> onShowRemoveDownloadDialog()
-                Download.STATE.DOWNLOADING -> cancelDownloads(context, songs.map { it.id }, downloads)
+                3 -> onShowRemoveDownloadDialog()
+                2 -> cancelDownloads(context, songs.map { it.id }, downloads)
                 else -> downloadSongs(context, songs.map { DownloadTarget(it.id, it.title, it.artists.firstOrNull()?.name, it.song.duration) }, downloads)
             }
         },
