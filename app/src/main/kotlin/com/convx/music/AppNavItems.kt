@@ -42,7 +42,9 @@ fun rememberAppNavItems(): AppNavItems {
         } else {
             screens
         }
-        visible.filter { it == Screens.Search || it.route !in hiddenRoutes }
+        // Home is the permanent escape hatch back to the main feed. Never allow
+        // a stale/custom hidden-route preference to remove its house icon.
+        visible.filter { it == Screens.Home || it == Screens.Search || it.route !in hiddenRoutes }
     }
     // Explore is only shown in the floating navigation bar, and is online-only.
     val floatingNavigationItems = remember(navigationItems, localOnlyMode, hiddenRoutes) {
