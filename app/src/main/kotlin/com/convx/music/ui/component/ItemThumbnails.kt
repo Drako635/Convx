@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
@@ -41,8 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
-import coil3.compose.SubcomposeAsyncImage
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
@@ -185,15 +189,22 @@ fun ItemThumbnail(
             .clip(shape)
     ) {
         if (albumIndex == null) {
-            SubcomposeAsyncImage(
+            var isArtworkLoading by remember(imageRequest) { mutableStateOf(displayUrl != null) }
+            AsyncImage(
                 model = imageRequest,
-                onSuccess = imageListener,
+                onLoading = { isArtworkLoading = true },
+                onSuccess = {
+                    isArtworkLoading = false
+                    imageListener(it)
+                },
+                onError = { isArtworkLoading = false },
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                loading = { ArtworkLoadingPlaceholder() },
-                error = { ArtworkErrorPlaceholder() },
-                modifier = Modifier.fillMaxWidth()
+                placeholder = ColorPainter(Color.Black),
+                error = ColorPainter(Color.Black),
+                modifier = Modifier.fillMaxWidth().background(Color.Black)
             )
+            if (isArtworkLoading) ArtworkLoadingPlaceholder()
         }
 
         if (albumIndex != null) {
@@ -281,15 +292,22 @@ fun LocalThumbnail(
             .aspectRatio(thumbnailRatio)
             .clip(shape)
     ) {
-        SubcomposeAsyncImage(
+        var isArtworkLoading by remember(imageRequest) { mutableStateOf(thumbnailUrl != null) }
+        AsyncImage(
             model = imageRequest,
-            onSuccess = com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl),
+            onLoading = { isArtworkLoading = true },
+            onSuccess = {
+                isArtworkLoading = false
+                com.convx.music.ui.utils.sharedArtworkImageListener(artworkOwner, thumbnailUrl)(it)
+            },
+            onError = { isArtworkLoading = false },
             contentDescription = null,
             contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-            loading = { ArtworkLoadingPlaceholder() },
-            error = { ArtworkErrorPlaceholder() },
-            modifier = Modifier.fillMaxSize()
+            placeholder = ColorPainter(Color.Black),
+            error = ColorPainter(Color.Black),
+            modifier = Modifier.fillMaxSize().background(Color.Black)
         )
+        if (isArtworkLoading) ArtworkLoadingPlaceholder()
 
         AnimatedVisibility(
             visible = isActive,
