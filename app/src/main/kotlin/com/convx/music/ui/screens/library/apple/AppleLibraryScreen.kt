@@ -152,6 +152,9 @@ import com.convx.music.ui.utils.localPlaylistRoute
 import com.convx.music.ui.utils.sharedArtworkSource
 import com.convx.music.ui.theme.SfProFontFamily
 import com.convx.music.utils.SyncUtils
+import com.convx.music.utils.dataStore
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.map
 import com.convx.music.ui.component.LocalMusicPermissionPrompt
 import com.convx.music.ui.component.SongListItem
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +167,8 @@ import kotlinx.coroutines.withContext
  * Uploaded, and History lists, which can be added to the same list via Edit.
  */
 enum class AppleLibraryDestination { Playlists, Artists, Albums, Songs, Local, Top, History }
+
+private val KordSavedPlaylistIdsKey = stringSetPreferencesKey("kord_saved_playlist_ids")
 
 /**
  * Library home with pinned items, category links, and recently added content.
@@ -183,6 +188,8 @@ fun AppleLibraryScreen(
     val syncUtils: SyncUtils = koinInject()
     val permission = com.convx.music.ui.component.rememberLocalAudioPermission { }
     var selectedFilter by remember { mutableStateOf("all") }
+    val kordSavedPlaylistIds by context.dataStore.data.map { it[KordSavedPlaylistIdsKey].orEmpty() }
+        .collectAsStateWithLifecycle(initialValue = emptySet())
     var selectedLocalSongIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showDeleteLocalConfirmation by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -234,6 +241,7 @@ fun AppleLibraryScreen(
                 "youtube" -> item.playlist.browseId != null
                 "local" -> item.playlist.isLocal && item.playlist.id.startsWith("KORD_LOCAL_")
                 "spotify" -> !item.playlist.isLocal && item.playlist.id.startsWith("SPOTIFY_")
+                "kord" -> item.playlist.id.startsWith("KORD_LOCAL_") || item.playlist.browseId in kordSavedPlaylistIds
                 else -> item.playlist.browseId != null || item.playlist.id.startsWith("SPOTIFY_") || item.playlist.id.startsWith("KORD_LOCAL_")
             }
         }
@@ -274,6 +282,9 @@ fun AppleLibraryScreen(
                 }
                 FilterChip("youtube", "YouTube Music", selected = selectedFilter == "youtube") {
                     selectedFilter = if (selectedFilter == "youtube") "all" else "youtube"
+                }
+                FilterChip("kord", "Kord", selected = selectedFilter == "kord") {
+                    selectedFilter = if (selectedFilter == "kord") "all" else "kord"
                 }
             }
             if (selectedFilter == "local") {
