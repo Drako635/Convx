@@ -97,6 +97,7 @@ export interface UserInfo {
 
 export interface RoomState {
   room_code: string;
+  room_name: string;
   host_id: string;
   users: UserInfo[];
   current_track: TrackInfo | null;
