@@ -33,7 +33,7 @@ internal object ChartsMapper {
             // under a tab. Read every returned tab, not only the first one: some
             // accounts/locales put Trending in a later tab.
             response.contents?.singleColumnBrowseResultsRenderer?.tabs.orEmpty().forEach { tab ->
-                tab.tabRenderer.content.sectionListRenderer?.contents?.let(::addAll)
+                tab.tabRenderer?.content?.sectionListRenderer?.contents?.let(::addAll)
             }
             response.contents?.twoColumnBrowseResultsRenderer?.tabs.orEmpty().forEach { tab ->
                 tab.tabRenderer.content.sectionListRenderer?.contents?.let(::addAll)
