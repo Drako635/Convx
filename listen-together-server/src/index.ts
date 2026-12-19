@@ -84,6 +84,10 @@ export default {
       if (await throttled(request, env, 10)) {
         return json({ error: 'rate_limited' }, 429);
       }
+      const requestBody = await request.json().catch(() => ({})) as { room_name?: unknown };
+      const roomName = typeof requestBody.room_name === 'string'
+        ? requestBody.room_name.trim().slice(0, 48) || 'Listening room'
+        : 'Listening room';
       // idFromName is deterministic, so a duplicate code does not create a
       // second room — it silently joins someone else's. Codes must therefore
       // be checked for liveness, not just generated and hoped over.
@@ -91,11 +95,11 @@ export default {
         const code = generateCode();
         try {
           const stub = env.ROOM.get(env.ROOM.idFromName(code));
-          const probe = await stub.fetch(`https://do.invalid/claim?code=${code}`, {
+          const probe = await stub.fetch(`https://do.invalid/claim?code=${code}&room_name=${encodeURIComponent(roomName)}`, {
             method: 'POST',
           });
           if (probe.ok) {
-            return json({ room_code: code });
+            return json({ room_code: code, room_name: roomName });
           }
         } catch (e) {
           console.error('claim failed', code, String(e), (e as Error)?.stack);
