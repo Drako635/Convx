@@ -51,7 +51,7 @@ internal fun <T> displayDownloadState(
     for (item in items) {
         when (downloads[idOf(item)]?.state) {
             Download.STATE_COMPLETED -> Unit
-            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> return Download.STATE_DOWNLOADING
+            Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_RESTARTING -> return Download.STATE_DOWNLOADING
             Download.STATE_FAILED -> {
                 allCompleted = false
                 hasFailedDownload = true
