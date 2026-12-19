@@ -359,12 +359,18 @@ fun AppleLibraryScreen(
                     )
                 }
                 items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                    val menuController = rememberAppleMenuController()
+                    val openPlaylist = { open(playlist) }
                     LibraryItemMenu(
                         item = playlist,
-                        onOpen = { open(playlist) },
-                        modifier = Modifier.fillMaxWidth(),
+                        onOpen = openPlaylist,
+                        controller = menuController,
+                        modifier = Modifier.fillMaxWidth().combinedClickable(
+                            onClick = openPlaylist,
+                            onLongClick = { menuController.open() },
+                        ),
                     ) {
-                        PlaylistLibraryRow(playlist)
+                        PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
                     }
                 }
             }
@@ -381,12 +387,18 @@ fun AppleLibraryScreen(
             }
         } else if (visiblePlaylists.isNotEmpty()) {
             items(visiblePlaylists, key = { "playlist_" + it.id }, contentType = { "playlist" }) { playlist ->
+                val menuController = rememberAppleMenuController()
+                val openPlaylist = { open(playlist) }
                 LibraryItemMenu(
                     item = playlist,
-                    onOpen = { open(playlist) },
-                    modifier = Modifier.fillMaxWidth(),
+                    onOpen = openPlaylist,
+                    controller = menuController,
+                    modifier = Modifier.fillMaxWidth().combinedClickable(
+                        onClick = openPlaylist,
+                        onLongClick = { menuController.open() },
+                    ),
                 ) {
-                    PlaylistLibraryRow(playlist)
+                    PlaylistLibraryRow(playlist, onMenuClick = { menuController.open() })
                 }
             }
         } else {
@@ -481,7 +493,7 @@ private fun PlaylistSourceIcon(source: String, tint: Color) {
 }
 
 @Composable
-private fun PlaylistLibraryRow(item: Playlist) {
+private fun PlaylistLibraryRow(item: Playlist, onMenuClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -512,6 +524,13 @@ private fun PlaylistLibraryRow(item: Playlist) {
                 color = IosTheme.colors.secondaryLabel,
                 maxLines = 1,
             )
+        }
+        ApplePlaylistDownloadAction(item.id, item.playlist.browseId)
+        Box(
+            modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onMenuClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            IosGlyph(sf("ellipsis"), IosTheme.colors.label, 19.dp)
         }
     }
 }
