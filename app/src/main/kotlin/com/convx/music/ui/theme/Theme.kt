@@ -82,9 +82,15 @@ fun ConvxTheme(
 
     val colorScheme = remember(baseColorScheme, pureBlack, darkTheme, themeColor, appTextColorInt) {
         val withBlack = if (darkTheme && pureBlack) baseColorScheme.pureBlack(true) else baseColorScheme
-        // Keep text roles neutral; the theme accent is for interactive elements. Hero screens
-        // derive their tint from artwork, and the explicit text-color setting still wins.
-        if (appTextColorInt != 0) withBlack.flatText(Color(appTextColorInt)) else withBlack
+        // Apply the saved accent to Material controls and semantic text roles across
+        // the whole app (not just the iOS compatibility layer/navigation bar).
+        // An explicit text-colour override remains the final, highest-priority choice.
+        val accented = withBlack.accentText(
+            accent = themeColor,
+            dark = darkTheme,
+            background = withBlack.surface,
+        )
+        if (appTextColorInt != 0) accented.flatText(Color(appTextColorInt)) else accented
     }
 
     val (selectedFont) = rememberPreference(SelectedFontKey, defaultValue = AppFont.PLUS_JAKARTA_SANS.value)
