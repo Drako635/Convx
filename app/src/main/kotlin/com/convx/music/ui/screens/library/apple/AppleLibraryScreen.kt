@@ -235,7 +235,7 @@ fun AppleLibraryScreen(
     val open: (Playlist) -> Unit = { item ->
         navController.navigate(localPlaylistRoute(item.id, item.thumbnails.firstOrNull()))
     }
-    val visiblePlaylists = remember(playlists, selectedFilter) {
+    val visiblePlaylists = remember(playlists, selectedFilter, kordSavedPlaylistIds) {
         playlists.filter { item ->
             when (selectedFilter) {
                 "youtube" -> item.playlist.browseId != null
