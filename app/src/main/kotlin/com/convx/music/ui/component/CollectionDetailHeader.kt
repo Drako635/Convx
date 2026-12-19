@@ -248,16 +248,23 @@ fun CollectionDetailHeader(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            if (downloadState == Download.STATE_COMPLETED) {
-                                SymbolIcon(sf("checkmark.circle.fill"), "Todas las canciones descargadas", tint = Color(0xFF30D158), size = 22.dp)
-                                Spacer(Modifier.width(9.dp))
-                                Text("Downloaded", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
-                            } else {
-                                SymbolIcon(sf("arrow.down.to.line"), "Descargar playlist", size = 22.dp)
-                                Spacer(Modifier.width(9.dp))
-                                Text("Save", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
-                            }
-                        }
+                            when (downloadState) {
+                                Download.STATE_COMPLETED -> {
+                                    SymbolIcon(sf("checkmark.circle.fill"), "Todas las canciones descargadas", tint = Color(0xFF30D158), size = 22.dp)
+                                    Spacer(Modifier.width(9.dp))
+                                    Text("Downloaded", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
+                                }
+                                Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_RESTARTING -> {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = foreground, strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(9.dp))
+                                    Text("Downloading", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
+                                }
+                                else -> {
+                                    SymbolIcon(sf("arrow.down.to.line"), "Descargar playlist", size = 22.dp)
+                                    Spacer(Modifier.width(9.dp))
+                                    Text("Save", style = SfStyle(17.sp, 21.sp, FontWeight.SemiBold), color = foreground)
+                                }
+                            }                        }
                         ContrastCircleButton(foreground, onShuffle, size = 54.dp, enabled = enabled) {
                             SymbolIcon(sf("shuffle"), stringResource(R.string.shuffle), size = 24.dp)
                         }
