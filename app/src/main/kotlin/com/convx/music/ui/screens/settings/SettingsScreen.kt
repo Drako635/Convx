@@ -204,7 +204,6 @@ private fun rememberSearchEntries(): List<SearchEntry> {
         }
         val treeTitles = fromTree.map { it.link.title.lowercase() }.toSet()
         val hiddenRoutes = setOf(
-            "settings/appearance/appicon",
             "settings/ambient",
             "settings/appearance/presets",
             "settings/player/advanced",
